@@ -17386,3 +17386,21 @@ Paires implémentation → tests ; `6b2`… pour un commit imprévu.
 types supplémentaires du Gain (matrice de Sonar) ; effets en temps réel ;
 Traitement dans l'éditeur MIDI et la fenêtre Songs si utile ; nettoyage
 des fichiers audio orphelins.
+
+**6b1 — `src/process/` (2026-11-26).** Quatre fichiers de traitement
+(`gain.py`, `normalize.py`, `fade.py`, `reverse.py`), chacun numpy seul :
+`NAME`, `LABEL`, `PARAMS` (dictionnaires : `name`, `label`, `type`
+`float` / `int` / `choice`, `min`, `max`, `step`, `default`, `unit`,
+`choices` + `labels` ; l'ordre des choix = l'enum C), `process(data,
+samplerate, params)` pure, signature C en docstring. Registre dans
+`__init__.py` : `names`, `get`, `label_of`, `params_of`, `defaults`,
+`check_params` (défauts, bornes, choix, paramètre inconnu → ValueError),
+`run`. Les éléments directs +3 dB / −3 dB sont des `gain.PRESETS`. Fondu :
+t de 0 à 1 sur toute la longueur (`linspace`), exponentiel
+`expm1(K t) / expm1(K)`, exponentiel inverse `expm1(−K t) / expm1(−K)`,
+K = 5 ; Fade Out = miroir dans le temps. Normaliser : crête tous canaux
+confondus, silence rendu tel quel. Ligne de commande `python3 -m process`
+(`--list`, options tirées de `PARAMS`, `--peak-db` pour `peak_db`) : seul
+`__main__.py` lit et écrit les fichiers (soundfile, sortie `FLOAT`). Essai
+en ligne de commande : sinus 0,5 → +3 dB 0,706, Normaliser 0,989, fondu
+de sortie exponentiel fini à 0, gain hors bornes refusé (code 1).

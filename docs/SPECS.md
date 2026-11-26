@@ -93,6 +93,13 @@ groovyboxit/
 │   │   ├── __main__.py   # python3 -m menukeys : fenêtre de démonstration
 │   │   ├── gtk_menu.py   # Accès GTK par ctypes : raccourcis affichés sans être enregistrés, lettres, rappels des menus, Alt seul
 │   │   └── keys.py       # key_event, accel_of, gtk_accel (« Ctrl+Shift+S »)
+│   ├── process/          # Paquet AUTONOME (numpy seul, portable C/C++) : traitements audio du menu Traitement > Audio (Phase 9 étape 6b1)
+│   │   ├── __init__.py   # Registre : names, get, label_of, params_of, defaults, check_params, run
+│   │   ├── __main__.py   # python3 -m process TRAITEMENT entree.wav sortie.wav --PARAM V (WAV float 32 bits), --list
+│   │   ├── fade.py       # Fondu / Enveloppe : Fade In / Out linéaire, exponentiel, exponentiel inverse
+│   │   ├── gain.py       # Gain en dB (−60..+24), éléments +3 dB / −3 dB (PRESETS)
+│   │   ├── normalize.py  # Normaliser : crête visée en dBFS (−0,1 par défaut)
+│   │   └── reverse.py    # Inverser
 │   ├── midi/             # MIDI (Phase 7 étape 3, export en Phase 7 étape 10, import en Phase 7 étape 18)
 │   │   ├── midi_constants.py # Noms CC, GM, kits GM2 ; guess_gm_program
 │   │   ├── midi_editor.py    # MidiEditor : logique événements MIDI (lecture, édition)
@@ -1229,6 +1236,23 @@ volume général ne sont pas concernés.
   Bas, Entrée, Entrée du pavé jouent la rangée comme le lecteur sur la
   piste courante (`TrackRouter.on_play`, audition : même muette) ; le jeu
   direct (pavé, liste des pads) suit toujours le mode d'entrée.
+
+### Traitements audio : paquet `src/process/` (Phase 9 étape 6b1)
+- Paquet autonome, portable en C/C++ : chaque traitement (`gain`,
+  `normalize`, `fade`, `reverse`) n'importe que numpy et expose `NAME`,
+  `LABEL`, `PARAMS` (description en données : nom, libellé, type `float`
+  / `int` / `choice`, min, max, pas, défaut, unité, choix et libellés) et
+  une fonction pure `process(data, samplerate, params)` ; `data` = float32
+  (échantillons, canaux), jamais modifié sur place ; signature C dans la
+  docstring. Pas d'écrêtage (résultats en float).
+- `process.run(nom, data, sr, params)` complète et vérifie les paramètres
+  (`check_params` : défauts, bornes, choix ; ValueError sinon).
+- Gain : −60 à +24 dB ; +3 dB / −3 dB = `gain.PRESETS`. Normaliser : crête
+  visée −0,1 dBFS par défaut (−60..0), silence rendu tel quel. Fondu : sur
+  toute la longueur, Fade In de 0 à 1, Fade Out de 1 à 0 ; linéaire,
+  exponentiel (départ lent), exponentiel inverse (départ rapide), K = 5.
+- Ligne de commande (depuis `src/`) : `python3 -m process --list` ;
+  `python3 -m process gain a.wav b.wav --db 3` → WAV float 32 bits.
 
 ### Boucle : fin exclue (Phase 9 étape 4b1)
 - **Fin de boucle EXCLUE**, comme dans Sonar : quatre mesures vont de

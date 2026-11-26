@@ -1,0 +1,83 @@
+#python3
+"""
+    File: src/process/fade.py
+    Traitement Fondu / Enveloppe… : fondu d'entrée ou de sortie sur toute
+    la longueur du signal, de forme linéaire, exponentielle ou exponentielle
+    inverse (Phase 9 étape 6b1, docs/DESIGN.md § Phase 9 étape 6a, T5).
+
+    Courbes, t allant de 0 (premier échantillon) à 1 (dernier) :
+    - linéaire : g(t) = t ;
+    - exponentielle (départ lent, fin rapide) :
+          g(t) = (exp(K t) − 1) / (exp(K) − 1) ;
+    - exponentielle inverse (départ rapide, fin lente) :
+          g(t) = (1 − exp(−K t)) / (1 − exp(−K)) ;
+    K = CURVE_K. Un Fade In vaut g(t) ; un Fade Out vaut g(1 − t), son
+    miroir dans le temps. Le Fade In part de 0, le Fade Out finit à 0.
+
+    Règles de src/process/ : voir gain.py (numpy seul, fonction pure,
+    paramètres décrits en données).
+
+    Signature C équivalente :
+        typedef enum { FADE_IN_LINEAR, FADE_OUT_LINEAR, FADE_IN_EXP,
+                       FADE_OUT_EXP, FADE_IN_INVEXP, FADE_OUT_INVEXP
+                     } FadeShape;           /* ordre de SHAPES */
+        typedef struct { FadeShape shape; } FadeParams;
+        void fade_process(const float *in, float *out, size_t frames,
+                          int channels, int samplerate, const FadeParams *p);
+
+    Date: Thu, 26/11/2026
+    Author: Coolbrother
+"""
+import numpy as np
+
+NAME = "fade"
+LABEL = "Fondu / Enveloppe"
+CURVE_K = 5.0
+
+# Choix énuméré : identifiant (ordre = enum C) et libellé de la liste.
+SHAPES = [
+    ("in_linear", "Fade In linéaire"),
+    ("out_linear", "Fade Out linéaire"),
+    ("in_exp", "Fade In exponentiel"),
+    ("out_exp", "Fade Out exponentiel"),
+    ("in_invexp", "Fade In exponentiel inverse"),
+    ("out_invexp", "Fade Out exponentiel inverse"),
+]
+PARAMS = [
+    {"name": "shape", "label": "Type", "type": "choice",
+     "choices": [s[0] for s in SHAPES], "labels": [s[1] for s in SHAPES],
+     "default": "in_linear"},
+]
+
+
+def _curve(kind, t):
+    """Fondu d'entrée de forme kind ("linear", "exp", "invexp") en t ∈ [0, 1]."""
+    if kind == "linear":
+        return t
+    k = CURVE_K
+    if kind == "exp":
+        return np.expm1(k * t) / np.expm1(k)
+    if kind == "invexp":
+        return -np.expm1(-k * t) / -np.expm1(-k)
+    raise ValueError("forme de fondu inconnue : %r" % kind)
+
+
+def envelope(shape, frames):
+    """Gains (float32, longueur frames) du fondu shape."""
+    ids = [s[0] for s in SHAPES]
+    if shape not in ids:
+        raise ValueError("type de fondu inconnu : %r" % shape)
+    direction, kind = shape.split("_", 1)
+    t = np.linspace(0.0, 1.0, int(frames), dtype=np.float64)
+    if direction == "out":
+        t = 1.0 - t
+    return _curve(kind, t).astype(np.float32)
+
+
+def process(data, samplerate, params):
+    """Copie de data multipliée par l'enveloppe du fondu params["shape"]."""
+    data = np.asarray(data, dtype=np.float32)
+    g = envelope(params["shape"], data.shape[0])
+    if data.ndim == 2:
+        g = g[:, None]
+    return (data * g).astype(np.float32)
