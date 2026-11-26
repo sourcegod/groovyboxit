@@ -17281,3 +17281,108 @@ fenêtre principale.
 **Suites.** « Convertir en note de grille » avec le chantier 128 pads ;
 gris des éléments indisponibles à vérifier par un voyant ; NVDA sous
 Windows ; pattern aléatoire dans Traitement > Générer ; SpeechAccess.
+
+## Phase 9 étape 6a — Traitements audio : menu Traitement > Audio (plan)
+
+**Origine (utilisateur, 2026-11-26).** Continuer l'architecture audio :
+remplir le menu Traitement comme dans Sonar, puis viendront les effets en
+temps réel. Chaque fichier de traitement est écrit pour être autonome et
+facilement portable en C/C++, rangé dans un nouveau dossier `src/process/`.
+Liste visée : Supprimer les silences…, Gain…, +3 dB, −3 dB, Normaliser…,
+Supprimer le DC offset, Fondu / Enveloppe…, Inverser. Ce chantier :
+Gain…, +3 dB, −3 dB, Normaliser…, Fondu / Enveloppe…, Inverser.
+
+**Constat en code (2026-11-26, 5186 tests verts).** Un clip audio est un
+`ETYPE_AUDIO` de `_tape` : fichier relatif au `.gvp` (dossier `Audios`),
+fenêtre `start` / `length` dans le fichier, `gain` (Phase 8 étape 14a A9).
+Une prise ouvre un point d'Undo qui revient à l'ancien fichier, laissé sur
+le disque (A11, A12). `audio_export.render_pattern` rend une fenêtre de pas
+et une partie des pistes, avec ou sans Mutes / Solos. Le menu Traitement >
+Audio ne contient que « Aucun traitement audio pour l'instant ».
+
+### Décisions (réponses de l'utilisateur, 2026-11-26)
+
+- **T1 — `src/process/`, autonome et portable.** Un fichier par
+  traitement : `gain.py` (Gain…, +3 dB, −3 dB), `normalize.py`, `fade.py`,
+  `reverse.py`. Règles écrites en tête de chaque fichier :
+  - n'importe que numpy (ni wx, ni module de l'appli) ;
+  - une fonction pure `process(data, samplerate, params) -> data` ; `data`
+    = tableau float32 (échantillons, canaux), jamais modifié sur place ;
+  - paramètres = nombres ou choix énumérés (traduisibles en `struct` C) ;
+    signature C équivalente dans la docstring ;
+  - description des paramètres sous forme de données (nom, type, min, max,
+    défaut, unité, choix) : le dialogue se construit à partir d'elle.
+  Registre dans `src/process/__init__.py` ; ligne de commande comme
+  `devices` et `menukeys` : `python3 -m process gain entree.wav sortie.wav
+  --db 3`. Les effets en temps réel (plus tard) garderont la même
+  description des paramètres, avec une fonction par bloc et un état.
+- **T2 — Portée.** Pistes sélectionnées, sinon la piste courante. Avec
+  des limiteurs : seulement le passage entre eux (limiteur droit exclu,
+  Phase 9 étape 4) ; sans limiteurs : les clips entiers. Pas → échantillons
+  au tempo du pattern, comme à la lecture ; un clip à cheval sur un
+  limiteur n'est traité que sur sa partie couverte. Pistes MIDI ignorées ;
+  aucun clip audio dans la portée → bip d'alerte et « Aucun clip audio à
+  traiter ». Normaliser travaille clip par clip (crête propre à chaque
+  clip), comme Sonar.
+- **T3 — Destructif mais réversible.** Le fichier d'origine n'est jamais
+  modifié (il peut servir à plusieurs clips, après une duplication de
+  pattern) : le résultat va dans un nouveau fichier du dossier des prises
+  (numéro de prise suivant), le clip pointe vers lui. Un traitement = un
+  point d'Undo (« Traitement : Gain +3 dB ») ; Ctrl+Z remet l'ancien
+  fichier dans chaque clip.
+- **T4 — Format : WAV float 32 bits** pour les fichiers traités. Coût
+  négligeable : soundfile lit et écrit le float directement, le moteur
+  travaille déjà en float ; fichier un tiers plus gros qu'en 24 bits. Pas
+  d'écrêtage au-dessus de 0 dBFS ; un Normaliser peut rattraper le niveau.
+  Les prises restent en 24 bits (l'entrée ne donne pas plus) ; la lecture
+  accepte tous les formats ; l'export convertit en 16 / 24 bits / float
+  comme aujourd'hui.
+- **T5 — Un dialogue par traitement**, avec, quand il y a lieu, une
+  **liste de types** en tête :
+  - **Fondu / Enveloppe…** : Fade In linéaire, Fade Out linéaire, Fade In
+    exponentiel, Fade Out exponentiel, Fade In exponentiel inverse, Fade Out
+    exponentiel inverse ; le fondu couvre toute la portée de chaque clip ;
+  - **Gain…** : un seul gain en dB, −60 à +24 au pas de 0,1. Le Gain de
+    Sonar est une matrice (nouveau gauche / nouveau droit, chacun « depuis
+    le gauche » / « depuis le droit » en %), qui sert aussi à échanger les
+    canaux, passer en mono, inverser la phase. Plus tard, en types de ce
+    même dialogue : Gain gauche / droit, Échanger les canaux, Mono,
+    Inverser la phase, Matrice ;
+  - **Normaliser…** : crête cible en dBFS, −0,1 par défaut.
+  Libellé créé avant son champ (Orca), Entrée protégée comme dans les
+  autres dialogues ; boutons Annuler et Ok (Ok applique).
+- **T6 — Préécoute dans chaque dialogue.**
+  - **Ctrl+P** : préécouter / arrêter. Le passage de la portée (limiteurs,
+    sinon du début du premier clip visé à la fin du dernier) est rendu par
+    `render_pattern` : tout le pattern, Mutes / Solos du pattern, les clips
+    visés remplacés par leur résultat ; joué une fois par la sortie
+    principale.
+  - **Ctrl+B** : case « Bypass », annoncée par Orca ; pendant la
+    préécoute, bascule entre l'original et le résultat à la même position.
+  - **F3** : Mute des pistes visées pendant la préécoute, pour entendre le
+    reste sans elles ; **F4** : Solo des pistes visées, pour les entendre
+    seules ; bascules. États propres au dialogue : rien n'est changé dans le
+    pattern ni dans l'Undo ; annoncés (« Pistes visées : muettes »…).
+  - Un réglage changé pendant la préécoute est pris au Ctrl+P suivant.
+- **T7 — Menu Traitement > Audio** (fenêtre principale) : Gain…, +3 dB,
+  −3 dB, Normaliser…, Fondu / Enveloppe…, Inverser. Comme dans Sonar, un
+  élément sans « … » agit directement, compte rendu dans la barre d'état
+  (« +3 dB : 2 clips traités »). Supprimer les silences… et Supprimer le DC
+  offset n'apparaîtront qu'une fois codés. Aide F1, SPECS ; tests.
+
+### Étapes
+
+| Étape | Contenu |
+|---|---|
+| 6a | ce plan |
+| 6b1 / 6c1 | `src/process/` : 4 traitements, description des paramètres, registre, ligne de commande ; tests unitaires |
+| 6d1 / 6e1 | couche appli : portée (pistes, limiteurs), fichiers float, Undo, éléments directs +3 dB, −3 dB, Inverser ; tests |
+| 6f1 / 6g1 | dialogues Gain…, Normaliser…, Fondu / Enveloppe… : préécoute Ctrl+P, Bypass Ctrl+B, F3 / F4 ; tests |
+| 6h1 | clôture (`check_specs_tests`, `git gc`) |
+
+Paires implémentation → tests ; `6b2`… pour un commit imprévu.
+
+**Suites notées.** Supprimer les silences…, Supprimer le DC offset ;
+types supplémentaires du Gain (matrice de Sonar) ; effets en temps réel ;
+Traitement dans l'éditeur MIDI et la fenêtre Songs si utile ; nettoyage
+des fichiers audio orphelins.
