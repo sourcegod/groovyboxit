@@ -17404,3 +17404,8 @@ confondus, silence rendu tel quel. Ligne de commande `python3 -m process`
 `__main__.py` lit et écrit les fichiers (soundfile, sortie `FLOAT`). Essai
 en ligne de commande : sinus 0,5 → +3 dB 0,706, Normaliser 0,989, fondu
 de sortie exponentiel fini à 0, gain hors bornes refusé (code 1).
+
+**6c1 — tests (2026-11-26).** `tests/test_process.py`, 79 tests, verts du
+premier coup (aucun défaut trouvé dans 6b1). Mutations : 15 détectées sur
+16 ; la survivante (retirer `np.isfinite` de `check_params`) est
+équivalente : NaN et ±inf échouent déjà à la comparaison aux bornes.
