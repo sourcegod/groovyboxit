@@ -43,6 +43,7 @@ from ui.mw_tempo       import TempoMixin
 from ui.mw_devices     import DevicesMixin
 from ui.mw_audio_rec   import AudioRecMixin
 from ui.mw_audio_monitor import AudioMonitorMixin
+from ui.mw_audio_process import AudioProcessMixin
 from ui.mw_record_options import RecordOptionsMixin
 from ui import menu_bar
 from ui.menu_bar import MenuBarMixin
@@ -79,7 +80,7 @@ class _LoadingDialog(wx.Dialog):
 
 class MainWindow(PatternMixin, SongMixin, ProjectMixin, TrackMixin, PadMixin,
                  MidiEditorMixin, TempoMixin, DevicesMixin, AudioRecMixin,
-                 AudioMonitorMixin, RecordOptionsMixin, LimitersMixin, MainMenuActions, MenuBarMixin,
+                 AudioMonitorMixin, AudioProcessMixin, RecordOptionsMixin, LimitersMixin, MainMenuActions, MenuBarMixin,
                  wx.Frame):
     ROWS = 16
     COLS = 16

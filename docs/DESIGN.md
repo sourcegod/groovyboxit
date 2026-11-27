@@ -17409,3 +17409,31 @@ de sortie exponentiel fini à 0, gain hors bornes refusé (code 1).
 premier coup (aucun défaut trouvé dans 6b1). Mutations : 15 détectées sur
 16 ; la survivante (retirer `np.isfinite` de `check_params`) est
 équivalente : NaN et ±inf échouent déjà à la comparaison aux bornes.
+
+**6d1 — couche appli (2026-11-27).** `src/audio/audio_process.py` (sans
+wx) : `clip_jobs(clips, secs, resolve, a, b)` → `ClipJob` (piste,
+événement, fichier, fenêtre start / length bornée par la fin du fichier,
+fréquence du fichier, passage [first, last[ en échantillons du clip :
+secondes du passage − secondes du départ du clip, × fréquence du
+fichier) et fichiers introuvables ; `render` lit la fenêtre du clip, ne
+traite que le passage et recopie le reste ; `process_jobs` vérifie les
+paramètres puis écrit un fichier par clip (`next_file` appelé après
+l'écriture du précédent : deux clips d'une piste ont chacun leur prise)
+et rend les nouveaux payloads sans toucher aux clips. Décision : le
+nouveau fichier ne contient que la fenêtre du clip (start 0, même
+longueur) ; un clip à cheval sur un limiteur reste un seul clip, traité
+sur sa partie couverte. `src/ui/mw_audio_process.py` (mixin de
+MainWindow) : portée (`get_effective_tracks`, pistes audio seules ;
+limiteurs posés tous les deux → [gauche, droit + 1[), fichiers écrits
+hors du verrou, puis `_add_undo("Traitement : …")` et payloads posés sous
+le verrou du pattern, `_wakeup` du lecteur ; refus pendant une prise
+audio ; bip + « Aucun clip audio à traiter » ; erreur de disque ou de
+paramètres : bip, rien de changé. Menu : « Aucun traitement audio pour
+l'instant » remplacé par +3 dB (lettre 3), −3 dB (lettre d, le « − »
+n'est pas une lettre), Inverser, fenêtre principale seule : le menu
+Traitement est désormais tout entier « (Indisponible) » dans Songs.
+Essai par une fenêtre factice (vrai Pattern, TrackEditor, carte de
+tempo) : +3 dB 0,25 → 0,353 en float, −3 dB borné à [pas 4, pas 8[ à
+l'échantillon près, piste MIDI → bip, original intact. Tests rouges
+attendus jusqu'à 6e1 : ceux de `test_menu_bar.py` qui décrivent l'ancien
+élément.

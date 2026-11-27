@@ -66,6 +66,7 @@ groovyboxit/
 │   ├── voice_manager.py  # Volume, pan, mute, solo, durée par pad
 │   ├── audio/            # Audio (Phase 8 étape 8) : pilotes, mixage, sons, moteurs, export WAV
 │   │   ├── track_audio_clips.py # TrackAudioMixin : lecture des clips audio des pistes audio (Phase 8 étape 14d1)
+│   │   ├── audio_process.py  # Traitements des clips : portée (limiteurs, pas → échantillons), nouveau fichier WAV float 32 bits (Phase 9 étape 6d1)
 │   │   ├── audio_takes.py    # Prises audio : dossier Audios, noms, WAV 24 bits, copie à Enregistrer sous (Phase 8 étape 14b1)
 │   │   ├── audio_beep.py     # Bips en dents de scie, module autonome : ALERT (alertes, questions), CONFIRM (Phase 8 étape 20b1)
 │   │   ├── input_monitor.py  # InputMonitor : entrée rejouée dans le mix (tampon circulaire, gain de piste) (Phase 8 étape 20d1)
@@ -143,6 +144,7 @@ groovyboxit/
 │       ├── midi_handler_window.py # Logique MIDI (séparée de MainWindow)
 │       ├── mw_devices.py       # Mixin MainWindow : périphériques MIDI (démarrage, F12, tests), HardwareAccess
 │       ├── mw_audio_monitor.py # Mixin MainWindow : monitoring de l'entrée audio, F8 (Phase 8 étape 20d1)
+│       ├── mw_audio_process.py # Mixin MainWindow : menu Traitement > Audio (pistes visées, limiteurs, Undo ; +3 dB, −3 dB, Inverser) (Phase 9 étape 6d1)
 │       ├── mw_audio_rec.py     # Mixin MainWindow : enregistrement d'une prise audio sur la piste audio courante (Phase 8 étape 14f1)
 │       ├── mw_record_options.py # Mixin MainWindow : Options de l'enregistrement, Ctrl+Shift+R (Phase 8 étape 16b1)
 │       ├── mw_limiters.py      # Mixin MainWindow : limiteurs dans le projet et l'Undo, dialogue Ctrl+Shift+I (Phase 9 étape 3g4)
@@ -1254,6 +1256,20 @@ volume général ne sont pas concernés.
   exponentiel (départ lent), exponentiel inverse (départ rapide), K = 5.
 - Ligne de commande (depuis `src/`) : `python3 -m process --list` ;
   `python3 -m process gain a.wav b.wav --db 3` → WAV float 32 bits.
+- **Menu Traitement > Audio** (fenêtre principale, Phase 9 étape 6d1) :
+  +3 dB, −3 dB, Inverser agissent directement. Portée : pistes
+  sélectionnées, sinon la piste courante ; pistes MIDI ignorées ; avec les
+  deux limiteurs, seulement le passage entre eux (limiteur droit exclu,
+  pas → secondes par la carte de tempo, comme à la lecture ; un clip à
+  cheval n'est traité que sur sa partie couverte), sans limiteurs les clips
+  entiers. Aucun clip dans la portée : bip d'alerte et « Aucun clip audio
+  à traiter ». Refusé pendant une prise audio.
+- Chaque clip traité pointe sur un **nouveau fichier** (prise suivante de
+  sa piste, WAV float 32 bits, sa fenêtre seule : start 0, même longueur,
+  même pas de départ et même gain) ; le fichier d'origine n'est jamais
+  modifié. Un traitement = un point d'Undo (« Traitement : +3 dB ») ;
+  Ctrl+Z remet l'ancien fichier dans chaque clip. Compte rendu : « +3 dB :
+  2 clips traités » (et les fichiers introuvables).
 
 ### Boucle : fin exclue (Phase 9 étape 4b1)
 - **Fin de boucle EXCLUE**, comme dans Sonar : quatre mesures vont de

@@ -228,7 +228,11 @@ MENUS = [
     ]),
     ("Traitement", "R", [
         Submenu("&Audio", [
-            Item("&Aucun traitement audio pour l'instant", call="_menu_no_audio_process"),
+            # Phase 9 étape 6d1 (§ 6a T7) : éléments directs, fenêtre principale ;
+            # Gain…, Normaliser…, Fondu / Enveloppe… (dialogues) en 6f1
+            Item("+&3 dB", call="_menu_audio_direct", args=("+3 dB",), windows=P),
+            Item("−3 &dB", call="_menu_audio_direct", args=("−3 dB",), windows=P),
+            Item("&Inverser", call="_menu_audio_direct", args=("Inverser",), windows=P),
         ]),
         Submenu("&Midi", [
             Item("&Quantiser", "Ctrl+Q", windows=PM),
@@ -529,9 +533,6 @@ class MenuBarMixin:
         """Edition > Supprimer : la touche Suppr de la fenêtre (éditeur MIDI) ;
         la fenêtre principale a sa méthode (MainMenuActions, 3b1)."""
         replay(self, "Suppr", "Supprimer")
-
-    def _menu_no_audio_process(self):
-        _status(self, "Aucun traitement audio pour l'instant")
 
     def _menu_main_window(self):
         main = self._menu_main()

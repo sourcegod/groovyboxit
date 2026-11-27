@@ -598,6 +598,10 @@ Alt+lettre       Ouvrir un menu : F Fichier / Effets, E Edition, T Transport /
                  Transport > Métronome > Régler le tempo… (( et ) : ±5, H :
                  Tap Tempo, case Click ; entendu en direct, tous les tempos
                  changent en proportion ; Annuler rétablit)
+                 Traitement > Audio (fenêtre principale) : +3 dB, −3 dB,
+                 Inverser, sur les clips des pistes audio sélectionnées (sinon
+                 la piste courante), entre les limiteurs s'ils sont posés ;
+                 nouveau fichier par clip, Ctrl+Z revient à l'ancien
 F3 / F4          Mute exclusif / Solo exclusif (voir « Pistes »)
 F5               Réinitialiser tous les Mute et Solo de piste
 F8               Monitoring de l'entrée audio On / Off
