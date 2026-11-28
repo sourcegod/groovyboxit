@@ -1258,7 +1258,8 @@ volume général ne sont pas concernés.
   `python3 -m process gain a.wav b.wav --db 3` → WAV float 32 bits.
 - **Menu Traitement > Audio** (fenêtre principale, Phase 9 étape 6d1) :
   +3 dB (Ctrl++), −3 dB (Ctrl+-), Inverser agissent directement ; « + » et
-  « - » du clavier principal ou du pavé numérique (6d2). Portée : pistes
+  « - » du clavier principal (6d2) ; Ctrl+« + » / « - » du pavé reste aux
+  pads (6d3). Portée : pistes
   sélectionnées, sinon la piste courante ; pistes MIDI ignorées (type de
   piste lu dans le routeur, qui fait foi en direct) ; avec les
   deux limiteurs, seulement le passage entre eux (limiteur droit exclu,

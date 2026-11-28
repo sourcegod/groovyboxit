@@ -226,8 +226,8 @@ H                Tap Tempo : frapper au rythme pour définir le BPM (aussi Trans
 +                Volume +1
 - ou 6           Volume -1
 Ctrl++           Traitement audio +3 dB des clips visés (Traitement > Audio ;
-                 aussi Ctrl+= ou Ctrl+« + » du pavé)
-Ctrl+- ou Ctrl+6 Traitement audio −3 dB des clips visés (aussi Ctrl+« - » du pavé)
+                 aussi Ctrl+= ; pas le « + » du pavé, qui reste aux pads)
+Ctrl+- ou Ctrl+6 Traitement audio −3 dB des clips visés (pas le « - » du pavé)
 Ctrl+↑           Volume Global +1 (0..200)
 Ctrl+↓           Volume Global -1 (0..200)
                  100 = volume normal ; au-dessus, le mix est amplifié

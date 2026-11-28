@@ -17461,3 +17461,9 @@ volume global + / -) ; **Shift+N** = Normaliser…, posé avec son dialogue
 en 6f1. menukeys apprend les touches « + » et « - » (`split_accel` :
 « Ctrl++ » → Ctrl et « + » ; GTK « plus » / « minus ») pour afficher ces
 raccourcis dans le menu. Tests en 6e1.
+
+**6d3 — pavé rendu aux pads (2026-11-28, demande de l'utilisateur).**
+Ctrl+« + » / « - » du pavé numérique garde son rôle d'avant (banque de
+pads, octave d'entrée en mode Clavier) : Ctrl++ / Ctrl+- ne prennent que
+le clavier principal. Le « + » du pavé donne aussi le caractère « + » :
+la touche du pavé est écartée avant de regarder le caractère.

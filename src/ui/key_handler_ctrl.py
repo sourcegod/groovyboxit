@@ -19,13 +19,16 @@ class CtrlHandler:
 
         # Ctrl++ / Ctrl+- : Traitement > Audio > +3 dB / −3 dB (Phase 9 étape
         # 6d2) ; « + » du clavier principal (Shift+= en français : code « + »
-        # ou « = »), « - » (touche 6 en français) ou du pavé numérique
-        if not alt and (ctx.ukey in (ord('+'), ord('=')) or key in (ord('+'), ord('='))
-                        or key == wx.WXK_NUMPAD_ADD):
+        # ou « = »), « - » (touche 6 en français). Pas le pavé numérique
+        # (6d3, demande de l'utilisateur) : Ctrl+« + » / « - » du pavé
+        # reste aux pads (banques, octave d'entrée), comme avant
+        pad = key in (wx.WXK_NUMPAD_ADD, wx.WXK_NUMPAD_SUBTRACT)
+        if not alt and not pad and (ctx.ukey in (ord('+'), ord('='))
+                                    or key in (ord('+'), ord('='))):
             win._menu_audio_direct("+3 dB")
             return True
-        if not alt and (ctx.ukey == ord('-') or key in (ord('-'), wx.WXK_NUMPAD_SUBTRACT)
-                        or (not shift and key == ord('6'))):
+        if not alt and not pad and (ctx.ukey == ord('-') or key == ord('-')
+                                    or (not shift and key == ord('6'))):
             win._menu_audio_direct("−3 dB")
             return True
 
