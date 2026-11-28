@@ -17467,3 +17467,15 @@ Ctrl+« + » / « - » du pavé numérique garde son rôle d'avant (banque de
 pads, octave d'entrée en mode Clavier) : Ctrl++ / Ctrl+- ne prennent que
 le clavier principal. Le « + » du pavé donne aussi le caractère « + » :
 la touche du pavé est écartée avant de regarder le caractère.
+
+**6e1 — tests (2026-11-28).** `tests/test_audio_process.py`, 37 tests
+(dont 9 sur une vraie fenêtre, marqués gui) ; `test_menukeys.py` : +11
+(`split_accel`, Ctrl++ / Ctrl+-) ; `test_menu_bar.py` : les 4 tests de
+l'ancien élément corrigés (Traitement entier « (Indisponible) » dans
+Songs, +3 éléments grisés dans l'éditeur et dans Songs ; sous-menus de
+Traitement par fenêtre). Un attendu faux dans mes tests (passage avec
+changement de tempo), aucun défaut trouvé dans le code. Mutations : 18
+détectées sur 19 après l'ajout de la touche 6 sans caractère (Ctrl peut
+ne donner que le code) ; la survivante (caractère « = » sans code « = » ni
+« + ») est équivalente en pratique.
+Avancé : un premier passage a vu échouer une fois `test_letter_absent_from_title_and_f10` (menus GTK en parallèle, Gdk-CRITICAL ; vert isolé trois fois, sans rapport avec 6e1) ; second passage vert (5315 et 28), code 0.

@@ -99,6 +99,29 @@ def test_named_keys(accel, code, uni, gtk):
         assert keys.accel_of(evt) == accel
 
 
+@pytest.mark.parametrize("accel, mods, key", [
+    ("Ctrl++", ["Ctrl"], "+"), ("+", [], "+"), ("Ctrl+Shift++", ["Ctrl", "Shift"], "+"),
+    ("Ctrl+-", ["Ctrl"], "-"), ("-", [], "-"), ("Ctrl+Shift+S", ["Ctrl", "Shift"], "S"),
+    ("F10", [], "F10"), ("Ctrl+Retour arrière", ["Ctrl"], "Retour arrière"),
+])
+def test_split_accel(accel, mods, key):
+    """Touche « + » elle-même (GroovyboxIt, Phase 9 étape 6d2)."""
+    assert keys.split_accel(accel) == (mods, key)
+
+
+@pytest.mark.parametrize("accel, gtk", [
+    ("Ctrl++", "<Control>plus"), ("Ctrl+-", "<Control>minus"), ("+", "plus"),
+])
+def test_plus_and_minus_keys(accel, gtk):
+    """Ctrl++ / Ctrl+- affichés dans le menu Traitement > Audio (6d2)."""
+    evt = keys.key_event(accel)
+    char = accel[-1]
+    assert (evt.GetKeyCode(), evt.GetUnicodeKey()) == (ord(char), ord(char))
+    assert evt.ControlDown() == accel.startswith("Ctrl")
+    assert keys.gtk_accel(accel) == gtk
+    assert keys.accel_of(evt) == accel
+
+
 def test_gtk_parses_every_named_key():
     """Chaque nom donne un raccourci que GTK sait afficher (keyval non nul)."""
     if not gtk_menu.available():

@@ -321,11 +321,10 @@ def test_mixin_actions():
     m = _M()
     m._menu_quit()
     m._menu_no_effect()
-    m._menu_no_audio_process()
     m._menu_main_window()
     assert m.closed == 1 and m.raised == 1
-    assert m.status == ["Aucun effet pour l'instant", "Aucun traitement audio pour l'instant",
-                        "Fenêtre principale"]
+    assert m.status == ["Aucun effet pour l'instant", "Fenêtre principale"]
+    assert not hasattr(m, "_menu_no_audio_process")          # 6d1 : élément retiré
 
 
 # ----------------------------------------------------------------------
@@ -983,7 +982,8 @@ def _all_wx_items(menu):
 @pytest.mark.parametrize("kind, whole", [
     (menu_bar.MAIN, set()),
     (menu_bar.MIDI, {"Piste", "Pattern", "Mixer", "Outils"}),
-    (menu_bar.SONGS, {"Insertion", "Piste", "Pattern", "Mixer", "Outils"}),
+    # Traitement : Audio (fenêtre principale, 6d1) et Midi indisponibles dans Songs
+    (menu_bar.SONGS, {"Insertion", "Piste", "Pattern", "Mixer", "Outils", "Traitement"}),
 ])
 def test_every_item_enabled_unavailable_ones_say_so(kind, whole):
     """3f3 : aucun élément désactivé (GTK les saute, et un menu tout grisé
@@ -1027,7 +1027,8 @@ def test_greyed_items_of_each_window():
         # + 7 dialogues (3d1) ; 3f1 : limiteurs actifs dans l'éditeur (− 4),
         # 18 éléments de l'éditeur indisponibles dans Songs ; 3g4 : Sélection
         # des limiteurs (principale et éditeur) ; 4c6 : premier et dernier pattern
-        assert len(greyed[menu_bar.MIDI]) == 67 and len(greyed[menu_bar.SONGS]) == 105
+        # 6d1 : + 3 (+3 dB, −3 dB, Inverser : fenêtre principale seule)
+        assert len(greyed[menu_bar.MIDI]) == 70 and len(greyed[menu_bar.SONGS]) == 108
         # Fichier, Fenêtres, Aide jamais grisés
         for kind in menu_bar.ALL:
             for text in ("Nouveau projet", "Ouvrir un projet…", "Enregistrer sous…",
@@ -1043,13 +1044,21 @@ def test_greyed_items_of_each_window():
             f.Destroy()
 
 
-def test_midi_submenu_unavailable_in_songs_audio_kept():
-    frame, bar = _built(menu_bar.SONGS)
+@pytest.mark.parametrize("kind, audio, midi", [
+    (menu_bar.MAIN, False, False),
+    (menu_bar.MIDI, True, False),
+    (menu_bar.SONGS, True, True),
+])
+def test_treatment_submenus_by_window(kind, audio, midi):
+    """Traitement > Audio : fenêtre principale seule (Phase 9 étape 6d1) ;
+    Midi : principale et éditeur MIDI."""
+    frame, bar = _built(kind)
     try:
         menu = bar.GetMenu(TITLES.index("Traitement"))
         state = {it.GetItemLabelText(): it.GetId() in frame._menu_unavailable
                  for it in menu.GetMenuItems()}
-        assert state == {"Audio": False, "Midi (Indisponible)": True}
+        u = menu_bar.UNAVAILABLE
+        assert state == {"Audio" + (u if audio else ""): audio, "Midi" + (u if midi else ""): midi}
     finally:
         frame.Destroy()
 
