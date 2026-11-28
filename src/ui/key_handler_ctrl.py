@@ -17,6 +17,18 @@ class CtrlHandler:
                 win._undo_action()
             return True
 
+        # Ctrl++ / Ctrl+- : Traitement > Audio > +3 dB / −3 dB (Phase 9 étape
+        # 6d2) ; « + » du clavier principal (Shift+= en français : code « + »
+        # ou « = »), « - » (touche 6 en français) ou du pavé numérique
+        if not alt and (ctx.ukey in (ord('+'), ord('=')) or key in (ord('+'), ord('='))
+                        or key == wx.WXK_NUMPAD_ADD):
+            win._menu_audio_direct("+3 dB")
+            return True
+        if not alt and (ctx.ukey == ord('-') or key in (ord('-'), wx.WXK_NUMPAD_SUBTRACT)
+                        or (not shift and key == ord('6'))):
+            win._menu_audio_direct("−3 dB")
+            return True
+
         if not shift and not alt and key == ord('N'):
             win._new_project()
             return True

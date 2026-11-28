@@ -1257,8 +1257,10 @@ volume général ne sont pas concernés.
 - Ligne de commande (depuis `src/`) : `python3 -m process --list` ;
   `python3 -m process gain a.wav b.wav --db 3` → WAV float 32 bits.
 - **Menu Traitement > Audio** (fenêtre principale, Phase 9 étape 6d1) :
-  +3 dB, −3 dB, Inverser agissent directement. Portée : pistes
-  sélectionnées, sinon la piste courante ; pistes MIDI ignorées ; avec les
+  +3 dB (Ctrl++), −3 dB (Ctrl+-), Inverser agissent directement ; « + » et
+  « - » du clavier principal ou du pavé numérique (6d2). Portée : pistes
+  sélectionnées, sinon la piste courante ; pistes MIDI ignorées (type de
+  piste lu dans le routeur, qui fait foi en direct) ; avec les
   deux limiteurs, seulement le passage entre eux (limiteur droit exclu,
   pas → secondes par la carte de tempo, comme à la lecture ; un clip à
   cheval n'est traité que sur sa partie couverte), sans limiteurs les clips

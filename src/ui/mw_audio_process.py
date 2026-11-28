@@ -19,6 +19,7 @@
 """
 from process import gain
 from audio import audio_process, audio_takes
+from pattern import TRACK_AUDIO
 
 # Éléments directs du menu : libellé → (traitement, paramètres)
 DIRECT = {
@@ -35,10 +36,12 @@ def clips_text(n):
 class AudioProcessMixin:
 
     def _audio_process_tracks(self):
-        """Pistes audio visées : sélectionnées, sinon la courante (T2)."""
-        pat = self._player._pattern
+        """Pistes audio visées : sélectionnées, sinon la courante (T2). Type
+        de piste lu dans le routeur, qui fait foi en direct (6d2) : celui du
+        pattern n'est recopié qu'à l'enregistrement du pattern."""
+        kinds = self._router._track_kinds
         tracks = self._track_editor.get_effective_tracks(self._player._cur_track)
-        return [t for t in tracks if pat.is_audio_track(t)]
+        return [t for t in tracks if 0 <= t < len(kinds) and kinds[t] == TRACK_AUDIO]
 
     def _audio_process_range(self):
         """(a, b) en pas, limiteur droit exclu ; (None, None) sans les deux

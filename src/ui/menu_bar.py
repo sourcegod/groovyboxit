@@ -229,9 +229,10 @@ MENUS = [
     ("Traitement", "R", [
         Submenu("&Audio", [
             # Phase 9 étape 6d1 (§ 6a T7) : éléments directs, fenêtre principale ;
-            # Gain…, Normaliser…, Fondu / Enveloppe… (dialogues) en 6f1
-            Item("+&3 dB", call="_menu_audio_direct", args=("+3 dB",), windows=P),
-            Item("−3 &dB", call="_menu_audio_direct", args=("−3 dB",), windows=P),
+            # Ctrl++ / Ctrl+- (6d2) ; Gain…, Normaliser… (Shift+N), Fondu /
+            # Enveloppe… (dialogues) en 6f1
+            Item("+&3 dB", "Ctrl++", call="_menu_audio_direct", args=("+3 dB",), windows=P),
+            Item("−3 &dB", "Ctrl+-", call="_menu_audio_direct", args=("−3 dB",), windows=P),
             Item("&Inverser", call="_menu_audio_direct", args=("Inverser",), windows=P),
         ]),
         Submenu("&Midi", [

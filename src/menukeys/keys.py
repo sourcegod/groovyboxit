@@ -11,8 +11,9 @@
     Noms de touches : Ctrl, Shift, Alt ; Espace, Entrée, Échap, PageUp,
     PageDown, Haut, Bas, Gauche, Droite, Suppr, Début, Fin, Retour arrière ;
     Num 0 à Num 9 (pavé numérique) ; F1 à F12 ; une lettre, un chiffre,
-    « ( », « ) », « < » ou « > »
-    (noms de flèches, Suppr… et pavé : GroovyboxIt, Phase 9 étape 3b1).
+    « ( », « ) », « < », « > », « + » ou « - » (« Ctrl++ », « Ctrl+- »)
+    (noms de flèches, Suppr… et pavé : GroovyboxIt, Phase 9 étape 3b1 ;
+    « + » et « - » : Phase 9 étape 6d2).
     Date: Sun, 22/11/2026
     Author: Coolbrother
 """
@@ -25,7 +26,8 @@ _KEYS = {"Espace": (wx.WXK_SPACE, ord(" ")), "Entrée": (wx.WXK_RETURN, 13),
          "Gauche": (wx.WXK_LEFT, 0), "Droite": (wx.WXK_RIGHT, 0),
          "Suppr": (wx.WXK_DELETE, 127), "Début": (wx.WXK_HOME, 0),
          "Fin": (wx.WXK_END, 0), "Retour arrière": (wx.WXK_BACK, 8),
-         "<": (ord("<"), ord("<")), ">": (ord(">"), ord(">"))}
+         "<": (ord("<"), ord("<")), ">": (ord(">"), ord(">")),
+         "+": (ord("+"), ord("+")), "-": (ord("-"), ord("-"))}
 _KEYS.update({f"Num {d}": (wx.WXK_NUMPAD0 + d, 0) for d in range(10)})
 
 _GTK_KEYS = {"Espace": "space", "Entrée": "Return", "Échap": "Escape",
@@ -33,7 +35,7 @@ _GTK_KEYS = {"Espace": "space", "Entrée": "Return", "Échap": "Escape",
              "Haut": "Up", "Bas": "Down", "Gauche": "Left", "Droite": "Right",
              "Suppr": "Delete", "Début": "Home", "Fin": "End",
              "Retour arrière": "BackSpace", "(": "parenleft", ")": "parenright",
-             "<": "less", ">": "greater"}
+             "<": "less", ">": "greater", "+": "plus", "-": "minus"}
 _GTK_KEYS.update({f"Num {d}": f"KP_{d}" for d in range(10)})
 
 # touche wx → nom (accel_of)
@@ -42,11 +44,21 @@ _NAMES = {code: name for name, (code, _uni) in _KEYS.items()}
 _GTK_MODS = {"Ctrl": "<Control>", "Shift": "<Shift>", "Alt": "<Alt>"}
 
 
+def split_accel(accel):
+    """(modificateurs, touche) : « Ctrl+Shift+S » → (["Ctrl", "Shift"], "S") ;
+    la touche « + » elle-même : « Ctrl++ » → (["Ctrl"], "+"), « + » → ([], "+")."""
+    if accel.endswith("+") and (accel == "+" or accel.endswith("++")):
+        head = accel[:-2]
+        return (head.split("+") if head else []), "+"
+    parts = accel.split("+")
+    return parts[:-1], parts[-1]
+
+
 def key_event(accel):
     """wx.KeyEvent (EVT_CHAR_HOOK) du raccourci « Ctrl+Shift+S », tel que le
     clavier le donne : code en majuscule, caractère en minuscule sans Shift."""
-    parts = accel.split("+")
-    mods, key = set(parts[:-1]), parts[-1]
+    mods, key = split_accel(accel)
+    mods = set(mods)
     evt = wx.KeyEvent(wx.wxEVT_CHAR_HOOK)
     if key in _KEYS:
         code, uni = _KEYS[key]
@@ -83,7 +95,6 @@ def accel_of(evt):
 
 def gtk_accel(accel):
     """« Ctrl+Shift+S » → « <Control><Shift>s » (syntaxe de GTK)."""
-    parts = accel.split("+")
-    prefix = "".join(_GTK_MODS[p] for p in parts[:-1])
-    key = parts[-1]
+    mods, key = split_accel(accel)
+    prefix = "".join(_GTK_MODS[p] for p in mods)
     return prefix + _GTK_KEYS.get(key, key.lower() if len(key) == 1 else key)

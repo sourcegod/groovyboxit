@@ -17437,3 +17437,27 @@ tempo) : +3 dB 0,25 → 0,353 en float, −3 dB borné à [pas 4, pas 8[ à
 l'échantillon près, piste MIDI → bip, original intact. Tests rouges
 attendus jusqu'à 6e1 : ceux de `test_menu_bar.py` qui décrivent l'ancien
 élément.
+
+**6d2 — correctif et avenant (2026-11-28, retour d'essai de
+l'utilisateur).** Bug : Inverser (et +3 / −3 dB) annonçait toujours
+« Aucun clip audio à traiter », quelles que soient la piste, la sélection
+et les limiteurs. Cause : la portée lisait le type de piste dans
+`pattern._track_kinds`, qui n'est recopié qu'à l'enregistrement du
+pattern (`mw_patterns.py`) ; en direct, c'est `router._track_kinds` qui
+fait foi (le dialogue des propriétés de piste ne change que lui). L'essai
+de 6d1, par une fenêtre factice, posait le type dans le pattern : il ne
+prenait pas le vrai chemin. Correctif : `_audio_process_tracks` lit le
+routeur, comme `mw_audio_rec`. Vérifié par une vraie MainWindow (écran
+virtuel) : type « midi » dans le pattern, « audio » dans le routeur →
+Inverser traite le clip, Ctrl++ / Ctrl+- par le clavier, Ctrl+Z remet le
+fichier d'avant.
+
+Choix validés par l'utilisateur : nouveau fichier = fenêtre du clip seule,
+clip à cheval sur un limiteur traité sur sa partie couverte, lettres 3 et
+d. Avenant (demande de l'utilisateur) : **Ctrl++** = +3 dB, **Ctrl+-** =
+−3 dB (code « + » ou « = » du clavier principal, « - » ou touche 6 sans
+Shift, « + » / « - » du pavé numérique ; le groupe Ctrl passe avant le
+volume global + / -) ; **Shift+N** = Normaliser…, posé avec son dialogue
+en 6f1. menukeys apprend les touches « + » et « - » (`split_accel` :
+« Ctrl++ » → Ctrl et « + » ; GTK « plus » / « minus ») pour afficher ces
+raccourcis dans le menu. Tests en 6e1.

@@ -225,6 +225,9 @@ H                Tap Tempo : frapper au rythme pour définir le BPM (aussi Trans
                  vigueur à la position (et le suit pendant la lecture)
 +                Volume +1
 - ou 6           Volume -1
+Ctrl++           Traitement audio +3 dB des clips visés (Traitement > Audio ;
+                 aussi Ctrl+= ou Ctrl+« + » du pavé)
+Ctrl+- ou Ctrl+6 Traitement audio −3 dB des clips visés (aussi Ctrl+« - » du pavé)
 Ctrl+↑           Volume Global +1 (0..200)
 Ctrl+↓           Volume Global -1 (0..200)
                  100 = volume normal ; au-dessus, le mix est amplifié
@@ -598,10 +601,11 @@ Alt+lettre       Ouvrir un menu : F Fichier / Effets, E Edition, T Transport /
                  Transport > Métronome > Régler le tempo… (( et ) : ±5, H :
                  Tap Tempo, case Click ; entendu en direct, tous les tempos
                  changent en proportion ; Annuler rétablit)
-                 Traitement > Audio (fenêtre principale) : +3 dB, −3 dB,
-                 Inverser, sur les clips des pistes audio sélectionnées (sinon
-                 la piste courante), entre les limiteurs s'ils sont posés ;
-                 nouveau fichier par clip, Ctrl+Z revient à l'ancien
+                 Traitement > Audio (fenêtre principale) : +3 dB (Ctrl++),
+                 −3 dB (Ctrl+-), Inverser, sur les clips des pistes audio
+                 sélectionnées (sinon la piste courante), entre les limiteurs
+                 s'ils sont posés ; nouveau fichier par clip, Ctrl+Z revient
+                 à l'ancien
 F3 / F4          Mute exclusif / Solo exclusif (voir « Pistes »)
 F5               Réinitialiser tous les Mute et Solo de piste
 F8               Monitoring de l'entrée audio On / Off
