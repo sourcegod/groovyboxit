@@ -17968,3 +17968,62 @@ copie qui ne garde que le fichier). Mutations : 29 détectées sur 30 après
 trois tests ajoutés (rééchantillonnage d'une rampe, première partie mono,
 clip retiré dans la copie de la préécoute) ; la survivante (duplication
 du mono) est équivalente : numpy diffuse une colonne sur deux.
+
+## Phase 9 étape 7h1 — Clôture : onglet Traitement des Préférences
+
+**Bilan.** Les Préférences (Alt+Shift+P) ont un onglet « Traitement »,
+entre Midi et Projet, qui règle les traitements audio du menu
+Traitement > Audio :
+- « Fusionner les clips avant Traitement » : pour chaque piste visée, les
+  parties couvertes sont mixées en un seul clip, à leur place (gains
+  appliqués, superpositions additionnées, silence dans les trous), puis
+  traitées ; les restes des clips à cheval sur un limiteur restent en
+  place ;
+- « Inverser chaque clip séparément » : chaque clip retourné à sa place ;
+- « Normaliser avec un seul gain pour tous les clips » : écarts de niveau
+  gardés ;
+- « Format des fichiers traités » : WAV float 32 bits ou WAV 24 bits ;
+- « Raideur des fondus exponentiels » (1 à 10, défaut 5), devenue un
+  paramètre du paquet `src/process/` absent du dialogue (`"dialog": False`,
+  `--curve` en ligne de commande).
+Les défauts reproduisent le comportement d'avant. Les réglages sont lus au
+moment du traitement ou du Ctrl+P ; la préécoute fait les mêmes calculs
+qu'Ok ; le compte rendu et le champ Préécoute rappellent un mode qui
+change le résultat. 5275 + 192 + 28 tests verts.
+
+**Commits.**
+
+| Commit | Contenu |
+|---|---|
+| 7a (ed21fef) | Plan |
+| 7b1 (ffe72fe) | Raideur des fondus en paramètre du paquet process |
+| 7c1 (61851ba) | Tests de 7b1 |
+| 7d1 (d7550f4) | `AppConfig` (5 clés) et onglet Traitement |
+| 7e1 (5370ea8) | Tests de 7d1 |
+| 7f1 (d9798b1) | Réglages appliqués aux traitements, fusion des clips |
+| 7g1 (0c060cf) | Tests de 7f1 |
+| 7h1 | Clôture |
+
+**Décisions.** Cinq réglages (R1) ; fusion des parties à leur place, un
+clip par piste (R2) ; réglages dans les Préférences seulement, sans case
+dans les dialogues, mode rappelé (R3) ; préécoute = Ok (R4) ; raideur en
+paramètre du paquet autonome, format et fusion dans la couche appli (R5) ;
+un seul gain pour tous les clips visés, toutes pistes (R6) ; essai de
+l'utilisateur avant chaque commit d'implémentation.
+
+**Trouvailles.**
+- Un paramètre décrit avec `"dialog": False` garde le paquet `process`
+  autonome tout en laissant l'appli le régler ailleurs
+  (`process.dialog_params`).
+- Les changements d'un traitement gagnent à savoir retirer et poser des
+  clips (`Change.kind`) : la fusion, Ok (`apply_changes`) et la préécoute
+  (`changed_tape`) partagent alors un seul calcul (`plan`).
+- numpy diffuse une partie mono sur un tampon stéréo : la duplication
+  explicite reste pour la lisibilité.
+
+**Suites.** Chantier de gestion des clips (sélectionner, fusionner,
+redimensionner, éditer les clips), avec des essais plus poussés du menu
+Traitement (demande de l'utilisateur, essai de 7f1) ; Supprimer les
+silences…, Supprimer le DC offset ; matrice de Gain de Sonar ; effets en
+temps réel ; export de la sélection avec `clips_under_way` ; clips
+commencés avant le début de la boucle ; SpeechAccess.
