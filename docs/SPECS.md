@@ -1257,9 +1257,13 @@ volume général ne sont pas concernés.
 - Gain : −60 à +24 dB ; +3 dB / −3 dB = `gain.PRESETS`. Normaliser : crête
   visée −0,1 dBFS par défaut (−60..0), silence rendu tel quel. Fondu : sur
   toute la longueur, Fade In de 0 à 1, Fade Out de 1 à 0 ; linéaire,
-  exponentiel (départ lent), exponentiel inverse (départ rapide), K = 5.
+  exponentiel (départ lent), exponentiel inverse (départ rapide), raideur
+  `curve` 1 à 10 (défaut 5 ; Phase 9 étape 7b1 : paramètre marqué
+  `"dialog": False`, réglé par les Préférences, absent du dialogue ;
+  `process.dialog_params` donne les paramètres que le dialogue montre).
 - Ligne de commande (depuis `src/`) : `python3 -m process --list` ;
-  `python3 -m process gain a.wav b.wav --db 3` → WAV float 32 bits.
+  `python3 -m process gain a.wav b.wav --db 3` → WAV float 32 bits ;
+  `--curve 8` pour la raideur d'un fondu.
 - **Menu Traitement > Audio** (fenêtre principale, Phase 9 étape 6d1) :
   +3 dB (Ctrl++), −3 dB (Ctrl+-), Inverser agissent directement ; « + » et
   « - » du clavier principal (6d2) ; Ctrl+« + » / « - » du pavé reste aux

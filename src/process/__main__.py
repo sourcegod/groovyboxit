@@ -6,7 +6,8 @@
     résultat en WAV float 32 bits (Phase 9 étape 6b1, docs/DESIGN.md
     § Phase 9 étape 6a, T1 et T4). Les options viennent de la description
     des paramètres (PARAMS) : --db 3 pour gain, --peak-db -1 pour
-    normalize, --shape out_exp pour fade ; --list les donne toutes.
+    normalize, --shape out_exp --curve 8 pour fade ; --list les donne toutes
+    (y compris celles que le dialogue de l'appli ne montre pas, 7b1).
     Seul fichier du paquet à lire et écrire des fichiers (soundfile).
     À lancer depuis src/ : cd src && python3 -m process gain a.wav b.wav --db 3
     Date: Thu, 26/11/2026
@@ -32,9 +33,11 @@ def describe():
                 lines.append("    %s {%s} (défaut %s)"
                              % (_option(p["name"]), ",".join(p["choices"]), p["default"]))
             else:
-                lines.append("    %s %g..%g %s (défaut %g)"
-                             % (_option(p["name"]), p["min"], p["max"],
-                                p.get("unit", ""), p["default"]))
+                unit = (" " + p["unit"]) if p.get("unit") else ""
+                extra = "" if p.get("dialog", True) else ", Préférences de l'appli"
+                lines.append("    %s %g..%g%s (défaut %g%s)"
+                             % (_option(p["name"]), p["min"], p["max"], unit,
+                                p["default"], extra))
     return "\n".join(lines)
 
 

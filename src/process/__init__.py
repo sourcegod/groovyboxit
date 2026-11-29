@@ -12,8 +12,10 @@
     - data = tableau float32 (échantillons, canaux) ou (échantillons,),
       jamais modifié sur place ;
     - PARAMS décrit les paramètres en données (nom, libellé, type "float",
-      "int" ou "choice", min, max, pas, défaut, unité, choix et libellés) :
-      le dialogue de l'appli se construit à partir de cette description ;
+      "int" ou "choice", min, max, pas, défaut, unité, choix et libellés ;
+      "dialog": False pour un paramètre réglé ailleurs — Préférences —, absent
+      du dialogue, Phase 9 étape 7b1) : le dialogue de l'appli se construit
+      à partir de cette description ;
       les futurs effets en temps réel garderont la même description.
 
     Usage :
@@ -32,7 +34,8 @@ import numpy as np
 
 from . import fade, gain, normalize, reverse
 
-__all__ = ["names", "get", "label_of", "params_of", "defaults", "check_params", "run"]
+__all__ = ["names", "get", "label_of", "params_of", "dialog_params", "defaults",
+           "check_params", "run"]
 
 _MODULES = (gain, normalize, fade, reverse)
 _REGISTRY = {m.NAME: m for m in _MODULES}
@@ -59,6 +62,12 @@ def label_of(name):
 def params_of(name):
     """Description des paramètres du traitement (copie)."""
     return [dict(p) for p in get(name).PARAMS]
+
+
+def dialog_params(name):
+    """Description des paramètres que le dialogue montre (sans ceux marqués
+    "dialog": False), copie."""
+    return [p for p in params_of(name) if p.get("dialog", True)]
 
 
 def defaults(name):

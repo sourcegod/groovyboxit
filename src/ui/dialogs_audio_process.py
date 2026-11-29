@@ -40,7 +40,7 @@ class AudioProcessDialog(wx.Dialog):
     def __init__(self, parent, name, values=None, preview=None):
         super().__init__(parent, title=process.label_of(name))
         self._name, self._preview = name, preview
-        self._desc = process.params_of(name)
+        self._desc = process.dialog_params(name)        # sans "dialog": False (7b1)
         values = dict(process.defaults(name), **(values or {}))
         self._fields = {}
         box = wx.BoxSizer(wx.VERTICAL)

@@ -148,7 +148,8 @@ def _processed(job, name, params, ctx):
         s0, s1 = ctx.passage
         t0 = job.span()[0]
         t = (t0 + np.arange(len(part)) / float(job.samplerate) - s0) / max(1e-9, s1 - s0)
-        return (part * fade.gains_at(params["shape"], t)[:, None]).astype(np.float32)
+        g = fade.gains_at(params["shape"], t, params.get("curve", fade.CURVE_K))
+        return (part * g[:, None]).astype(np.float32)
     return process.run(name, part, job.samplerate, params)
 
 

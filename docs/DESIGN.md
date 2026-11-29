@@ -17861,3 +17861,20 @@ d'implémentation ; `7b2`… pour un commit imprévu.
 **Suites notées.** Supprimer les silences…, Supprimer le DC offset ;
 matrice de Gain de Sonar ; effets en temps réel ; export de la sélection
 avec `clips_under_way`.
+
+**7b1 — raideur des fondus dans `src/process/` (2026-11-29).** `fade.PARAMS`
+reçoit `curve` (réel 1 à 10, pas 1, défaut `CURVE_K` = 5, unité vide,
+`"dialog": False`) ; `_curve`, `gains_at`, `envelope` prennent la
+raideur ; `process` lit `params["curve"]` (5 si absente) ; signature C
+`FadeParams { shape; curve; }`, `fade_gain(shape, t, curve)`.
+`process.dialog_params(name)` : la description sans les paramètres
+`"dialog": False` ; `AudioProcessDialog` ne construit que ceux-là (le
+dialogue du fondu ne montre toujours que Type ; `check_params` complète
+la raideur par son défaut, en attendant les Préférences de 7f1). Fondu
+d'ensemble (`audio_process._processed`) : raideur des paramètres. Ligne
+de commande : `--curve` (tirée de PARAMS), `--list` sans unité vide et
+avec « Préférences de l'appli » pour un paramètre hors dialogue. Essai en
+ligne de commande : milieu d'un Fade In exponentiel 0,3775 (curve 1),
+0,0759 (5, la courbe d'avant), 0,0067 (10) ; curve 11 refusée (code 1).
+Essai de l'utilisateur : dialogue du fondu inchangé (Type seul), fondu
+comme avant, `--list` et `--curve` en ligne de commande : concluants.
