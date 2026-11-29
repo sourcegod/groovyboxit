@@ -18027,3 +18027,69 @@ Traitement (demande de l'utilisateur, essai de 7f1) ; Supprimer les
 silences…, Supprimer le DC offset ; matrice de Gain de Sonar ; effets en
 temps réel ; export de la sélection avec `clips_under_way` ; clips
 commencés avant le début de la boucle ; SpeechAccess.
+
+## Phase 9 étape 8a — Fichier changeLog (plan)
+
+**Origine (utilisateur, 2026-11-29).** Le dépôt n'a pas de fichier
+`./changeLog`. Le mettre en place, en commençant par les trois dernières
+étapes (Phase 9 étapes 5, 6, 7), puis le compléter avec toutes les étapes
+depuis le début.
+
+**Constat (2026-11-29).** 900 commits depuis le 2026-04-25. Un tag git par
+étape terminée, posé par l'utilisateur : `v0.1_Simple_Interface` …
+`v1.14_Phase_3_Etape_12_Complet` (Phases 1 à 3), puis
+`Phase_4_Etape_1_Complet` … `Phase_9_Etape_7_Onglet_Traitement_Préférences_Partiel`
+(110 tags). Les messages de commit commencent par « Phase N étape … »
+(14 commits seulement sans ce préfixe, au tout début). `docs/DESIGN.md`
+détaille les étapes depuis la Phase 7 (plans, essais, clôtures avec bilan,
+commits, décisions, suites) ; pour les Phases 1 à 6 : tags, messages de
+commit, table des phases de `docs/SPECS.md`, mémoire du projet.
+
+### Décisions (réponses de l'utilisateur, 2026-11-29)
+
+- **C1 — Fichier `./changeLog`** à la racine du dépôt, nom tel quel, texte
+  Markdown en UTF-8 (lisible tel quel, titres navigables par Orca dans un
+  éditeur ou un visualiseur Markdown). En tête : titre, une phrase sur le
+  contenu et les conventions (une entrée par étape, plus récente en haut,
+  détails dans `docs/DESIGN.md`).
+- **C2 — Une entrée par étape** (≈ 110, une par tag), et non par commit :
+  - titre `## Phase N étape M — <intitulé>` ;
+  - ligne de repères : date de la clôture (dernier commit de l'étape),
+    tag git s'il existe, premier et dernier commit ;
+  - rubriques présentes seulement si elles ont du contenu : **Ajouté**,
+    **Modifié**, **Corrigé** ;
+  - une dernière ligne **Technique** courte (modules principaux, nombre de
+    tests verts à la clôture).
+  Les étapes sans tag (Phase 6 étapes 9 et 11…) ont leur entrée, tirée
+  des commits ; les premiers commits sans préfixe sont regroupés dans
+  l'entrée de la Phase 1 la plus proche.
+- **C3 — Écrit pour l'utilisateur d'abord** : ce qui change pour qui se
+  sert de l'appli (fonctions, raccourcis, comportements, corrections),
+  dans les mots du manuel ; le technique tient en une ligne, le détail
+  reste dans DESIGN.
+- **C4 — Plus récente en haut** : la dernière étape d'abord, la Phase 1 à
+  la fin ; un titre `# Phase N` sépare les phases.
+- **C5 — Suivi : à chaque clôture, avec un script.** L'entrée de l'étape
+  est ajoutée au commit de clôture (comme la ligne Phase de SPECS) ;
+  `tools/check_changelog.py` vérifie que chaque tag `Phase_N_Etape_M_…`
+  (et `vX.Y_Phase_N_Etape_M_…`) a son entrée `Phase N étape M`, que les
+  entrées sont rangées de la plus récente à la plus ancienne et ne sont
+  pas en double ; code 0 si tout va bien, la liste des manques sinon. À
+  lancer à chaque clôture, avec `check_specs_tests`.
+
+### Étapes
+
+| Étape | Contenu |
+|---|---|
+| 8a | ce plan |
+| 8b1 | `changeLog` : en-tête et les trois dernières étapes (Phase 9 étapes 7, 6, 5) |
+| 8c1 | Phase 9 étapes 4 à 1 |
+| 8d1 | Phase 8 (étapes 20 à 1) |
+| 8e1 | Phase 7 (étapes 20 à 1) |
+| 8f1 | Phases 6 et 5 |
+| 8g1 | Phases 4 à 1 |
+| 8h1 / 8i1 | `tools/check_changelog.py` ; tests ; règle de clôture dans DESIGN et SPECS |
+| 8j1 | clôture (l'entrée Phase 9 étape 8 elle-même, `check_changelog`, `check_specs_tests`, `git gc`) |
+
+Chaque lot d'entrées est relu par l'utilisateur avant son commit (comme un
+essai) ; `8b2`… pour un commit imprévu.
