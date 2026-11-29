@@ -1255,3 +1255,372 @@ commits 90d339a … 235fa30
   courant gardé.
 
 **Technique** : 16 tests de sérialisation des songs.
+
+# Phase 4 — Moteur audio, transport, contrôleurs MIDI
+
+## Phase 4 étape 12 — Sons préchargés
+
+2026-06-07 · tag `Phase_4_Etape_12_Complet` · commits a6b0435 … 1c40408
+
+### Corrigé
+- Grésillements au démarrage : les sons sont chargés avant l'ouverture de
+  la fenêtre (« Chargement… »).
+
+**Technique** : `wait_loaded`.
+
+## Phase 4 étape 11 — Transport
+
+2026-06-07 · tag `Phase_4_Etape_11_Complet` · commits 3216334 … 5cf611b
+
+### Ajouté
+- **Pause**, **g** / **Shift+G** début / fin, **l** boucle On / Off.
+- Déplacements par mesure, temps et tick (PageUp / PageDown et
+  modificateurs), et par seconde (**b** / **w**).
+- **Ctrl+G** : état du lecteur et position (mesure:temps:tick / total) ;
+  **Ctrl+Shift+G** : dialogue « Aller à ».
+
+**Technique** : `move_by_ticks` / `beats` / `bars` / `seconds`,
+`navigate_bar`, `GotoDialog` ; 55 tests du transport.
+
+## Phase 4 étape 10 — Notes enregistrées en événements
+
+2026-06-06 · tag `Phase_4_Etape_10_Complet` · commits 332d8c5 … 64925bc
+
+**Technique** : notes de kit et de synthé enregistrées réunies dans une
+seule liste d'événements par piste (`_tape`, `TapeEvent`), protégée par
+un verrou ; rien ne change pour l'utilisateur. 117 tests.
+
+## Phase 4 étape 9 — Pédale de sustain
+
+2026-06-06 · tag `Phase_4_Etape_9_Complet` · commits 8d38cf2 … 3cd2f40
+
+### Ajouté
+- **Pédale de sustain** (CC#64) du contrôleur.
+
+### Corrigé
+- Une note pouvait rester coincée.
+
+## Phase 4 étape 8 — All Notes Off et Panic
+
+2026-06-04 · tag `Phase_4_Etape_8_Complet` · commits 8725126 … fa98f72
+
+### Ajouté
+- CC#123 All Notes Off, CC#120 All Sounds Off, CC#121 Reset All
+  Controllers ; **Panic** (Ctrl+F12) ; toutes les notes coupées par
+  Lecture / Pause, Stop All et NumPad 0.
+
+## Phase 4 étape 7 — Molette de modulation
+
+2026-06-01 · tag `Phase_4_Etape_7_Complet` · commits 934a0ae … e43713c
+
+### Ajouté
+- **Molette de modulation** (CC#1) : vibrato jusqu'à ±2 demi-tons,
+  enregistré et rejoué.
+
+## Phase 4 étape 6 — Automation du pitch bend
+
+2026-06-01 · tag `Phase_4_Etape_6_Complet` · commits 590e76d … c56a97b
+
+### Ajouté
+- Le **pitch bend** est enregistré avec toute sa trajectoire et rejoué.
+
+### Corrigé
+- Sauvegarde du preset : la chaîne complète réparée, erreur affichée.
+
+## Phase 4 étape 5 — Volume, pan et pitch bend au contrôleur
+
+2026-06-01 · tag `Phase_4_Etape_5_Complet` · commits c8f8c0a … 423d46b
+
+### Ajouté
+- CC#7 (volume) et CC#10 (pan) du contrôleur : pad ou piste selon le
+  focus.
+- **Pitch bend** en temps réel, enregistré.
+
+## Phase 4 étape 4 — Fin des notes, gamme de lecture
+
+2026-05-31 · tag `Phase_4_Etape_4_Complet` · commits 72cc54d … f46e29c
+
+### Ajouté
+- Gamme chromatique ; effacement MIDI par plage de notes.
+
+### Modifié
+- Relâchement propre des notes (sans clic) ; gamme de lecture propre à
+  chaque pattern ; NumPad + / − décale les pads dans les deux modes.
+
+**Technique** : notes pré-calculées de C2 à C7.
+
+## Phase 4 étape 3 — AudioSampler
+
+2026-05-31 · tag `Phase_4_Etape_3_Complet` · commits 62147e8 … 9bd7591
+
+### Ajouté
+- Instruments bouclés (orgue…) : points de boucle, fondu enchaîné comme
+  FluidSynth, enveloppe ADSR, changement de hauteur.
+- Sons du clic du métronome réglables dans la configuration.
+
+**Technique** : `AudioSampler` ; outils d'extraction d'instruments SF2 et
+de recherche des points de boucle.
+
+## Phase 4 étape 2 — Nouveau moteur audio par défaut
+
+2026-05-28 · tag `Phase_4_Etape_2_Complet` · commits 2dd67a6 … 3b83b78
+
+### Modifié
+- Le nouveau moteur audio (sounddevice) remplace pygame : latence plus
+  faible.
+
+**Technique** : `tools/bench_latency.py`.
+
+## Phase 4 étape 1 — Moteur audio polyphonique
+
+2026-05-28 · tag `Phase_4_Etape_1_Complet` · commits 0e5ce39 … 25b2935
+
+**Technique** : `SoundDeviceDriver` (sounddevice + numpy), choisi à la
+place de `PygameDriver` dans `SoundManager`.
+
+# Phase 3 — MIDI, clavier, presets, explorateur
+
+## Phase 3 étape 12 — Explorateur
+
+2026-05-28 · tag `v1.14_Phase_3_Etape_12_Complet` · commits d1b609c … 8df00d9
+
+### Ajouté
+- **Explorateur** (Alt+X) : kits, patchs, sons, presets.
+
+**Technique** : SPECS mis à jour pour toute la Phase 3.
+
+## Phase 3 étape 11 — Listes au clavier
+
+2026-05-27 · tag `v1.13_Phase_3_Etape_11_Complet` · commits b532aa6 … e40fcd4
+
+### Ajouté
+- Entrée ou double-clic dans les listes (slot, port MIDI, piste) ;
+  **Shift+D** efface la piste courante.
+
+## Phase 3 étape 10 — Logique MIDI à part
+
+2026-05-27 · tag `v1.12_Phase_3_Etape_10_Complet` · commits 5c491d6 … 86df3f7
+
+**Technique** : `MidiHandler` sorti de la fenêtre principale ; rien ne
+change pour l'utilisateur.
+
+## Phase 3 étape 9 — Tests remis au vert
+
+2026-05-27 · tag `v1.11_Phase_3_Etape_9_Complet` · commits e439030 … 3d2418e
+
+**Technique** : régressions de six fichiers de tests corrigées ;
+`tests/test_all.sh`.
+
+## Phase 3 étape 8 — Kit GM et capture MIDI des kits
+
+2026-05-27 · tag `v1.10_Phase_3_Etape_8_Complet` · commits 09b0ce9 … ce423e6
+
+### Ajouté
+- Kit **GM** (FluidR3) dans un slot.
+- Toutes les notes MIDI jouées sur un kit sont enregistrées ; notes de
+  synthé enregistrées avec leur durée réelle.
+
+**Technique** : `kit_tape`, `patch_tape` ; 42 tests.
+
+## Phase 3 étape 7 — Kits et patchs en JSON
+
+2026-05-25 · tag `v1.9_Phase_3_Etape_7_Complet` · commits ca3dd9b … 419b6af
+
+### Ajouté
+- Nouveau format des patchs et des kits en JSON ; kit TR-707 chargé au
+  démarrage ; dossiers réglables dans la configuration.
+
+## Phase 3 étape 6 — Note Repeat MIDI
+
+2026-05-25 · tag `v1.8_Phase_3_Etape_6_Complet` · commits e10e20e … f3db357
+
+### Ajouté
+- **Note Repeat** depuis le contrôleur.
+
+### Corrigé
+- Décompte : la première frappe est captée sur le premier temps ;
+  effacement et quantisation du départ.
+
+## Phase 3 étape 5 — Transposition du clavier d'entrée
+
+2026-05-25 · tag `v1.7_Phase_3_Etape_5_Complet` · commits 1ec538e … 2e102fc
+
+### Ajouté
+- **NumPad + / −** transpose le clavier d'entrée sans toucher à la lecture ;
+  25 notes pour le clavier MIDI, 16 pour le pavé.
+
+### Corrigé
+- Effacement en mode Clavier / Synthé.
+
+## Phase 3 étape 4 — Contrôleur en mode Pad
+
+2026-05-24 · tag `v1.6_Phase_3_Etape_4_Complet` · commits 722ffb8 … b6eb90b
+
+### Ajouté
+- Contrôleur MIDI en mode Pad : note → pad, routée vers le slot.
+
+### Corrigé
+- Le chargement d'un preset écrasait les slots des pistes.
+
+## Phase 3 étape 3 — Effacement MIDI
+
+2026-05-23 · tag `v1.5_Phase_3_Etape_3_Complet` · commits 7b7500d … 83b5cf3
+
+### Ajouté
+- Effacement (Erase) en tenant une note, ou une plage de notes, au
+  contrôleur, sans rejouer ce qui est effacé.
+
+## Phase 3 étape 2 — Vélocité MIDI
+
+2026-05-23 · tag `v1.4_Phase_3_Etape_2_Velocity_Midi_Complet` · commits f310fa8 … 3984f78
+
+### Ajouté
+- **Vélocité** du contrôleur jouée, enregistrée, rejouée ; niveaux de
+  vélocité (quantification en entrée).
+
+## Phase 3 étape 1 — Entrée MIDI
+
+2026-05-23 · tag `v1.3_Phase_3_Etape_1_Complet` · commits 7d10c0c … aad7961
+
+### Ajouté
+- **Contrôleur MIDI** externe : jeu, enregistrement et effacement dans le
+  pattern ; notes tenues (Note On / Off).
+
+**Technique** : `MidiManager` (python-rtmidi) ; 38 tests.
+
+# Phase 2 — Séquenceur, pistes, mode Clavier
+
+## Phase 2 étape 9 — Listes accessibles, volume et pan globaux
+
+2026-05-22 · tag `v1.2_Phase_2_Etape_9_Complet` · commits 07f2bdf … 85be9a6
+
+### Ajouté
+- **Volume global** (Ctrl+Haut / Bas) et **pan global** (Ctrl+Gauche /
+  Droite, Ctrl+0 au centre).
+- Entrée du pavé : joue le pad courant depuis tous les champs.
+
+### Modifié
+- Éléments des listes numérotés pour Orca : Slot_01, Track_01, Pat_01,
+  Pad_01, Scale_01, Quant_01, « Mode: Pad ».
+
+## Phase 2 étape 8 — Pads et durée des notes
+
+2026-05-22 · tag `v1.1_Phase_2_Etape_8_Complet` · commits 08509f3 … 74cf936
+
+### Ajouté
+- Liste des **pads** (autoplay) ; dialogue des **propriétés du pad**
+  (volume, pan, mute, solo, durée) ; nom de chaque pad.
+
+### Corrigé
+- Clic en fin de note en mode Clavier / Synthé.
+
+## Phase 2 étape 7 — Clavier et patterns à part
+
+2026-05-21 · tag `v1.0_Phase_2_Etape_7_Complet` · commits 0836467 … 09c3879
+
+**Technique** : `KeyManager` sorti de la fenêtre principale ; `Pattern`
+factorisé ; 124 tests.
+
+## Phase 2 étape 6 — Synthés par slot, mixage des pistes, propriétés
+
+2026-05-20 · tag `v0.9_Phase_2_Etape_6_Complet` · commits 81cc954 … 8f79a8f
+
+### Ajouté
+- Un synthé par slot assigné à une piste ; **Mute / Solo** (X / S) et
+  **volume / pan** (Alt+flèches) par piste, gardés dans le preset.
+- Quantisation pendant l'enregistrement.
+- Dialogues des **propriétés de piste** (Alt+Entrée ou double-clic, aperçu
+  en direct) et des **propriétés du pattern** (boucle, actions).
+- Gamme mineure harmonique.
+
+### Corrigé
+- Décompte : l'enregistrement démarre à la mesure 1 ; Stop arrête
+  l'enregistrement ; quantisation « None ».
+
+**Technique** : `TrackRouter`.
+
+## Phase 2 étape 5 — Pistes
+
+2026-05-18 · tag `v0.7_Phase_2_Etape_5_Complet` · commits 42c01e1 … faad766
+
+### Ajouté
+- Liste de **8 pistes**, slot assigné affiché, assignation par **Ctrl+T** ;
+  instrument chargé au changement de piste.
+- Pad joué sur la gamme en mode Clavier.
+
+### Modifié
+- Tab / Shift+Tab passe aussi par la barre d'état.
+
+## Phase 2 étape 4 — Lecture multi-piste
+
+2026-05-18 · tag `v0.8_Phase_2_Etape_4_Complet` · commits c042030 … bcbfa61
+
+### Ajouté
+- Toutes les pistes jouent ensemble.
+
+## Phase 2 étape 3 — Mode Clavier
+
+2026-05-17 · sans tag · commits 9c9d941 … 7f40ebf
+
+### Ajouté
+- **Mode Clavier** (Keyboard) : un son joué sur les hauteurs d'une gamme,
+  polyphonie ; patchs guitare acoustique, piano, orgue.
+- Points de boucle détectés automatiquement, extinction en douceur.
+
+## Phase 2 étape 2 — Changement de hauteur et gammes
+
+2026-05-16 · tag `v0.6_Phase_2_Etape_2_Complet` · commits f0466ab … b42af31
+
+**Technique** : `SynthEngine` (changement de hauteur, gammes, cache).
+
+## Phase 2 étape 1 — Notes et Rack
+
+2026-05-16 · tag `v0.5_Phase_2_Etape_1_Complet` · commit 29e30e6
+
+**Technique** : `TNote` et `Rack`, socle de données de la Phase 2.
+
+## Phase 2 — Spécifications
+
+2026-05-16 · tag `v0.4_Specs_Completed_for_Phase_2` · commits 2d09723 … e28d5bd
+
+**Technique** : SPECS de la Phase 2 (mode Synthé, patchs, types
+d'instruments du Rack, fichier projet, Explorateur, propriétés de piste,
+slots).
+
+# Phase 1 — Lecture directe
+
+## Phase 1 — Voix des pads
+
+2026-05-15 · tag `v0.3_Phase_1_Complet` · commits 33753c9 … a5308d2
+
+### Ajouté
+- **Volume, vélocité, pan, mute et solo par pad** : X / Shift+X, S / Shift+S,
+  Alt+flèches ; panneau de voix accessible ; gardés dans le preset.
+- Note Repeat : le pavé joue les pads, les touches 1 à 9 règlent le taux.
+
+## Phase 1 — Pattern, enregistrement, Note Repeat
+
+2026-05-15 · tag `v0.2_good_pattern_features` · commits 6fa6413 … aa9c23d
+
+### Ajouté
+- Sons joués au **pavé numérique** (NumPad 0 arrête tout), deux banques de
+  pads.
+- **Lecture du pattern** (Espace, p) ; cases de la grille synchronisées.
+- **BPM**, **volume** (champs accessibles), quantisation (binaire et
+  ternaire), navigation Tab / Shift+Tab.
+- **99 patterns** : sélecteur, sauvegarde (Ctrl+W), preset JSON ; pattern
+  aléatoire.
+- **Enregistrement** en temps réel (R), Remplacer (Shift+R), effacement (E),
+  décompte (Ctrl+R), clic automatique ; **Note Repeat** ; doubler / diviser
+  le pattern (Ctrl+F / Shift+F).
+- Aide clavier (**F1**).
+
+## Phase 1 — Interface simple
+
+2026-04-25 · tag `v0.1_Simple_Interface` · commits f3cc419 … 7a7a863
+
+### Ajouté
+- Fenêtre principale avec une **grille 16 × 16** navigable au clavier,
+  cellules « Pad » étiquetées, bip aux limites.
+
+**Technique** : README, CLAUDE.md, SPECS.md.

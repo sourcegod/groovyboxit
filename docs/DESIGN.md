@@ -18130,3 +18130,14 @@ commit (bornes par tag et par préfixe « Phase N étape M »), des mémoires
 du projet et de SPECS. Totaux des tests donnés seulement quand ils étaient
 notés (mémoires) ; sinon le nombre de tests du chantier, ou rien.
 Relecture de l'utilisateur : concluante.
+
+**8g1 — Phases 4 à 1 (2026-11-29).** Entrées tirées des messages de
+commit, bornes par tags et par préfixe. Phase 4 : étapes 12 à 1 ;
+Phase 3 : étapes 12 à 1 (tags `v1.3` à `v1.14`) ; Phase 2 : étapes 9 à 1,
+dans l'ordre des numéros (l'étape 5 a été finie avant la 4), étape 3 sans
+tag, et une entrée « Phase 2 — Spécifications » pour le tag `v0.4` ;
+Phase 1, sans étapes numérotées : trois entrées, une par tag (`v0.3`,
+`v0.2`, `v0.1`), les 14 premiers commits sans préfixe dans « Interface
+simple » et « Pattern, enregistrement, Note Repeat ». Les raccourcis
+d'alors sont décrits tels qu'ils étaient (plusieurs ont changé depuis).
+Relecture de l'utilisateur : concluante. Le changeLog compte 112 entrées.
