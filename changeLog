@@ -222,3 +222,386 @@ commits 95e8132 … c116a09
 **Technique** : description unique `ui/menu_bar.py`, accès GTK par ctypes ;
 tests sous écran virtuel, accessibilité coupée pour les tests (Orca
 saturait le processeur). 103 tests de la barre.
+
+# Phase 8 — Jouer et produire
+
+## Phase 8 étape 20 — Monitoring de l'entrée audio et bips
+
+2026-11-21 · tag `Phase_8_Etape_20_Monitoring_Entrée_Audio_et_Bips_Complet` ·
+commits 00ba40d … b08ceff
+
+### Ajouté
+- **Monitoring de l'entrée audio** : **F8** (avec Undo et annonce), ou la
+  case « Monitoring de l'entrée (F8) » des Options de l'enregistrement,
+  gardée dans le projet. L'entrée de la piste audio courante s'entend à
+  l'arrêt, en lecture et pendant la prise, au volume et au pan de la
+  piste, et se tait si la piste est muette.
+- **Bips** en onde carrée : montant pour les alertes et les questions
+  (périphérique introuvable, prise refusée, « Remplacer ? »,
+  « Enregistrer avant… ? »…), descendant pour une confirmation (départ du
+  test de l'entrée) ; écoute : `python3 -m audio.audio_beep`.
+- Tester (Préférences, onglet Matériel) affiche les latences d'entrée et
+  de sortie, et l'estimation du monitoring.
+
+### Corrigé
+- Blocage de la machine pendant les tests : nombre de processus borné par
+  la mémoire, fenêtres détruites vraiment supprimées. Recensement : aucune
+  perte de mémoire dans l'appli.
+
+**Technique** : module autonome `audio/audio_beep.py` ; options standard
+de `tools/tests.sh` (`-b`, `-i`, `-a`, `--basic`…). Avancé vert.
+
+## Phase 8 étape 19 — Remise du volume et du pan par Retour arrière
+
+2026-11-20 · tag `Phase_8_Etape_19_Remise_Volume_Pan_Raccourcis_Complet` ·
+commits 33b1319 … 42d817d
+
+### Ajouté
+- **Ctrl+Retour arrière** : volume et pan globaux remis aux valeurs des
+  Préférences.
+- **Shift+Retour arrière** : volume 100 et pan 0 de la piste courante
+  (liste des pistes) ou du pad courant (ailleurs).
+- Une seule entrée d'Undo par remise, entendue tout de suite ; Retour
+  arrière reste aux champs de saisie.
+
+### Modifié
+- Ctrl+0 et Alt+0 sont libérés. Alt+Retour arrière n'est pas utilisé :
+  Orca le prend.
+
+**Technique** : Avancé vert.
+
+## Phase 8 étape 18 — Volume et pan en temps réel
+
+2026-11-19 · tag `Phase_8_Etape_18_Volume_Pan_Temps_Réel_Complet` ·
+commits 45963ee … 22de365
+
+### Modifié
+- Le volume et le pan d'une piste, et le pan global, s'entendent tout de
+  suite sur ce qui sonne déjà : clips audio, notes Wave et Kit (les pistes
+  Banque et Synth SFZ le faisaient déjà) ; le pan global touche toutes
+  les pistes.
+
+### Corrigé
+- Retour de boucle sous charge : plus de notes perdues au début de la
+  boucle.
+- Ctrl+Z du volume ou du pan d'une piste (et le changement de pattern)
+  s'entend aussi sur une note qui sonne déjà.
+- Après F4 puis Ctrl+Z, F4 ne redéclenchait plus le Solo exclusif.
+
+**Technique** : registre des voix par piste, rampe anti-clic de 10 ms
+dans le Mixer. 4733 + 27 tests verts.
+
+## Phase 8 étape 17 — Tests en trois niveaux
+
+2026-11-18 · tag `Phase_8_Etape_17_Tests_Parallels_Complet` ·
+commits 92aa5a5 … b53df0e
+
+### Ajouté
+- Pour le développement : `tools/tests.sh` en trois niveaux — Basique
+  (fichiers liés à la modification, ou derniers échecs), Intermédiaire
+  (≈ 18 s, sans les tests lents, audio et à vraie fenêtre), Avancé (toute
+  la suite, ≈ 38 s au lieu de ≈ 81 s), en parallèle ; garde-fou des tests
+  lents non marqués.
+
+**Technique** : pytest-xdist, `pytest.ini` et `--strict-markers`, marques
+`slow`, `audio`, `gui`. 4723 tests verts.
+
+## Phase 8 étape 16 — Options de l'enregistrement et Mode MPC
+
+2026-11-17 · tag `Phase_8_Etape_16_Options_Enregistrement_Mode_MPC_Complet` ·
+commits 2392b4f … 1a2928c
+
+### Ajouté
+- Dialogue **Options de l'enregistrement** (Ctrl+Shift+R, depuis les trois
+  fenêtres), gardé dans le projet avec Undo : mode **Overdub**,
+  **Remplacer**, **Mode MPC** (« Remplacer puis Overdub », en MIDI et en
+  audio) ; clic et décompte pendant la lecture ; clic et décompte pendant
+  l'enregistrement.
+- R et Ctrl+R suivent le mode choisi ; Shift+R = Remplacer.
+- Undo de la boucle (L).
+
+### Corrigé
+- Remplacer ne faisait pas taire la piste : les notes remplacées sont
+  maintenant effacées sans être jouées.
+
+**Technique** : table des modes `record_modes` (Punch In/Out, Automation,
+Live Looper à venir). 4709 tests verts.
+
+## Phase 8 étape 15 — Export audio en un seul dialogue
+
+2026-11-17 · tag `Phase_8_Etape_15_Export_Audio_Dialog_Complet` ·
+commits b2ca263 … 6c3c613
+
+### Modifié
+- L'export audio passe par un seul dialogue, **Exporter en audio**
+  (source Pattern / Song / Sélection / Presse-papier, « Exporter les
+  pistes sélectionnées », « Tenir compte des Mutes / des Solos », début et
+  fin de la sélection, fin, format, sortie, normalisation), puis le nom du
+  fichier.
+- **Alt+Shift+S est retiré** (redondant) ; les pistes sélectionnées valent
+  aussi pour un song.
+
+### Corrigé
+- Éditeur MIDI : les notes de grille sonnaient et s'annonçaient une octave
+  trop bas.
+
+**Technique** : 4588 tests verts.
+
+## Phase 8 étape 14 — Pistes audio
+
+2026-11-16 · tags `Phase_8_Etape_14_Pistes_Audios_Complet`,
+`Phase_8_Etape_14_Pistes_Audios_Docs_Complet` · commits 8e044ed … ec024b5
+
+### Ajouté
+- **Pistes audio** pour enregistrer la voix dans les patterns : type de
+  piste Audio, par pattern, et entrée audio de la piste (propriétés de
+  piste).
+- **Enregistrement** par R / Shift+R / Ctrl+R : prises WAV 24 bits dans
+  `Audios/`, à côté du projet ; prise calée sur ce qu'on entend (latence
+  de sortie et compensation en ms des Préférences) ; pattern allongé si
+  besoin, sans boucle.
+- En boucle : **Overdub** en clips superposés, joués dès le passage
+  suivant ; **Remplacer** sur la plage enregistrée, la piste se taisant
+  pendant la prise.
+- Lecture des clips à vitesse réelle, calée sur le tempo, avec volume,
+  pan, Mute et Solo de la piste, départ au milieu ; export WAV et pistes
+  séparées.
+- Noms de piste par **F2**.
+
+**Technique** : un clip est une fenêtre `start` / `length` sur son
+fichier (ETYPE_AUDIO de `_tape`). 4554 tests verts.
+
+## Phase 8 étape 13 — Overdub et quantisation de toutes les notes
+
+2026-11-14 · tag `Phase_8_Etape_13_Overdub_Notes_Quantisation_Enregistrement_Complet` ·
+commits 6592c44 … d71cf89
+
+### Ajouté
+- **Quantisation à l'enregistrement** (Alt+Shift+Q, dialogue à part,
+  « Enlever les doublons » coché par défaut, Undo).
+- Options de quantisation **Enlever les doublons** (la dernière note jouée
+  est gardée) et **Quantiser la vélocité**.
+
+### Modifié
+- **Overdub comme Sonar** : toutes les frappes sont gardées, de la même
+  façon pour toutes les notes ; la quantisation traite toutes les notes
+  de la même façon (vélocités de la grille gardées).
+
+### Corrigé
+- Une note de kit jouée au même temps qu'une autre était ignorée.
+- Le métronome revient au retour de l'effacement (Erase).
+
+**Technique** : 4281 tests verts.
+
+## Phase 8 étape 12 — Entrée et sortie MIDI par piste
+
+2026-11-13 · tag `Phase_8_Etape_12_Entrées_Sorties_Midi_Pistes_Complet` ·
+commits 8f9b5f9 … 16c192d
+
+### Ajouté
+- **Entrée et sortie MIDI par piste**, choisies dans les propriétés de
+  piste parmi les ports cochés de l'onglet Matériel, par pattern.
+- Sortie vers un port externe : notes traduites comme à l'export, son
+  interne coupé ; port absent → son interne, avec un avertissement.
+- Le jeu en direct est filtré par l'entrée de la piste courante.
+
+**Technique** : 4209 tests verts.
+
+## Phase 8 étape 11 — Onglet Matériel des Préférences
+
+2026-11-12 · tag `Phase_8_Etape_11_Dialogue_Preferences_Onglet_Materiel_Complet` ·
+commits ccefafd … c007084
+
+### Ajouté
+- Onglet **Matériel** des Préférences : pilote audio ; entrées et sorties
+  audio et MIDI à cocher, ouvertes ensemble au démarrage ; sortie
+  principale ; **Tester** (La 440 Hz, A4, écoute de 3 s d'une entrée avec
+  diagnostic et réécoute, prochaine note d'une entrée MIDI) ; **Détecter** ;
+  résultat affiché sans déplacer le focus.
+- Périphérique introuvable : boîte bloquante avec bip.
+- Paquet autonome **devices** : `python3 -m devices`.
+
+### Modifié
+- Raccourcis MIDI regroupés sur **F12** (Ctrl+F12 Panic, Shift+F12
+  connecter / déconnecter les entrées, Ctrl+Shift+F12 réinitialiser) ; la
+  liste « MIDI: », Alt+M et Alt+Shift+M sont retirés.
+
+**Technique** : `src/devices/`. 4139 tests verts.
+
+## Phase 8 étape 10 — Dialogue des Préférences
+
+2026-11-11 · tag `Phase_8_Etape_10_Dialogue_Preferences_Onglets_Complet` ·
+commits 27fa378 … 56101e4
+
+### Ajouté
+- Dialogue des **Préférences** à onglets (**Alt+Shift+P**, depuis les trois
+  fenêtres) : Général (au démarrage, Autoplay), Audio (limiteur, moteurs,
+  gains, volume et pan d'un nouveau projet), Midi (sélection de banque),
+  Projet (dossiers des projets et des banques) ; effet immédiat ou au
+  prochain lancement (annoncé) ; bouton **Valeurs par défaut** de l'onglet.
+- Réglages gardés dans `~/.config/groovyboxit/preferences.json`, par-dessus
+  `data/config.json`.
+
+### Modifié
+- Soundfonts et SFZ rangés dans `banks/sf2` et `banks/sfz` ; les anciens
+  projets les retrouvent.
+
+**Technique** : 3928 tests verts.
+
+## Phase 8 étape 9 — Mode Clavier d'office
+
+2026-11-07 · tag `Phase_8_Etape_9_Mode_Clavier_Defaut_Synth_Bank_SFZ_Complet` ·
+commits 3544234 … 56ab837
+
+### Modifié
+- Le mode de jeu suit le slot joué : **Clavier** sur une banque ou un
+  Synth SFZ, **Pad** sur un kit ; un choix manuel est gardé jusqu'au
+  changement de slot.
+- Pavé numérique et contrôleur sur la même octave : NumPad 1 = la touche
+  la plus grave = do 2 ; NumPad + / − les déplacent ensemble.
+
+**Technique** : `KB_INPUT_BASE = 36`, racine de lecture = celle du
+pattern. 3762 tests verts.
+
+## Phase 8 étape 8 — Limiteur à l'écoute et volume global jusqu'à 200
+
+2026-11-07 · tag `Phase_8_Etape_8_Limiteur_Live_Mix_Complet` ·
+commits 0a3764c … 24aa4ec
+
+### Ajouté
+- **Limiteur du mix à l'écoute**, sans latence ajoutée (−0,3 dBFS) ; clé
+  `live_limiter` pour revenir à l'écrêtage seul.
+- **Volume global jusqu'à 200** (+6 dB), annoncé avec le gain :
+  « Volume Global: 150 (+3,5 dB) ».
+
+### Corrigé
+- Un volume global de 1 % sortait à plein volume.
+
+**Technique** : tous les modules audio rangés dans `src/audio/` (moteurs
+dans `src/audio/engines/`) ; `LiveLimiter`. 3730 tests verts.
+
+## Phase 8 étape 7 — Slot Synth SFZ
+
+2026-11-05 · tag `Phase_8_Etape_7_Slot_Synth_SFZ_Complet` ·
+commits f9d1d12 … b87d09b
+
+### Ajouté
+- Type de slot **Synth SFZ**, joué par sfizz : une banque de programmes SFZ
+  (fichiers `.bank.xml` de Sforzando, dossiers, banques composées dans
+  l'appli), choix du programme par Program Change, gain par slot.
+- L'appli marche entièrement sans FluidSynth ni sfizz (`--no-fluidsynth`,
+  `--no-sfizz`, ou les clés de configuration).
+- Programmes factices d'une banque signalés « (Dummy) ».
+
+### Corrigé
+- Après un Undo d'un choix de l'Explorateur, la liste des slots n'était pas
+  rafraîchie.
+- La lecture repart du début après Ctrl+N, Ctrl+O et l'ouverture ou la
+  fermeture de la fenêtre Songs.
+
+**Technique** : libsfizz par ctypes (procédure dans `docs/sfizz_build.md`),
+une instance par canal. 3683 tests verts.
+
+## Phase 8 étape 6 — Notes coupées et Mute / Solo exclusifs
+
+2026-11-03 · tag `Phase_8_Etape_6_Mute_Solo_Exclusifs_Complet` ·
+commits 053ec96 … 93ef91e
+
+### Ajouté
+- **F3** / **F4** : Mute / Solo exclusif de la piste courante, en bascule
+  (un second appui rétablit l'état d'avant) ; **F5** : tous les Mutes et
+  Solos réinitialisés.
+
+### Modifié
+- Les notes qui sonnent sont coupées avant un Mute ou un Solo, et avant un
+  changement de slot, de canal, de programme ou de banque.
+- Au contrôleur, une note est relâchée là où elle a été jouée (accords sur
+  plusieurs canaux).
+
+### Corrigé
+- Des notes MIDI restaient bloquées et jouaient sans fin.
+
+**Technique** : `cut_all_notes`, `cut_track_notes`. 3399 tests verts.
+
+## Phase 8 étape 5 — Mode Rack 16 canaux
+
+2026-11-03 · tag `Phase_8_Etape_5_Mode_Rack_16_Canaux_Complet` ·
+commits 22af5bc … 6da3d3b
+
+### Ajouté
+- **Mode Rack 16 canaux**, par pattern (case des propriétés du pattern) :
+  le canal N d'une piste joue le slot N ; un slot vide joue la première
+  banque ; entrée MIDI comme Sonar, sur la piste courante et son canal.
+- À l'import MIDI : choix « Banque GM / Rack 16 canaux ».
+- Ctrl+T donne à la piste le canal du slot ; Undo de Ctrl+T.
+
+### Modifié
+- Le slot kit créé au démarrage s'appelle « Kit GM ».
+
+### Corrigé
+- Listes : le curseur clavier ne suivait pas la sélection.
+- Parcourir la liste des slots chargeait le slot ; le slot listé et le
+  slot joué sont maintenant distincts.
+
+**Technique** : `TrackRouter.rack_mode`. 3337 tests verts.
+
+## Phase 8 étape 4 — Export du song depuis la fenêtre principale
+
+2026-11-01 · tag `Phase_8_Etape_4_Export_Pattern_Song_Depuis_Fenetre_Principale_Complet` ·
+commits 6ed4cae … 46c922e
+
+### Ajouté
+- **Alt+Shift+E** et **Alt+Shift+W**, depuis la fenêtre principale et
+  l'éditeur MIDI, proposent « Pattern courant » ou « Song courant » ; le
+  dernier choix est gardé.
+
+**Technique** : 3194 tests verts.
+
+## Phase 8 étape 3 — Pistes kit au canal 10
+
+2026-11-01 · tag `Phase_8_Etape_3_Pistes_Kit_Canal_10_Complet` ·
+commits 9b4af05 … 07d7f66
+
+### Modifié
+- Les pistes kit restées sur leur canal par défaut passent au canal 10 au
+  démarrage, à Ctrl+N et à Ctrl+O (un canal choisi est gardé) ; le compte
+  rendu du chargement l'annonce.
+
+### Corrigé
+- Un `.mid` exporté jouait la batterie sur un instrument mélodique.
+
+**Technique** : `Pattern.apply_kit_channels`. 3182 tests verts.
+
+## Phase 8 étape 2 — Export d'un song en MIDI et en audio, pistes séparées
+
+2026-11-01 · tag `Phase_8_Etape_2_Export_Audio_Song_Complet` ·
+commits 137b202 … 65d6da5
+
+### Ajouté
+- Fenêtre Songs : export du song en **MIDI** (Alt+Shift+E) et en **audio**
+  (Alt+Shift+W), chaque pattern à sa place, avec son mix et ses sons.
+- **Pistes séparées** (stems) : Sortie mix, pistes séparées, ou les deux ;
+  la somme des pistes redonne le mix.
+- Export de la sélection ou du presse-papier avec résonance.
+
+### Corrigé
+- Pistes kit sur un canal mélodique à l'export MIDI.
+
+**Technique** : `song_segments`, `build_song_midi`, `render_song`. 3173
+tests verts.
+
+## Phase 8 étape 1 — Export audio WAV du pattern
+
+2026-11-01 · tag `Phase_8_Etape_1_Export_Audio_Pattern_Complet` (ea5110e) ·
+commits de2bdf0 … 1faa203
+
+### Ajouté
+- **Export audio** du pattern en WAV (Alt+Shift+W), de la sélection (pistes
+  choisies ou toutes) ou du presse-papier : boucle exacte (résonance
+  repliée) ou pattern + résonance ; 16 bits, 24 bits ou float.
+- Limiteur et normalisation à un niveau visé, en crête, RMS ou LUFS-I
+  (−24 à 0 dB).
+
+**Technique** : rendu hors temps réel avec les moteurs de l'appli
+(`Mixer`, `render_copy`, `audio_export.py`), passage à blanc pour charger
+les sons. 3035 tests verts.

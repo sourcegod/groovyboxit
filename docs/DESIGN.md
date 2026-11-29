@@ -18109,3 +18109,11 @@ commits de clôture). Étapes 1 et 2 : le total des tests à la clôture
 n'était pas noté ; l'entrée donne celui de la barre (103) et du paquet
 menukeys (56), comme DESIGN.
 Relecture de l'utilisateur : concluante.
+
+**8d1 — Phase 8 (2026-11-29).** Vingt entrées, tirées des bilans de DESIGN
+(étapes 10 à 20), des commits de clôture et des mémoires du projet
+(étapes 1 à 9) ; repères relevés dans git. Particularités : étape 1, tag
+sur ea5110e, la dernière note (1j3) venant après le début de l'étape 2 ;
+étape 14, deux tags ; étapes 19 et 20, total des tests non noté (« Avancé
+vert », comme les commits de clôture).
+Relecture de l'utilisateur : concluante.
