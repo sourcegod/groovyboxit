@@ -17698,3 +17698,80 @@ code de sortie et annonce des trois passages. Intermédiaire inchangé (les
 tests qui ouvrent des menus y sont exclus par la marque gui). Mesure :
 quatre Avancés de suite en code 0 (5207 + 192 + 28 tests, ≈ 62 s chacun,
 ≈ 9 s de plus qu'avant).
+
+## Phase 9 étape 6h1 — Clôture : traitements audio (menu Traitement > Audio)
+
+**Bilan.** Le menu Traitement > Audio de la fenêtre principale propose,
+comme Sonar : Gain…, +3 dB (Ctrl++), −3 dB (Ctrl+-), Normaliser…
+(Shift+N), Fondu / Enveloppe…, Inverser. Ils s'appliquent aux clips des
+pistes audio sélectionnées, sinon de la piste courante, entre les
+limiteurs s'ils sont posés. Chaque clip traité pointe sur un nouveau
+fichier WAV float 32 bits, l'original n'est jamais modifié, et un
+traitement fait une seule entrée d'Undo. Les clips visés sont traités
+comme un seul signal mais restent séparés : un seul fondu sur tout le
+passage, Inverser en miroir du passage, Normaliser clip par clip au même
+niveau. Chaque dialogue a sa préécoute, qui fait exactement les calculs
+d'Ok :
+- Ctrl+P ou F2 lance ou arrête ; elle suit la boucle du pattern comme la
+  lecture ;
+- Ctrl+B (Bypass), F3 et F4 (Mute / Solo des pistes visées) basculent en
+  direct, sans déplacer le focus ;
+- Ctrl+L bascule la boucle, F5 retire Mutes et Solos, avec leur Undo.
+Les traitements vivent dans le paquet autonome `src/process/` (numpy seul,
+signature C, paramètres décrits en données, `python3 -m process`). En
+chemin : clips audio bornés à la fin de la boucle à la lecture (bug de la
+Phase 8 étape 14), et tests de menus GTK à part au niveau Avancé (passage
+M). 5207 + 192 + 28 tests verts.
+
+**Commits.**
+
+| Commit | Contenu |
+|---|---|
+| 6a (4d85899) | Plan |
+| 6b1 (664fc9e) | Paquet `src/process/` |
+| 6c1 (552c259) | Tests du paquet |
+| 6d1 (4b5f779) | Traitements dans l'appli : portée, fichiers float, Undo, +3 dB, −3 dB, Inverser |
+| 6d2 (5570cb4) | Correctif : type de piste lu dans le routeur ; Ctrl++ / Ctrl+- |
+| 6d3 (b04c6f7) | Ctrl+« + » / « - » du pavé rendu aux pads |
+| 6e1 (da981f9) | Tests de 6d1 à 6d3 |
+| 6f1 (fda9adb) | Dialogues, préécoute, traitement d'ensemble |
+| 6g1 (4c51522) | Tests de 6f1 |
+| 6g2 (70c1507) | Avenant : clips bornés à la fin de la boucle |
+| 6g3 (a748c38) | Tests de 6g2 |
+| 6g4 (a5e4305) | Avenant : tests de menus GTK à part (passage M) |
+| 6h1 | Clôture |
+
+**Décisions.** Paquet `src/process/` autonome et portable en C/C++ (T1) ;
+nouveau fichier par clip, fenêtre du clip seule ; clip à cheval sur un
+limiteur traité sur sa partie couverte ; WAV float 32 bits ; un seul gain
+(la matrice de Sonar plus tard). Après les essais de l'utilisateur :
+traitement d'ensemble avec clips séparés, Normaliser clip par clip au
+même niveau (le gain unique par piste, essayé, gardait les écarts),
+Inverser du passage comme un tout ; préécoute sur la boucle du pattern,
+focus laissé en place, F2, Ctrl+L, F5 ; préécoute non limitée à 5-10 s
+(coût presque fixe, mesuré) ; Ctrl+« + » / « - » du pavé gardé aux pads ;
+toujours un essai de l'utilisateur avant de committer une implémentation.
+
+**Trouvailles.**
+- En direct, le type de piste fait foi dans `router._track_kinds` ;
+  `pattern._track_kinds` n'est recopié qu'à l'enregistrement du pattern
+  (bug de 6d1, qu'un essai par fenêtre factice ne pouvait pas voir).
+- `Mixer.add_render_source` permet de jouer des stems alignés à
+  l'échantillon, avec des gains changés en direct (StemPlayer).
+- `render_pattern` sait rendre une autre bande que celle du pattern (`tape`)
+  et prendre les clips commencés avant la fenêtre (`clips_under_way`).
+- Le lecteur ne bornait pas un clip à la fin de la boucle ; borner la voix
+  dans le routeur est exact à l'échantillon, couper par le fil du lecteur
+  ne l'est pas.
+- Les processus de pytest-xdist partagent l'écran virtuel : un menu GTK
+  ouvert dans l'un perturbe les autres.
+- `menukeys` découpait les raccourcis sur « + » (`split_accel`).
+
+**Suites.** Supprimer les silences…, Supprimer le DC offset ; types
+supplémentaires du Gain (matrice de Sonar : gauche / droit, échanger,
+mono, phase) ; onglet « Traitement » des Préférences : case « Fusionner
+les clips avant Traitement », option Inverser séparé ; export de la
+sélection avec `clips_under_way` ; effets en temps réel (même description
+des paramètres) ; Traitement dans l'éditeur MIDI et Songs si utile ;
+nettoyage des fichiers audio orphelins ; clips commencés avant le début
+de la boucle (la lecture ne les reprend pas) ; SpeechAccess.
