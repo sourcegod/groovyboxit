@@ -202,6 +202,7 @@ groovyboxit/
     ├── test_bank_slot.py
     ├── test_bend_log.py
     ├── test_cc_event_edit_dialog.py
+    ├── test_check_changelog.py
     ├── test_check_specs_tests.py
     ├── test_engine_options.py
     ├── test_event_filter_dialog.py
@@ -2980,6 +2981,7 @@ Cette table et l'arborescence plus haut doivent lister chaque `tests/test_*.py` 
 | `test_bank_slot.py` | Slot Banque, modèle « orchestre » : Rack et .gvp (slot = emplacement), instrument par canal, Program Change et Bank Select (canal de l'événement, la piste suit), poursuite, le canal impose son instrument, canal 10 = batterie, rejeu, jeu direct, poursuite par le player, export (Bank Select avant le programme, canal courant) ; pédale au canal de la piste, Zero Controllers à l'arrêt, poursuite de la pédale, du Pitch Bend et de la modulation, rappel de fin de lecture |
 | `test_bend_log.py` | bend_log partagé : drapeau, format des lignes, chemin par défaut |
 | `test_cc_event_edit_dialog.py` | _CcEventEditDialog : bend/mod/CC générique/Program Change, champ Canal + dispatch d'édition, piste Banque suivie (19 tests) |
+| `test_check_changelog.py` | tools/check_changelog.py (Phase 9 étape 8i1) : lecture des entrées (avec ou sans numéro d'étape, phase du titre, ligne de repères), tags d'étape (Phase_N_Etape_M, vX.Y_Phase_N_Etape_M, deux tags pour une étape), tag sans entrée, doublon, ordre (phases, étapes, entrées sans numéro après celles de leur phase), mauvaise phase, repères absents, étape sans tag permise ; main sur un faux dépôt git, sans changeLog, sans git ; le vrai changeLog du dépôt à jour (21 tests) |
 | `test_check_specs_tests.py` | tools/check_specs_tests.py sur un faux dépôt : absents, disparus, ligne proposée, code de sortie |
 | `test_engine_options.py` | Moteurs optionnels (Phase 8 étape 7c1) : --no-fluidsynth / --no-sfizz de main.py, création des moteurs FluidSynth et sfizz selon l'option, la clé de config.json et la bibliothèque, messages de démarrage, vraie fenêtre principale sans les deux moteurs (12 tests) |
 | `test_event_filter_dialog.py` | EventFilterDialog : critères, types (dont CC/Program Change) et "à venir", Tab order, on_action (51 tests) |

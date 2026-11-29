@@ -18156,3 +18156,12 @@ retirée, doublon, ordre inversé, mauvaise phase, repères absents, tous
 signalés avec leur ligne. Règle de clôture dans SPECS (§ tools) : entrée
 de l'étape dans le commit de clôture, puis `check_changelog`.
 Essai de l'utilisateur : concluant.
+
+**8i1 — tests (2026-11-29).** `tests/test_check_changelog.py`, 21 tests :
+lecture des entrées et des tags, chaque problème signalé avec sa phrase,
+étape sans tag permise, `main` sur un faux dépôt git (`git init`, tags),
+sans changeLog, sans git, et le vrai changeLog du dépôt à jour (ce test
+fera échouer la suite si une clôture oublie son entrée). Aucun défaut
+trouvé. Mutations : 14 détectées sur 15 ; la survivante (retirer le
+`continue` après un titre de phase) est équivalente : un titre
+`# Phase N` ne peut pas passer pour une entrée `## Phase N`.
