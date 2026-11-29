@@ -21,7 +21,10 @@ Alt+Shift+P      Préférences (depuis toutes les fenêtres) : onglets Général
                  (pilote audio ; entrées et sorties audio et MIDI à cocher, Espace ;
                  sortie principale ; Tester : La 440 Hz / A4 d'une seconde, niveau
                  d'une entrée audio, prochaine note d'une entrée MIDI ; Détecter ;
-                 Résultat du test), Audio, Midi, Projet, Raccourcis, Divers ; focus sur l'onglet :
+                 Résultat du test), Audio, Midi, Traitement (fusion des clips, Inverser
+                 chaque clip séparément, Normaliser avec un seul gain, format des
+                 fichiers traités, raideur des fondus), Projet, Raccourcis, Divers ;
+                 focus sur l'onglet :
                  Gauche / Droite = onglet voisin ; Ctrl+Tab / Ctrl+Shift+Tab =
                  onglet suivant / précédent depuis n'importe quel champ ; Ok,
                  Annuler, Appliquer (réglages écrits dans

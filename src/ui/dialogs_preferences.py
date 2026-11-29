@@ -3,6 +3,7 @@
     File: src/ui/dialogs_preferences.py
     Dialogue des Préférences à onglets (Phase 8 étape 10d1, docs/DESIGN.md
     § Phase 8 étape 10a P3-P8) : Général, Matériel (étape 11), Audio, Midi,
+    Traitement (Phase 9 étape 7d1 : réglages des traitements audio),
     Projet, Raccourcis et Divers (plus tard).
     - Le focus sur l'onglet : Gauche / Droite passent à l'onglet voisin ;
       Ctrl+Tab / Ctrl+Shift+Tab depuis n'importe quel champ : onglet suivant /
@@ -28,11 +29,13 @@ from ui.prefs_hardware import HardwarePage
 class PreferencesDialog(wx.Dialog):
     """Préférences de l'utilisateur, lues dans cfg (AppConfig)."""
 
-    TAB_LABELS = ["Général", "Matériel", "Audio", "Midi", "Projet", "Raccourcis", "Divers"]
+    TAB_LABELS = ["Général", "Matériel", "Audio", "Midi", "Traitement", "Projet",
+                  "Raccourcis", "Divers"]
 
     STARTUP_LABELS = ["Ouvrir le dernier projet", "Nouveau projet"]     # AppConfig.STARTUP_CHOICES
     BANK_SELECT_LABELS = ["GS (MSB seul)", "MMA (MSB × 128 + LSB)"]
     BANK_SELECT_VALUES = ["gs", "mma"]
+    PROCESS_FORMAT_LABELS = ["WAV float 32 bits", "WAV 24 bits"]   # AppConfig.PROCESS_FORMATS
 
     # Clés réglées par chaque onglet (bouton « Valeurs par défaut », 10f2)
     TAB_KEYS = {
@@ -40,6 +43,9 @@ class PreferencesDialog(wx.Dialog):
         "Audio":   ("live_limiter", "fluidsynth", "sfizz", "fluidsynth_gain",
                     "sfizz_gain", "master_volume", "master_pan", "audio_latency_ms"),
         "Midi":    ("midi_bank_select",),
+        "Traitement": ("process_merge_clips", "process_reverse_separately",
+                       "process_normalize_one_gain", "process_file_format",
+                       "process_fade_curve"),
         "Projet":  ("app_projects_dir", "projects_dir", "app_banks_dir", "user_banks_dir"),
     }
 
@@ -72,6 +78,7 @@ class PreferencesDialog(wx.Dialog):
             "Matériel": self._build_hardware,
             "Audio": self._build_audio,
             "Midi": self._build_midi,
+            "Traitement": self._build_process,
             "Projet": self._build_project,
             "Raccourcis": lambda p: self._build_later(p, "À compléter plus tard."),
             "Divers": lambda p: self._build_later(p, "À compléter plus tard."),
@@ -215,6 +222,33 @@ class PreferencesDialog(wx.Dialog):
         self._bank_select.SetSelection(self.BANK_SELECT_VALUES.index(self._cfg.midi_bank_select))
         self._finish(panel, grid)
 
+    def _build_process(self, panel):
+        """Onglet Traitement (Phase 9 étape 7d1, § 7a R1) : réglages des
+        traitements audio du menu Traitement > Audio, lus au moment de
+        traiter ou de préécouter."""
+        cfg = self._cfg
+        box = wx.BoxSizer(wx.VERTICAL)
+        self._merge_clips = wx.CheckBox(panel, label="Fusionner les clips avant Traitement")
+        self._merge_clips.SetValue(cfg.process_merge_clips)
+        self._reverse_sep = wx.CheckBox(panel, label="Inverser chaque clip séparément")
+        self._reverse_sep.SetValue(cfg.process_reverse_separately)
+        self._normalize_one = wx.CheckBox(panel,
+                                          label="Normaliser avec un seul gain pour tous les clips")
+        self._normalize_one.SetValue(cfg.process_normalize_one_gain)
+        for chk in (self._merge_clips, self._reverse_sep, self._normalize_one):
+            box.Add(chk, 0, wx.BOTTOM, 6)
+        grid = self._grid()
+        self._process_format = self._labeled(
+            panel, grid, "Format des fichiers traités :",
+            lambda p: wx.Choice(p, choices=self.PROCESS_FORMAT_LABELS))
+        self._process_format.SetSelection(AppConfig.PROCESS_FORMATS.index(cfg.process_file_format))
+        lo, hi = AppConfig.PROCESS_FADE_CURVE_MIN, AppConfig.PROCESS_FADE_CURVE_MAX
+        self._fade_curve = self._labeled(
+            panel, grid, f"Raideur des fondus exponentiels ({lo} à {hi}) :",
+            lambda p: wx.SpinCtrl(p, min=lo, max=hi, initial=cfg.process_fade_curve))
+        box.Add(grid, 0, wx.EXPAND | wx.TOP, 4)
+        self._finish(panel, box)
+
     def _build_project(self, panel):
         grid = wx.FlexGridSizer(0, 3, 6, 8)
         grid.AddGrowableCol(1, 1)
@@ -263,6 +297,11 @@ class PreferencesDialog(wx.Dialog):
             "master_pan": self._master_pan.GetValue(),
             "audio_latency_ms": self._audio_latency.GetValue(),
             "midi_bank_select": self.BANK_SELECT_VALUES[self._bank_select.GetSelection()],
+            "process_merge_clips": self._merge_clips.GetValue(),
+            "process_reverse_separately": self._reverse_sep.GetValue(),
+            "process_normalize_one_gain": self._normalize_one.GetValue(),
+            "process_file_format": AppConfig.PROCESS_FORMATS[self._process_format.GetSelection()],
+            "process_fade_curve": self._fade_curve.GetValue(),
         }
         for key, text in self._paths.items():
             vals[key] = text.GetValue().strip() or None      # vide : retour au défaut
@@ -286,6 +325,11 @@ class PreferencesDialog(wx.Dialog):
             "master_pan": cfg.master_pan,
             "audio_latency_ms": cfg.audio_latency_ms,
             "midi_bank_select": cfg.midi_bank_select,
+            "process_merge_clips": cfg.process_merge_clips,
+            "process_reverse_separately": cfg.process_reverse_separately,
+            "process_normalize_one_gain": cfg.process_normalize_one_gain,
+            "process_file_format": cfg.process_file_format,
+            "process_fade_curve": cfg.process_fade_curve,
         }
         for key, _ in self.PATH_FIELDS:
             vals[key] = getattr(cfg, key) or None
@@ -310,6 +354,12 @@ class PreferencesDialog(wx.Dialog):
             "audio_latency_ms": self._audio_latency.SetValue,
             "midi_bank_select": lambda v: self._bank_select.SetSelection(
                 self.BANK_SELECT_VALUES.index(v)),
+            "process_merge_clips": self._merge_clips.SetValue,
+            "process_reverse_separately": self._reverse_sep.SetValue,
+            "process_normalize_one_gain": self._normalize_one.SetValue,
+            "process_file_format": lambda v: self._process_format.SetSelection(
+                AppConfig.PROCESS_FORMATS.index(v)),
+            "process_fade_curve": self._fade_curve.SetValue,
         }
         hw = {k: v for k, v in vals.items() if k in HardwarePage.KEYS}
         if hw and self._hw_page is not None:

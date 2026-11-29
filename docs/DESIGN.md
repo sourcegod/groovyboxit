@@ -17887,3 +17887,22 @@ courbe d'avant, `process`, `--curve`) ; `test_audio_preview.py` +2
 (paramètres hors dialogue jamais construits) ; `test_audio_process.py` +3
 (raideur du fondu d'ensemble, raideur 5 dans l'appli avant les
 Préférences). Aucun défaut trouvé. Mutations : 10 détectées sur 10.
+
+**7d1 — `AppConfig` et onglet Traitement (2026-11-29).** `AppConfig` :
+`process_merge_clips`, `process_reverse_separately`,
+`process_normalize_one_gain` (`_get_bool`, défaut false),
+`process_file_format` (`PROCESS_FORMATS` = `float`, `pcm24` ; autre valeur
+→ `float`), `process_fade_curve` (`_get_int`, 1 à 10, défaut 5) ; défauts
+dans le code = comportement d'avant ce chantier (rien dans
+`data/config.json`). `PreferencesDialog` : onglet « Traitement » entre
+Midi et Projet (`PAGE_HARDWARE` inchangé), trois cases, liste du format,
+SpinCtrl de la raideur (libellés créés avant leurs champs) ; clés dans
+`TAB_KEYS` (bouton « Valeurs par défaut »), `values`, `values_of`,
+`show_values`. La fenêtre principale enregistre ces clés sans effet
+immédiat : les traitements les liront au moment de traiter (7f1). Essai
+par le dialogue réel : onglets dans l'ordre, ordre de création des champs,
+réglages changés écrits dans preferences.json et relus, « Valeurs par
+défaut » → clés retirées (None).
+Essai de l'utilisateur (Alt+Shift+P) : place de l'onglet, lecture par
+Orca des cases, de la liste et du champ, réglages gardés, « Valeurs par
+défaut » : concluants.

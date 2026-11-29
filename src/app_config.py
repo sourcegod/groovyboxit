@@ -352,6 +352,52 @@ class AppConfig:
         return self._get_bool("sfizz", True)
 
     # ------------------------------------------------------------------
+    # Traitements audio (Phase 9 étape 7d1, docs/DESIGN.md § Phase 9 étape
+    # 7a, R1) : onglet Traitement des Préférences ; défauts = comportement
+    # d'avant ce chantier
+    # ------------------------------------------------------------------
+
+    PROCESS_FORMATS        = ("float", "pcm24")   # WAV float 32 bits, WAV 24 bits
+    PROCESS_FORMAT_DEFAULT = "float"
+    PROCESS_FADE_CURVE_MIN, PROCESS_FADE_CURVE_MAX = 1, 10
+    PROCESS_FADE_CURVE_DEFAULT = 5                # fade.CURVE_K
+
+    @property
+    def process_merge_clips(self):
+        """Clé "process_merge_clips" (défaut false) : fusionner les parties de
+        clips de chaque piste en un clip, à leur place, avant le traitement
+        (R2)."""
+        return self._get_bool("process_merge_clips", False)
+
+    @property
+    def process_reverse_separately(self):
+        """Clé "process_reverse_separately" (défaut false) : Inverser retourne
+        chaque clip sur lui-même, à sa place ; false = le passage retourné
+        comme un tout."""
+        return self._get_bool("process_reverse_separately", False)
+
+    @property
+    def process_normalize_one_gain(self):
+        """Clé "process_normalize_one_gain" (défaut false) : Normaliser avec un
+        seul gain pour tous les clips visés (écarts de niveau gardés, R6) ;
+        false = chaque clip amené à la crête visée."""
+        return self._get_bool("process_normalize_one_gain", False)
+
+    @property
+    def process_file_format(self):
+        """Clé "process_file_format" : "float" (WAV float 32 bits, défaut) ou
+        "pcm24" (WAV 24 bits) pour les fichiers traités ; autre valeur → défaut."""
+        value = self._get_str("process_file_format").lower()
+        return value if value in self.PROCESS_FORMATS else self.PROCESS_FORMAT_DEFAULT
+
+    @property
+    def process_fade_curve(self):
+        """Clé "process_fade_curve" (1 à 10, défaut 5) : raideur des fondus
+        exponentiels (paramètre curve du fondu, R5)."""
+        return self._get_int("process_fade_curve", self.PROCESS_FADE_CURVE_DEFAULT,
+                             self.PROCESS_FADE_CURVE_MIN, self.PROCESS_FADE_CURVE_MAX)
+
+    # ------------------------------------------------------------------
     # Préférences du dialogue (Phase 8 étape 10b1, docs/DESIGN.md § 10a)
     # ------------------------------------------------------------------
 

@@ -321,8 +321,8 @@ l'écriture ; écriture par fichier temporaire et renommage.
 ### Dialogue des Préférences (Alt+Shift+P)
 
 Depuis la fenêtre principale, l'éditeur MIDI et la fenêtre Songs.
-Onglets **Général**, **Matériel**, **Audio**, **Midi**,
-**Projet**, **Raccourcis** et **Divers** (plus tard). Focus sur l'onglet :
+Onglets **Général**, **Matériel**, **Audio**, **Midi**, **Traitement**
+(Phase 9 étape 7d1), **Projet**, **Raccourcis** et **Divers** (plus tard). Focus sur l'onglet :
 Gauche / Droite = onglet voisin ; Ctrl+Tab / Ctrl+Shift+Tab = onglet
 suivant / précédent depuis n'importe quel champ (en boucle, focus remis
 sur l'onglet). Ok / Annuler / Appliquer : seuls les réglages changés
@@ -346,6 +346,11 @@ réglables : les champs de l'onglet seul reviennent aux valeurs de
 | Audio | Volume et pan globaux d'un nouveau projet | `master_volume`, `master_pan` | prochain nouveau projet |
 | Audio | Compensation de latence en ms (enregistrement audio) | `audio_latency_ms` (−1000..1000, défaut 0) | prochaine prise : ajoutée à la latence de sortie du flux |
 | Midi | Sélection de banque (GS / MMA) | `midi_bank_select` | au prochain lancement (annoncé) |
+| Traitement | Fusionner les clips avant Traitement | `process_merge_clips` (défaut false) | gardé ; appliqué aux traitements en Phase 9 étape 7f1 |
+| Traitement | Inverser chaque clip séparément | `process_reverse_separately` (défaut false : le passage retourné comme un tout) | gardé ; 7f1 |
+| Traitement | Normaliser avec un seul gain pour tous les clips | `process_normalize_one_gain` (défaut false : chaque clip à la crête visée) | gardé ; 7f1 |
+| Traitement | Format des fichiers traités : WAV float 32 bits / WAV 24 bits | `process_file_format` (`"float"` défaut / `"pcm24"`) | gardé ; 7f1 |
+| Traitement | Raideur des fondus exponentiels (1 à 10) | `process_fade_curve` (défaut 5) | gardé ; 7f1 |
 | Projet | Projets de l'appli (démos) | `app_projects_dir` (défaut `<racine>/projects`) | immédiat |
 | Projet | Projets de l'utilisateur | `projects_dir` | immédiat |
 | Projet | Banques de l'appli | `app_banks_dir` (défaut `<racine>/banks` : `KITS`, `PATCHS`, `SAMPLES`, `sf2`, `sfz`) | immédiat |
@@ -2725,7 +2730,7 @@ comportement qui diffère volontairement du pas-à-pas natif.
 | `UndoHistoryDialog` | dialogs_simple | Ctrl+Shift+Z | Historique des annulations |
 | `ExplorerDialog` | dialogs | Alt+X | Sélection du type de ressource à charger |
 | `BankSlotDialog` | dialogs_bank | Alt+X → Banque | Emplacement (1 à 4) et fichier SF2/SF3 du slot courant |
-| `PreferencesDialog` | dialogs_preferences | Alt+Shift+P (fenêtre principale, éditeur MIDI, fenêtre Songs) | Préférences à onglets : Général, Matériel, Audio, Midi, Projet, Raccourcis, Divers ; Gauche / Droite sur l'onglet, Ctrl+Tab / Ctrl+Shift+Tab ; Ok, Annuler, Appliquer, Valeurs par défaut de l'onglet (Phase 8 étape 10) |
+| `PreferencesDialog` | dialogs_preferences | Alt+Shift+P (fenêtre principale, éditeur MIDI, fenêtre Songs) | Préférences à onglets : Général, Matériel, Audio, Midi, Traitement (Phase 9 étape 7d1), Projet, Raccourcis, Divers ; Gauche / Droite sur l'onglet, Ctrl+Tab / Ctrl+Shift+Tab ; Ok, Annuler, Appliquer, Valeurs par défaut de l'onglet (Phase 8 étape 10) |
 | `ExportTargetDialog` | dialogs_simple | Alt+Shift+E (fenêtre principale, éditeur MIDI) | Ce qu'on exporte en MIDI : pattern courant ou song courant ; dernier choix gardé (Phase 8 étape 4 ; plus pour l'audio depuis l'étape 15) |
 | `ImportModeDialog` | dialogs_simple | Alt+Shift+I, après le fichier | Import en Banque GM ou en Rack 16 canaux ; dernier choix gardé (Phase 8 étape 5f1) |
 | `AudioExportDialog` | dialogs_simple | Alt+Shift+W (fenêtre principale, éditeur MIDI, fenêtre Songs), avant le nom du fichier | « Exporter en audio » : source (pattern, song, sélection, presse-papier), pistes sélectionnées, Mutes, Solos, début et fin de la sélection, fin, format, sortie (mix, pistes séparées, les deux), Normaliser, mesure, niveau visé (Phase 8 étapes 1, 2 et 15) |
