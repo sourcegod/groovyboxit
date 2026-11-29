@@ -346,11 +346,11 @@ réglables : les champs de l'onglet seul reviennent aux valeurs de
 | Audio | Volume et pan globaux d'un nouveau projet | `master_volume`, `master_pan` | prochain nouveau projet |
 | Audio | Compensation de latence en ms (enregistrement audio) | `audio_latency_ms` (−1000..1000, défaut 0) | prochaine prise : ajoutée à la latence de sortie du flux |
 | Midi | Sélection de banque (GS / MMA) | `midi_bank_select` | au prochain lancement (annoncé) |
-| Traitement | Fusionner les clips avant Traitement | `process_merge_clips` (défaut false) | gardé ; appliqué aux traitements en Phase 9 étape 7f1 |
-| Traitement | Inverser chaque clip séparément | `process_reverse_separately` (défaut false : le passage retourné comme un tout) | gardé ; 7f1 |
-| Traitement | Normaliser avec un seul gain pour tous les clips | `process_normalize_one_gain` (défaut false : chaque clip à la crête visée) | gardé ; 7f1 |
-| Traitement | Format des fichiers traités : WAV float 32 bits / WAV 24 bits | `process_file_format` (`"float"` défaut / `"pcm24"`) | gardé ; 7f1 |
-| Traitement | Raideur des fondus exponentiels (1 à 10) | `process_fade_curve` (défaut 5) | gardé ; 7f1 |
+| Traitement | Fusionner les clips avant Traitement | `process_merge_clips` (défaut false) | au prochain traitement ou Ctrl+P (Phase 9 étape 7f1) |
+| Traitement | Inverser chaque clip séparément | `process_reverse_separately` (défaut false : le passage retourné comme un tout) | au prochain traitement ou Ctrl+P |
+| Traitement | Normaliser avec un seul gain pour tous les clips | `process_normalize_one_gain` (défaut false : chaque clip à la crête visée) | au prochain traitement ou Ctrl+P |
+| Traitement | Format des fichiers traités : WAV float 32 bits / WAV 24 bits | `process_file_format` (`"float"` défaut / `"pcm24"`) | au prochain traitement ou Ctrl+P |
+| Traitement | Raideur des fondus exponentiels (1 à 10) | `process_fade_curve` (défaut 5) | au prochain traitement ou Ctrl+P |
 | Projet | Projets de l'appli (démos) | `app_projects_dir` (défaut `<racine>/projects`) | immédiat |
 | Projet | Projets de l'utilisateur | `projects_dir` | immédiat |
 | Projet | Banques de l'appli | `app_banks_dir` (défaut `<racine>/banks` : `KITS`, `PATCHS`, `SAMPLES`, `sf2`, `sfz`) | immédiat |
@@ -1311,6 +1311,26 @@ volume général ne sont pas concernés.
   comme un tout (contenus retournés, positions en miroir ; les restes
   d'un clip à cheval sur un limiteur restent en place) ; Gain : inchangé ;
   Normaliser : clip par clip, tous les clips visés au même niveau.
+- **Réglages de l'onglet Traitement des Préférences** (Phase 9 étape
+  7f1), lus au moment du traitement ou du Ctrl+P, rappelés dans le compte
+  rendu et le champ Préécoute (« clips fusionnés », « chaque clip
+  inversé », « un seul gain ») :
+  - **Fusionner les clips avant Traitement** : pour chaque piste visée,
+    les parties couvertes sont mixées en un seul clip, chacune à sa place
+    (superpositions additionnées, gain de chaque clip appliqué, silence
+    dans les trous, fréquence de la première partie, stéréo si une partie
+    l'est), du début de la première partie à la fin de la dernière ; le
+    clip fusionné (gain 1, une prise par piste) est ensuite traité ; un
+    clip entièrement couvert disparaît, les restes d'un clip à cheval sur
+    un limiteur restent en place sur l'ancien fichier ;
+  - **Inverser chaque clip séparément** : chaque clip retourné sur
+    lui-même, à sa place ;
+  - **Normaliser avec un seul gain pour tous les clips** : crête de
+    l'ensemble des parties visées, toutes pistes, un seul gain (écarts de
+    niveau gardés) ;
+  - **Format des fichiers traités** : WAV float 32 bits ou WAV 24 bits
+    (écrêtage au-dessus de 0 dBFS, préécoute comprise) ;
+  - **Raideur des fondus exponentiels** : paramètre `curve` du fondu.
 - Chaque clip traité pointe sur un **nouveau fichier** (prise suivante de
   sa piste, WAV float 32 bits, sa fenêtre seule : start 0, même longueur,
   même pas de départ et même gain) ; le fichier d'origine n'est jamais

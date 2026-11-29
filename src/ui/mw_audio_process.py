@@ -17,7 +17,11 @@
       derniers réglages gardés pendant la session ; préécoute (AudioPreview) ;
     - traitement d'ensemble (essai de 6f1) : les parties de clips visées
       traitées comme un seul signal, clips gardés séparés (voir
-      audio/audio_process.py).
+      audio/audio_process.py) ;
+    - réglages de l'onglet Traitement des Préférences (7f1) : fusion des
+      clips, Inverser séparé, Normaliser avec un seul gain, format des
+      fichiers, raideur des fondus ; lus au moment de traiter ou de
+      préécouter, rappelés dans le compte rendu et le champ Préécoute.
     La logique sans wx est dans audio/audio_process.py et
     audio/audio_preview.py.
     Date: Fri, 27/11/2026
@@ -180,26 +184,19 @@ class AudioPreview:
 
     def _result_tape(self, jobs, params):
         """Bande du pattern avec les changements que ferait Ok (mêmes calculs :
-        audio_process.process_jobs), clips visés remplacés par des copies
-        sur des fichiers temporaires (chemins absolus) ; le pattern n'est pas
-        touché."""
+        _audio_process_plan, Préférences comprises, 7f1), sur des fichiers
+        temporaires (chemins absolus) ; le pattern n'est pas touché."""
         self._count += 1
         names = iter(range(1 << 30))
 
         def next_file(job):
             path = os.path.join(self._tmpdir(), f"p{self._count}_{next(names)}.wav")
             return path, path
-        changes = audio_process.process_jobs(jobs, self.name, params, next_file,
-                                             self.win._audio_process_context(jobs, self.name))
-        by_ev = {id(ch.ev): ch for ch in changes}
+        changes, _n = self.win._audio_process_plan(jobs, self.name, params, next_file)
         pat = self.win._player._pattern
         with pat._lock:
-            tape = [[TapeEvent(ev.etype, ev.dur, ev.channel, by_ev[id(ev)].payload,
-                               by_ev[id(ev)].time) if id(ev) in by_ev else ev
-                     for ev in lst] for lst in pat._tape]
-        for ch in changes:
-            tape[ch.track] += [TapeEvent(ETYPE_AUDIO, payload=p, time=t) for p, t in ch.extras]
-        return tape
+            return audio_process.changed_tape(
+                pat._tape, changes, lambda p, t: TapeEvent(ETYPE_AUDIO, payload=p, time=t))
 
     def _length(self, window):
         """Longueur du passage en échantillons du pilote."""
@@ -251,8 +248,10 @@ class AudioPreview:
                                                loop=loop)
         self._driver().add_render_source(self.player)
         secs = self.player.length / float(self.player.samplerate)
+        notes = w._audio_process_options().notes(self.name)        # rappel du mode (R3)
         return (f"{'en boucle' if loop else 'en cours'}, {_num(secs)} s, "
-                f"{process_title(self.name, params)}")
+                f"{process_title(self.name, params)}"
+                + (f" ({', '.join(notes)})" if notes else ""))
 
     def poll(self):
         """Appelé régulièrement : faux une fois la préécoute finie (arrêtée)."""
@@ -302,12 +301,33 @@ class AudioProcessMixin:
         return audio_process.clip_jobs(
             clips, tm.secs, lambda rel: audio_takes.resolve(self._project_path, rel), a, b)
 
-    def _audio_process_context(self, jobs, name):
-        """Contexte du traitement d'ensemble (essai de 6f1) : passage commun,
-        carte de tempo (Inverser)."""
+    def _audio_process_options(self):
+        """Réglages de l'onglet Traitement des Préférences (7f1), lus au moment
+        du traitement ou du Ctrl+P ; sans configuration : comportement d'avant."""
+        cfg = getattr(self, "_cfg", None)
+        if cfg is None:
+            return audio_process.Options()
+        return audio_process.Options(cfg.process_merge_clips, cfg.process_reverse_separately,
+                                     cfg.process_normalize_one_gain, cfg.process_file_format)
+
+    def _audio_process_params(self, name, params):
+        """Paramètres du traitement complétés par les Préférences : raideur
+        des fondus (curve, absente du dialogue, 7f1) si elle n'est pas donnée."""
+        params = dict(params or {})
+        cfg = getattr(self, "_cfg", None)
+        if name == "fade" and cfg is not None:
+            params.setdefault("curve", float(cfg.process_fade_curve))
+        return params
+
+    def _audio_process_plan(self, jobs, name, params, next_file):
+        """(changements, nombre de clips traités) du traitement name sur les
+        travaux : Préférences, passage (limiteurs), carte de tempo ; commun
+        à Ok et à la préécoute (R4)."""
         tm = self._player.tempo_map()
         a, b = self._audio_process_range()
-        return audio_process.context(jobs, name, tm.secs, tm.steps, a, b)
+        return audio_process.plan(jobs, name, self._audio_process_params(name, params),
+                                  next_file, tm.secs, tm.steps, a, b,
+                                  self._audio_process_options())
 
     def _audio_process(self, name, params, title):
         """Applique le traitement name aux clips de la portée ; title :
@@ -330,8 +350,7 @@ class AudioProcessMixin:
         def next_file(job):
             return audio_takes.next_take(self._project_path, pidx, job.track, self._audio_dir)
         try:
-            done = audio_process.process_jobs(jobs, name, params, next_file,
-                                              self._audio_process_context(jobs, name))
+            done, count = self._audio_process_plan(jobs, name, params, next_file)
         except (ValueError, RuntimeError, OSError) as e:        # paramètres, disque
             self._alert_beep()
             self._show_status(f"ERREUR {title} : {e}")
@@ -344,11 +363,14 @@ class AudioProcessMixin:
         self._player._wakeup.set()
         self._update_title()
         self._refresh_track_list()
-        msg = f"{title} : {clips_text(len(done))}"
+        msg = f"{title} : {clips_text(count)}"
+        notes = self._audio_process_options().notes(name)            # rappel du mode (R3)
+        if notes:
+            msg += f" ({', '.join(notes)})"
         if missing:
             msg += f" ; {len(missing)} fichier(s) introuvable(s)"
         self._show_status(msg)
-        return len(done)
+        return count
 
     def _menu_audio_direct(self, label):
         """Élément direct du menu Traitement > Audio (+3 dB, −3 dB, Inverser)."""

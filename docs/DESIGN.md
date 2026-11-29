@@ -17916,3 +17916,37 @@ enregistré et relu) ; `test_preferences.py` +10 (clés d'`AppConfig`,
 valeurs invalides). Aucun défaut trouvé. Mutations : 15 détectées sur 15
 après deux tests ajoutés (`values_of` avec des préférences, retour de
 chaque réglage aux défauts).
+
+**7f1 — réglages appliqués aux traitements (2026-11-29).**
+`audio_process` : `Options` (merge, reverse_separately,
+normalize_one_gain, file_format → `subtype` FLOAT / PCM_24 ; `notes(name)`
+pour le rappel du mode) ; `Context` porte les options et, pour Normaliser
+avec un seul gain, la crête de toutes les parties visées (`context`) ;
+`_processed` : `normalize.scaled(part, crête de l'ensemble, peak_db)` ;
+`process_jobs` : format des options, Inverser en miroir seulement sans
+`reverse_separately` ; `write(…, subtype)`. Fusion : `merge(jobs, steps)` →
+un `ClipJob` en mémoire par piste (chemin None, événement neuf, gain 1,
+parties à leur place : `_fit` rééchantillonne et passe en stéréo, gain du
+clip appliqué, superpositions additionnées) et les changements des clips
+d'origine (`_cut_change` : retiré si couvert en entier, sinon reste avant =
+événement raccourci, reste après = clip ajouté ou événement déplacé).
+`Change.kind` : "set", "remove", "add" (clip fusionné à poser).
+`plan(jobs, name, params, next_file, secs, steps, a, b, options)` enchaîne
+fusion, contexte et traitement, rend (changements, clips traités) ;
+`apply_changes` (Ok) et `changed_tape` (préécoute, copie sans toucher aux
+événements) posent les mêmes changements. Mixin : `_audio_process_options`
+(depuis `_cfg`, défauts sans configuration), `_audio_process_params` (raideur
+des Préférences ajoutée au fondu si absente), `_audio_process_plan`
+(commun à Ok et à la préécoute) ; compte rendu et champ Préécoute avec les
+notes. Essai par une vraie fenêtre (fichier de Préférences temporaire) :
+24 bits → PCM_24 ; raideur 1 / 10 → 0,189 / 0,0033 au milieu d'un Fade In
+exponentiel de 0,5 ; un seul gain : 0,5 / 0,25 → 1,0 / 0,5 (défaut : 1,0 /
+1,0) ; Inverser séparé : places gardées, contenus retournés ; fusion avec
+limiteurs à cheval sur deux clips : reste de A et reste de B en place,
+clip fusionné au gain 1, A + B × 0,5 = 0,625 dans la superposition ;
+préécoute = Ok ; Ctrl+Z remet les clips d'origine ; « (un seul gain) »,
+« (chaque clip inversé) », « (clips fusionnés) » dans le compte rendu.
+Essai de l'utilisateur : concluant. Des essais plus poussés du menu
+Traitement viendront avec un futur chantier de gestion des clips
+(sélectionner, fusionner, redimensionner, éditer les clips…), noté dans
+les suites.
