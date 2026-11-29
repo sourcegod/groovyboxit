@@ -17878,3 +17878,12 @@ ligne de commande : milieu d'un Fade In exponentiel 0,3775 (curve 1),
 0,0759 (5, la courbe d'avant), 0,0067 (10) ; curve 11 refusée (code 1).
 Essai de l'utilisateur : dialogue du fondu inchangé (Type seul), fondu
 comme avant, `--list` et `--curve` en ligne de commande : concluants.
+
+**7c1 — tests (2026-11-29).** `test_process.py` : les 3 tests rouges de
+7b1 corrigés (défauts et complétion du fondu avec `curve` ; unité vide
+admise pour un paramètre hors dialogue) et +13 (description de `curve`,
+`dialog_params`, bornes, formes exponentielles selon la raideur, défaut =
+courbe d'avant, `process`, `--curve`) ; `test_audio_preview.py` +2
+(paramètres hors dialogue jamais construits) ; `test_audio_process.py` +3
+(raideur du fondu d'ensemble, raideur 5 dans l'appli avant les
+Préférences). Aucun défaut trouvé. Mutations : 10 détectées sur 10.

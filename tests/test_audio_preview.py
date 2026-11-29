@@ -326,3 +326,27 @@ def test_without_preview_controls_hidden(dialog):
     dlg.toggle_loop()
     dlg.reset_mute_solo()
     assert dlg.get_params() == {"db": 0.0}
+
+
+# ----------------------------------------------------------------------
+# Paramètres hors dialogue (Phase 9 étape 7c1, tests de 7b1)
+# ----------------------------------------------------------------------
+
+def test_fade_dialog_hides_the_curve(dialog):
+    dlg, _ = dialog("fade", {"shape": "in_exp", "curve": 9.0})
+    assert list(dlg._fields) == ["shape"]
+    assert dlg.get_params() == {"shape": "in_exp"}                  # raideur : Préférences
+    names = [c.GetName() for c in dlg.GetChildren()]
+    assert not any("Raideur" in n for n in names)
+
+
+def test_hidden_param_never_built(dialog, monkeypatch):
+    monkeypatch.setattr(gain, "PARAMS", [
+        {"name": "db", "label": "Gain", "type": "float", "min": -60.0, "max": 24.0,
+         "step": 0.1, "default": 0.0, "unit": "dB"},
+        {"name": "secret", "label": "Réglage caché", "type": "int", "min": 0, "max": 3,
+         "step": 1, "default": 1, "unit": "", "dialog": False}])
+    dlg, _ = dialog("gain")
+    assert list(dlg._fields) == ["db"] and dlg.get_params() == {"db": 0.0}
+    assert not any(isinstance(c, wx.StaticText) and "caché" in c.GetLabel()
+                   for c in dlg.GetChildren())

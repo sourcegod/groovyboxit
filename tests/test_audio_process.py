@@ -1006,3 +1006,28 @@ def test_real_ctrl_l_and_f5_with_undo(live):
     w._undo_action()
     assert pat._looping is looping
     pv.close()
+
+
+# ----------------------------------------------------------------------
+# Raideur des fondus (Phase 9 étape 7c1, tests de 7b1)
+# ----------------------------------------------------------------------
+
+@pytest.mark.parametrize("curve", [1.0, 10.0])
+def test_fade_over_the_passage_uses_the_curve(abc, curve):
+    """Fondu d'ensemble : la raideur des paramètres, sur tout le passage."""
+    base, clips = abc
+    jobs, _ = audio_process.clip_jobs(clips, secs, _resolver(base))
+    done = audio_process.process_jobs(jobs, "fade", {"shape": "in_exp", "curve": curve},
+                                      _numbered(base), _ctx(jobs, "fade"))
+    b = _data(base, done[1].payload)                                # B : 6 à 8 s sur 0-12 s
+    expect = 0.25 * np.expm1(curve * 6 / 12) / np.expm1(curve)
+    assert b[0] == pytest.approx(expect, rel=2e-3)
+
+
+def test_fade_curve_defaults_to_five_in_the_app(win, files):
+    """Sans Préférences (avant 7f1) : check_params donne la raideur 5."""
+    win._router._track_kinds[0] = "audio"
+    ev = win.add_clip(0, rel=_const(files, "f.wav", 1.0, 1), time=0)
+    win._audio_process("fade", {"shape": "in_exp"}, "Fade In exponentiel")
+    d = _data(files, ev.payload)
+    assert d[len(d) // 2] == pytest.approx(np.expm1(2.5) / np.expm1(5.0), rel=2e-3)

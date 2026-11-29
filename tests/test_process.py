@@ -99,7 +99,7 @@ def test_params_of_returns_a_copy():
 def test_defaults():
     assert process.defaults("gain") == {"db": 0.0}
     assert process.defaults("normalize") == {"peak_db": -0.1}
-    assert process.defaults("fade") == {"shape": "in_linear"}
+    assert process.defaults("fade") == {"shape": "in_linear", "curve": 5.0}   # 7b1
     assert process.defaults("reverse") == {}
 
 
@@ -114,7 +114,9 @@ def test_param_descriptions_are_well_formed(name):
         else:
             assert p["type"] in ("float", "int")
             assert p["min"] <= p["default"] <= p["max"]
-            assert p["step"] > 0 and p["unit"]
+            assert p["step"] > 0 and isinstance(p["unit"], str)
+            assert p["unit"] or not p.get("dialog", True)          # raideur : sans unité
+        assert p.get("dialog", True) in (True, False)
 
 
 def test_param_ranges_of_the_plan():
@@ -130,7 +132,7 @@ def test_param_ranges_of_the_plan():
 
 def test_check_params_fills_defaults():
     assert process.check_params("gain") == {"db": 0.0}
-    assert process.check_params("fade", {}) == {"shape": "in_linear"}
+    assert process.check_params("fade", {}) == {"shape": "in_linear", "curve": 5.0}
     assert process.check_params("reverse", None) == {}
 
 
@@ -469,3 +471,82 @@ def test_normalize_scaled_with_an_outside_peak():
     assert np.allclose(normalize.scaled(data, 0.2, -6.0), data / 0.2 * 10 ** (-6 / 20))
     assert np.allclose(normalize.process(data, SR, {"peak_db": 0.0}),
                        normalize.scaled(data, 0.2, 0.0))
+
+
+# ----------------------------------------------------------------------
+# Raideur des fondus (Phase 9 étape 7c1, tests de 7b1)
+# ----------------------------------------------------------------------
+
+def test_fade_curve_description():
+    shape, curve = fade.PARAMS
+    assert curve == {"name": "curve", "label": "Raideur des fondus exponentiels",
+                     "type": "float", "min": 1.0, "max": 10.0, "step": 1.0,
+                     "default": 5.0, "unit": "", "dialog": False}
+    assert fade.CURVE_K == 5.0 and "dialog" not in shape
+    assert "float curve" in fade.__doc__ and "fade_gain(FadeShape shape, float t, float curve)" \
+        in fade.gains_at.__doc__                                    # signatures C
+
+
+def test_dialog_params_leave_out_the_hidden_ones():
+    assert [p["name"] for p in process.dialog_params("fade")] == ["shape"]
+    assert [p["name"] for p in process.params_of("fade")] == ["shape", "curve"]
+    for name in ("gain", "normalize", "reverse"):
+        assert process.dialog_params(name) == process.params_of(name)
+    d = process.dialog_params("fade")
+    d[0]["label"] = "x"
+    assert fade.PARAMS[0]["label"] == "Type"                       # copie
+    assert "dialog_params" in process.__all__
+
+
+@pytest.mark.parametrize("curve", [1.0, 5.0, 10.0])
+def test_fade_curve_bounds_accepted(curve):
+    assert process.check_params("fade", {"curve": curve})["curve"] == curve
+
+
+@pytest.mark.parametrize("curve", [0.5, 10.5, float("nan"), "raide"])
+def test_fade_curve_refused(curve):
+    with pytest.raises(ValueError):
+        process.check_params("fade", {"curve": curve})
+
+
+def test_fade_curve_changes_the_exponential_shapes():
+    t = np.linspace(0.0, 1.0, 1001)
+    mids = [float(fade.gains_at("in_exp", t, k)[500]) for k in (1.0, 5.0, 10.0)]
+    assert mids[0] > mids[1] > mids[2]                              # plus raide : départ plus lent
+    for k in (1.0, 5.0, 10.0):
+        assert fade.gains_at("in_exp", t, k)[500] == pytest.approx(np.expm1(k / 2) / np.expm1(k),
+                                                                     rel=1e-5)
+        inv = fade.gains_at("in_invexp", t, k)
+        assert inv[0] == 0.0 and inv[-1] == pytest.approx(1.0)
+        assert inv[500] == pytest.approx(1 - fade.gains_at("in_exp", t, k)[500], rel=1e-5)
+    assert np.array_equal(fade.gains_at("in_linear", t, 1.0), fade.gains_at("in_linear", t, 10.0))
+
+
+def test_fade_curve_default_is_the_old_curve():
+    t = np.linspace(0.0, 1.0, 101)
+    assert np.array_equal(fade.gains_at("out_exp", t), fade.gains_at("out_exp", t, 5.0))
+    assert np.array_equal(fade.envelope("in_invexp", 101), fade.envelope("in_invexp", 101, 5.0))
+
+
+def test_fade_process_uses_the_curve():
+    data = np.ones((1001, 2), np.float32)
+    soft = process.run("fade", data, SR, {"shape": "in_exp", "curve": 1.0})
+    steep = process.run("fade", data, SR, {"shape": "in_exp", "curve": 10.0})
+    assert soft[500, 0] == pytest.approx(np.expm1(0.5) / np.expm1(1.0), rel=1e-5)
+    assert steep[500, 0] < 0.01 < soft[500, 0]
+    plain = fade.process(data, SR, {"shape": "in_exp"})            # sans curve : 5
+    assert np.array_equal(plain, process.run("fade", data, SR, {"shape": "in_exp"}))
+
+
+def test_cli_curve(wav, tmp_path, capsys):
+    assert cli.main(["--list"]) == 0
+    assert "--curve 1..10 (défaut 5, Préférences de l'appli)" in capsys.readouterr().out
+    out = tmp_path / "f.wav"
+    assert cli.main(["fade", str(wav), str(out), "--shape", "in_exp", "--curve", "8"]) == 0
+    src, _ = sf.read(str(wav), dtype="float32")
+    res, _ = sf.read(str(out), dtype="float32")
+    g = fade.envelope("in_exp", len(src), 8.0)
+    assert np.allclose(res, src * g[:, None], atol=1e-6)
+    assert cli.main(["fade", str(wav), str(out), "--curve", "11"]) == 1
+    capsys.readouterr()
+
