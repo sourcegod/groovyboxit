@@ -1031,3 +1031,345 @@ def test_fade_curve_defaults_to_five_in_the_app(win, files):
     win._audio_process("fade", {"shape": "in_exp"}, "Fade In exponentiel")
     d = _data(files, ev.payload)
     assert d[len(d) // 2] == pytest.approx(np.expm1(2.5) / np.expm1(5.0), rel=2e-3)
+
+
+# ----------------------------------------------------------------------
+# Réglages de l'onglet Traitement (Phase 9 étape 7g1, tests de 7f1)
+# ----------------------------------------------------------------------
+
+from types import SimpleNamespace          # noqa: E402
+
+PREF_KEYS = ("process_merge_clips", "process_reverse_separately",
+             "process_normalize_one_gain", "process_file_format", "process_fade_curve")
+
+
+def _cfg(**kw):
+    vals = {"process_merge_clips": False, "process_reverse_separately": False,
+            "process_normalize_one_gain": False, "process_file_format": "float",
+            "process_fade_curve": 5}
+    vals.update(kw)
+    return SimpleNamespace(**vals)
+
+
+def test_options_defaults_and_format():
+    o = audio_process.Options()
+    assert (o.merge, o.reverse_separately, o.normalize_one_gain, o.file_format) == \
+        (False, False, False, "float")
+    assert o.subtype == "FLOAT" and audio_process.Options(file_format="pcm24").subtype == "PCM_24"
+    assert audio_process.Options(file_format="mp3").file_format == "float"
+    assert audio_process.Options(merge=1).merge is True
+
+
+@pytest.mark.parametrize("name, opts, notes", [
+    ("gain", {}, []),
+    ("gain", {"merge": True}, ["clips fusionnés"]),
+    ("reverse", {"reverse_separately": True}, ["chaque clip inversé"]),
+    ("gain", {"reverse_separately": True, "normalize_one_gain": True}, []),
+    ("normalize", {"normalize_one_gain": True, "merge": True}, ["clips fusionnés", "un seul gain"]),
+    ("fade", {"file_format": "pcm24"}, []),
+])
+def test_options_notes(name, opts, notes):
+    assert audio_process.Options(**opts).notes(name) == notes
+
+
+def test_write_in_24_bits(tmp_path):
+    p = str(tmp_path / "x.wav")
+    audio_process.write(p, np.full((10, 2), 2.0, np.float32), SR, "PCM_24")
+    assert sf.info(p).subtype == "PCM_24"
+    assert sf.read(p, dtype="float32")[0].max() <= 1.0                # écrêté
+    audio_process.write(p, np.zeros((10, 2), np.float32), SR)
+    assert sf.info(p).subtype == "FLOAT"
+
+
+def test_context_peak_for_one_gain(abc):
+    base, clips = abc
+    jobs, _ = audio_process.clip_jobs(clips, secs, _resolver(base))
+    one = audio_process.Options(normalize_one_gain=True)
+    assert audio_process.context(jobs, "normalize", secs, lambda s: s, options=one).peak == 0.5
+    assert audio_process.context(jobs, "normalize", secs, lambda s: s).peak is None
+    assert audio_process.context(jobs, "gain", secs, lambda s: s, options=one).peak is None
+    assert isinstance(audio_process.context(jobs, "gain", secs, lambda s: s).options,
+                      audio_process.Options)
+
+
+def _plan(base, clips, name, params, a=None, b=None, **opts):
+    jobs, _ = audio_process.clip_jobs(clips, secs, _resolver(base), a, b)
+    return audio_process.plan(jobs, name, params, _numbered(base), secs, lambda s: s / STEP,
+                              a, b, audio_process.Options(**opts))
+
+
+def test_normalize_with_one_gain(abc):
+    base, clips = abc
+    changes, n = _plan(base, clips, "normalize", {"peak_db": 0.0}, normalize_one_gain=True)
+    assert n == 3
+    assert [round(float(np.abs(_data(base, c.payload)).max()), 4) for c in changes] == \
+        [1.0, 0.5, 0.2]                                             # un seul gain ×2
+
+
+def test_normalize_one_gain_across_tracks(tmp_path):
+    clips = [(0, _clip(_const(tmp_path, "p.wav", 0.4, 1), time=0)),
+             (3, _clip(_const(tmp_path, "q.wav", 0.1, 1), time=0))]
+    changes, _ = _plan(tmp_path, clips, "normalize", {"peak_db": 0.0}, normalize_one_gain=True)
+    assert [round(float(_data(tmp_path, c.payload).max()), 4) for c in changes] == [1.0, 0.25]
+
+
+def test_reverse_each_clip_in_place(abc):
+    base, clips = abc
+    _wav(str(base / "Audios" / "a.wav"), _ramp(4 * SR))
+    changes, n = _plan(base, clips, "reverse", {}, reverse_separately=True)
+    assert [c.time for c in changes] == [0, 48, 80] and all(c.extras == [] for c in changes)
+    assert np.allclose(_data(base, changes[0].payload), _ramp(4 * SR)[::-1, 0], atol=1e-6)
+
+
+def test_reverse_separately_between_limiters_keeps_the_window(abc):
+    """Inverser séparé entre limiteurs : seule la partie couverte est
+    retournée, dans la fenêtre entière du clip, à sa place."""
+    base, clips = abc
+    _wav(str(base / "Audios" / "a.wav"), _ramp(4 * SR))
+    (c,), _ = _plan(base, clips[:1], "reverse", {}, 16, 32, reverse_separately=True)
+    d = _data(base, c.payload)
+    src = _ramp(4 * SR)[:, 0]
+    assert c.time == 0 and len(d) == 4 * SR
+    assert np.allclose(d[:2 * SR], src[:2 * SR], atol=1e-6)
+    assert np.allclose(d[2 * SR:], src[2 * SR:][::-1], atol=1e-6)
+
+
+def test_files_in_24_bits(abc):
+    base, clips = abc
+    changes, _ = _plan(base, clips, "gain", {"db": 12.0}, file_format="pcm24")
+    for c in changes:
+        p = str(base / c.payload["file"])
+        assert sf.info(p).subtype == "PCM_24"
+    assert _data(base, changes[0].payload).max() <= 1.0              # 0,5 × 4 écrêté
+
+
+@pytest.fixture
+def overlap(tmp_path):
+    """A 0-4 s stéréo (0,5) ; B 3-5 s mono (0,25, gain 0,5) ; C 8-9 s (0,1)."""
+    _wav(str(tmp_path / "Audios" / "b.wav"), np.full((2 * SR, 1), 0.25, np.float32))
+    clips = [(0, _clip(_const(tmp_path, "a.wav", 0.5, 4), time=0)),
+             (0, _clip("Audios/b.wav", time=24, gain=0.5)),
+             (0, _clip(_const(tmp_path, "c.wav", 0.1, 1), time=64))]
+    return tmp_path, clips
+
+
+def test_merge_mixes_the_parts_in_place(overlap):
+    base, clips = overlap
+    jobs, _ = audio_process.clip_jobs(clips, secs, _resolver(base))
+    (m,), cuts = audio_process.merge(jobs, lambda s: s / STEP)
+    d = m.read()
+    assert (m.track, m.path, m.samplerate, m.secs0, m.length) == (0, None, SR, 0.0, 9 * SR)
+    assert d.shape == (9 * SR, 2)                                   # stéréo
+    assert d[SR, 0] == pytest.approx(0.5) and d[int(3.5 * SR), 1] == pytest.approx(0.625)
+    assert d[int(4.5 * SR), 0] == pytest.approx(0.125)              # B seul, gain appliqué
+    assert d[int(6 * SR), 0] == 0.0 and d[int(8.5 * SR), 0] == pytest.approx(0.1)
+    assert m.ev.payload == {"file": "", "gain": 1.0, "length": 9 * SR} and m.ev.time == 0
+    assert [c.kind for c in cuts] == ["remove"] * 3
+
+
+def test_merge_resamples_to_the_first_part(tmp_path):
+    """Partie à 48 kHz (rampe 0 → 0,5 sur 1 s) dans une piste à 44,1 kHz : à
+    2,5 s, la rampe est à mi-course (0,25) une fois rééchantillonnée."""
+    _wav(str(tmp_path / "Audios" / "h.wav"), _ramp(48000), sr=48000)
+    clips = [(0, _clip(_const(tmp_path, "a.wav", 0.5, 1), time=0)),
+             (0, _clip("Audios/h.wav", time=16))]                    # 1 s à 48 kHz, à 2 s
+    jobs, _ = audio_process.clip_jobs(clips, secs, _resolver(tmp_path))
+    (m,), _ = audio_process.merge(jobs, lambda s: s / STEP)
+    assert m.samplerate == SR and m.length == 3 * SR
+    assert m.read()[int(2.5 * SR), 0] == pytest.approx(0.25, abs=1e-3)
+    assert m.read()[3 * SR - 1, 0] == pytest.approx(0.5, abs=1e-3)
+
+
+def test_merge_stereo_when_a_later_part_is(tmp_path):
+    """Première partie mono, suivante stéréo : clip fusionné stéréo, mono
+    dupliqué."""
+    _wav(str(tmp_path / "Audios" / "m.wav"), np.full((SR, 1), 0.3, np.float32))
+    st = np.column_stack([np.full(SR, 0.1), np.full(SR, 0.2)]).astype(np.float32)
+    _wav(str(tmp_path / "Audios" / "s.wav"), st)
+    clips = [(0, _clip("Audios/m.wav", time=0)), (0, _clip("Audios/s.wav", time=8))]
+    jobs, _ = audio_process.clip_jobs(clips, secs, _resolver(tmp_path))
+    (m,), _ = audio_process.merge(jobs, lambda s: s / STEP)
+    d = m.read()
+    assert d.shape[1] == 2
+    assert d[SR // 2].tolist() == pytest.approx([0.3, 0.3])
+    assert d[int(1.5 * SR)].tolist() == pytest.approx([0.1, 0.2])   # stéréo gardé
+
+
+def test_merge_cuts_with_limiters(overlap):
+    """Limiteurs 1-4,5 s : reste de A [0, 1[ (événement raccourci), reste
+    de B [4,5, 5[ (déplacé : B n'a pas de reste avant), C hors passage."""
+    base, clips = overlap
+    jobs, _ = audio_process.clip_jobs(clips, secs, _resolver(base), 8, 36)
+    (m,), cuts = audio_process.merge(jobs, lambda s: s / STEP)
+    a, b = cuts
+    assert (a.kind, a.time, a.payload, a.extras) == \
+        ("set", 0, {"file": "Audios/a.wav", "gain": 1.0, "length": SR}, [])
+    assert (b.kind, b.time, b.payload) == \
+        ("set", 36, {"file": "Audios/b.wav", "gain": 0.5, "start": int(1.5 * SR),
+                     "length": SR // 2})
+    assert m.secs0 == 1.0 and m.length == int(3.5 * SR)
+
+
+def test_merge_cut_on_both_sides(tmp_path):
+    clips = [(0, _clip(_const(tmp_path, "a.wav", 0.5, 4), time=0))]
+    jobs, _ = audio_process.clip_jobs(clips, secs, _resolver(tmp_path), 8, 16)
+    _merged, (c,) = audio_process.merge(jobs, lambda s: s / STEP)
+    assert c.payload["length"] == SR and c.time == 0
+    assert c.extras == [({"file": "Audios/a.wav", "gain": 1.0, "start": 2 * SR,
+                          "length": 2 * SR}, 16)]
+
+
+def test_plan_merge_then_process(overlap):
+    base, clips = overlap
+    changes, n = _plan(base, clips, "gain", {"db": 6.0}, merge=True)
+    assert n == 1 and [c.kind for c in changes] == ["remove", "remove", "remove", "add"]
+    add = changes[-1]
+    d = _data(base, add.payload)
+    assert add.payload["gain"] == 1.0 and add.time == 0
+    assert d[int(3.5 * SR)] == pytest.approx(0.625 * 10 ** 0.3, rel=1e-4)
+
+
+def test_plan_merge_and_reverse_mirror(overlap):
+    base, clips = overlap
+    changes, _ = _plan(base, clips, "reverse", {}, merge=True)
+    add = changes[-1]
+    assert add.kind == "add" and add.time == 0 and add.extras == []  # seul clip : miroir = place
+    assert _data(base, add.payload)[int(0.5 * SR)] == pytest.approx(0.1)   # C au début
+
+
+def test_apply_changes_remove_and_add(overlap):
+    base, clips = overlap
+    tape = [[ev for _t, ev in clips], []]
+    changes, _ = _plan(base, clips, "gain", {"db": 0.0}, 8, 36, merge=True)
+    audio_process.apply_changes(tape, changes, lambda p, t: _clip(p["file"], time=t))
+    assert clips[2][1] in tape[0]                                   # C hors passage : gardé
+    assert len(tape[0]) == 4
+    added = changes[-1].ev
+    assert added in tape[0] and added.payload == changes[-1].payload and added.time == 8
+
+
+def test_changed_tape_leaves_the_events_alone(overlap):
+    base, clips = overlap
+    tape = [[ev for _t, ev in clips]]
+    keep = [(ev.time, dict(ev.payload)) for ev in tape[0]]
+    changes, _ = _plan(base, clips, "gain", {"db": 0.0}, 8, 36, merge=True)
+    made = lambda p, t: _clip(p["file"], time=t)                    # noqa: E731
+    out = audio_process.changed_tape(tape, changes, made)
+    assert [(ev.time, ev.payload) for ev in tape[0]] == keep and len(tape[0]) == 3
+    assert out[0][0] is not clips[0][1] and clips[2][1] in out[0]
+    assert sorted(e.time for e in out[0]) == [0, 8, 36, 64]
+    assert changes[-1].ev not in out[0]                             # copie du clip fusionné
+    # sans limiteurs : les trois clips retirés, seule la copie du clip fusionné
+    changes, _ = _plan(base, clips, "gain", {"db": 0.0}, merge=True)
+    out = audio_process.changed_tape(tape, changes, made)
+    assert len(out[0]) == 1 and out[0][0].payload["file"] == changes[-1].payload["file"]
+    assert len(tape[0]) == 3
+
+
+# --- mixin ---------------------------------------------------------------
+
+def test_mixin_options_from_the_preferences(win):
+    assert win._audio_process_options().merge is False              # sans _cfg
+    win._cfg = _cfg(process_merge_clips=True, process_file_format="pcm24")
+    o = win._audio_process_options()
+    assert (o.merge, o.file_format) == (True, "pcm24")
+
+
+def test_mixin_params_add_the_fade_curve(win):
+    assert win._audio_process_params("fade", {"shape": "in_exp"}) == {"shape": "in_exp"}
+    win._cfg = _cfg(process_fade_curve=8)
+    assert win._audio_process_params("fade", {"shape": "in_exp"}) == \
+        {"shape": "in_exp", "curve": 8.0}
+    assert win._audio_process_params("fade", {"shape": "in_exp", "curve": 2.0})["curve"] == 2.0
+    assert win._audio_process_params("gain", {"db": 3.0}) == {"db": 3.0}
+
+
+def test_mixin_fade_uses_the_preferred_curve(win, files):
+    win._router._track_kinds[0] = "audio"
+    ev = win.add_clip(0, rel=_const(files, "f.wav", 1.0, 1), time=0)
+    win._cfg = _cfg(process_fade_curve=1)
+    win._audio_process("fade", {"shape": "in_exp"}, "Fade In exponentiel")
+    d = _data(files, ev.payload)
+    assert d[len(d) // 2] == pytest.approx(np.expm1(0.5) / np.expm1(1.0), rel=2e-3)
+
+
+def test_mixin_merge_and_notes(win, overlap):
+    base, clips = overlap
+    win._project_path = str(base / "p.gvp")
+    win._router._track_kinds[0] = "audio"
+    win._player._pattern._tape[0] = [ev for _t, ev in clips]
+    win._cfg = _cfg(process_merge_clips=True)
+    assert win._audio_process("gain", {"db": 0.0}, "Gain +0,0 dB") == 1
+    tape = win._player._pattern._tape[0]
+    assert len(tape) == 1 and tape[0].payload["gain"] == 1.0
+    assert win.undo == ["Traitement : Gain +0,0 dB"]
+    assert win.status == ["Gain +0,0 dB : 1 clip traité (clips fusionnés)"]
+
+
+@pytest.mark.parametrize("prefs, name, params, note", [
+    ({"process_reverse_separately": True}, "reverse", {}, " (chaque clip inversé)"),
+    ({"process_normalize_one_gain": True}, "normalize", {"peak_db": 0.0}, " (un seul gain)"),
+    ({"process_normalize_one_gain": True}, "gain", {"db": 1.0}, ""),
+])
+def test_mixin_status_notes(win, prefs, name, params, note):
+    win._router._track_kinds[0] = "audio"
+    win.add_clip(0)
+    win._cfg = _cfg(**prefs)
+    win._audio_process(name, params, "T")
+    assert win.status == ["T : 1 clip traité" + note]
+
+
+def test_preview_with_merge_is_what_ok_applies(pwin, overlap):
+    base, clips = overlap
+    pwin._project_path = str(base / "p.gvp")
+    pwin._player._pattern._tape[0] = [ev for _t, ev in clips]
+    pwin._track_editor.set_lim_left(8)
+    pwin._track_editor.set_lim_right(35)
+    pwin._cfg = _cfg(process_merge_clips=True, process_file_format="pcm24")
+    pv = mw_audio_process.AudioPreview(pwin, "gain")
+    jobs, _ = pwin._audio_process_jobs()
+    tape = pv._result_tape(jobs, {"db": 3.0})
+
+    def content(ev):
+        p = ev.payload
+        path = p["file"] if os.path.isabs(p["file"]) else str(base / p["file"])
+        data = sf.read(path, dtype="float32")[0]
+        start, n = p.get("start", 0), p.get("length")              # C : fichier entier
+        stop = None if n is None else start + n
+        return round(ev.time, 6), data[start:stop].round(5).tobytes()
+    preview = sorted(content(e) for e in tape[0])
+    assert all(sf.info(e.payload["file"]).subtype == "PCM_24" for e in tape[0]
+               if os.path.isabs(e.payload["file"]))
+    pwin._audio_process("gain", {"db": 3.0}, "Gain +3,0 dB")
+    assert sorted(content(e) for e in pwin._player._pattern._tape[0]) == preview
+    pv.close()
+
+
+def test_preview_message_has_the_notes(pwin, monkeypatch):
+    pwin._cfg = _cfg(process_merge_clips=True)
+    pv = mw_audio_process.AudioPreview(pwin, "gain")
+    monkeypatch.setattr(pv, "_render", lambda window, tracks, tape=None:
+                        np.zeros((pv._length(window), 2), np.float32))
+    assert pv.toggle({"db": 0.0}).endswith("Gain +0,0 dB (clips fusionnés)")
+    pv.close()
+
+
+@pytest.mark.gui
+def test_real_window_reads_the_preferences(live):
+    """Vraie fenêtre : réglages écrits dans les Préférences (fichier isolé
+    de la session de tests), lus au traitement."""
+    w, ev = live
+    cfg = w._cfg
+    assert "GROOVYBOXIT_PREFS" in os.environ and cfg.prefs_path == os.environ["GROOVYBOXIT_PREFS"]
+    try:
+        cfg.save_preferences({"process_file_format": "pcm24", "process_merge_clips": True})
+        w._menu_audio_direct("+3 dB")
+        assert w.status[-1] == "+3 dB : 1 clip traité (clips fusionnés)"
+        (clip,) = [e for e in w._player._pattern._tape[1] if e.etype == ETYPE_AUDIO]
+        assert clip is not ev and clip.payload["gain"] == 1.0
+        path = os.path.join(os.path.dirname(w._project_path), clip.payload["file"])
+        assert sf.info(path).subtype == "PCM_24"
+        w._undo_action()
+        assert _clip_files(w) == ["Audios/a.wav"]
+    finally:
+        cfg.save_preferences({k: None for k in PREF_KEYS})

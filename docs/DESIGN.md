@@ -17950,3 +17950,21 @@ Essai de l'utilisateur : concluant. Des essais plus poussés du menu
 Traitement viendront avec un futur chantier de gestion des clips
 (sélectionner, fusionner, redimensionner, éditer les clips…), noté dans
 les suites.
+
+**7g1 — tests (2026-11-29).** `test_audio_process.py` +33 : `Options` et
+`notes`, `write` en 24 bits (écrêté), crête d'ensemble du contexte,
+Normaliser avec un seul gain (aussi entre pistes), Inverser séparé (avec
+limiteurs : fenêtre entière, partie retournée), fichiers 24 bits ; fusion :
+parties à leur place, gain appliqué, superpositions additionnées, trous
+silencieux, rééchantillonnage, stéréo si une partie suivante l'est,
+restes des clips à cheval (raccourci, déplacé, des deux côtés) ; `plan`
+(fusion puis traitement, miroir) ; `apply_changes` et `changed_tape` avec
+clips retirés et posés ; mixin (options et raideur des Préférences, notes
+du compte rendu et de la préécoute, préécoute = Ok avec fusion et 24 bits) ;
+vraie fenêtre : Préférences du fichier isolé de la session lues au
+traitement. Aucun défaut trouvé ; attendus faux dans mes tests (clip
+sans longueur dans le payload, clips mono et stéréo sans superposition,
+copie qui ne garde que le fichier). Mutations : 29 détectées sur 30 après
+trois tests ajoutés (rééchantillonnage d'une rampe, première partie mono,
+clip retiré dans la copie de la préécoute) ; la survivante (duplication
+du mono) est équivalente : numpy diffuse une colonne sur deux.
