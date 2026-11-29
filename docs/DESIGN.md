@@ -18102,3 +18102,10 @@ commits, dates), rubriques dans l'ordre Ajouté, Modifié, Corrigé, ligne
 Technique. SPECS : `changeLog` dans l'arborescence.
 Relecture de l'utilisateur : concluante ; il a mis une rubrique par ligne
 dans l'en-tête (forme reprise telle quelle).
+
+**8c1 — Phase 9 étapes 4 à 1 (2026-11-29).** Entrées tirées des clôtures
+4f1, 3h1, 2d1, 1f1 de DESIGN, repères relevés dans git (tags sur les
+commits de clôture). Étapes 1 et 2 : le total des tests à la clôture
+n'était pas noté ; l'entrée donne celui de la barre (103) et du paquet
+menukeys (56), comme DESIGN.
+Relecture de l'utilisateur : concluante.

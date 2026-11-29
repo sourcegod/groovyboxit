@@ -121,3 +121,104 @@ commits dc090a2 … c28cdcc
 
 **Technique** : `TrackRouter.on_play(…, audition=True)`,
 `convert_grid_to_patch`. 5186 et 28 tests verts.
+
+## Phase 9 étape 4 — Fin de boucle et limiteur droit exclus
+
+2026-11-26 · tag `Phase_9_Etape_4_Fin_Boucle_Limiteur_Droit_Exclu_Complet` ·
+commits fd4fa2d … 0de002d
+
+### Ajouté
+- Changement de pattern au clavier : **<** et **>** pattern précédent /
+  suivant, **Ctrl+<** premier pattern, **Ctrl+>** dernier pattern utilisé.
+- Undo du BPM (changements rapprochés regroupés).
+
+### Modifié
+- Comme dans Sonar, la **fin de boucle** et le **limiteur droit** sont
+  exclus : quatre mesures vont de 1:1:1 à 5:1:1, partout (Shift+L, o,
+  Shift+O, Shift+Fin, Fin, dialogues, annonces, export). Une boucle ou une
+  plage vide est refusée avec le bip d'alerte.
+- Les anciens projets sont convertis à l'ouverture (même boucle entendue).
+- Après l'export audio, le focus revient à la fenêtre et Orca le lit.
+
+### Corrigé
+- Délai au retour de boucle : une fin posée à 5:1:1 jouait un pas de trop.
+- La boucle et les clips audio ne suivaient pas le changement de pattern.
+- Boucle Off pendant la lecture arrêtait le pattern à la fin de la boucle.
+
+**Technique** : seules `LoopManager.compute_window` et l'affichage
+convertissent (lecteur et plages inchangés) ; `.gvp` version 2 avec
+migration. 5172 et 28 tests verts.
+
+## Phase 9 étape 3 — Nouveaux éléments de menus
+
+2026-11-24 · tag `Phase_9_Etape_3_Nouveaux_Elements_Menu_Complet` ·
+commits faa5ef4 … 20eed57
+
+### Ajouté
+- La barre de menus porte l'essentiel des commandes de la fenêtre
+  principale et de l'éditeur MIDI : **Edition** (couper, copier, coller,
+  supprimer, sélection), **Transport** (Métronome, Limiteurs), **Aller à**,
+  **Piste** (précédente / suivante, Mute / Solo), et deux nouveaux menus,
+  **Pattern** (Alt+P) et **Mixer** (Alt+M), plus les éléments propres à
+  l'éditeur MIDI.
+- Sept dialogues sans raccourci : Régler… (volume, pan), Choisir un
+  pattern, Redimensionner le pattern, Régler le tempo (Tap Tempo, case
+  Click, entendu en direct), Sélection des limiteurs.
+- Undo de Suppr et de Shift+Suppr ; Alt+Début pose les limiteurs sur la
+  boucle, Alt+Fin la boucle sur les limiteurs ; Ctrl+Shift+I : Sélection
+  des limiteurs dans les deux fenêtres.
+
+### Modifié
+- Les éléments qui dépendent du focus agissent sur la piste ou le pattern
+  courant, où que soit le focus.
+- Un élément sans objet dans la fenêtre reste lisible : « (Indisponible) »,
+  en gris, au lieu d'être sauté par le clavier.
+- Les limiteurs sont gardés dans le projet, avec leur Undo.
+- Ctrl+P et Shift+P sont libérés (pattern aléatoire à venir dans
+  Traitement > Générer) ; l'insertion de l'éditeur MIDI passe à
+  Ctrl+Shift+N.
+
+### Corrigé
+- Lettre de menu partagée : avec un menu déjà ouvert, GTK sélectionnait le
+  titre sans entrer dans le menu ; l'alternance ouvre maintenant le menu
+  comme F10.
+
+**Technique** : action d'un élément différée de 150 ms (Orca lit d'abord le
+retour du focus) ; `menukeys` : `dimmed`. 5121 et 28 tests verts.
+
+## Phase 9 étape 2 — Alt seul, paquet menukeys
+
+2026-11-22 · tag `Phase_9_Etape_2_Alt_Seul_Paquet_Menukeys_Complet` ·
+commits 5dc2e88 … e21c774
+
+### Ajouté
+- **Alt seul** (appuyé puis relâché sans autre touche) ouvre la barre de
+  menus, et la referme, dans les trois fenêtres, comme dans Firefox ;
+  AltGr, Alt+lettre, Ctrl+Alt, un retour par Alt+Tab ne font rien.
+- Paquet autonome **menukeys** : tout le clavier de la barre, réutilisable
+  dans une autre appli wxPython ; démonstration : `python3 -m menukeys`.
+
+**Technique** : `src/menukeys/` (wx + ctypes) ; signal GTK « event » pour
+suivre Alt, perte du focus qui désarme Alt. 56 tests du paquet.
+
+## Phase 9 étape 1 — Barre de menus
+
+2026-11-22 · tag `Phase_9_Etape_1_Barre_Menu_Partiel` ·
+commits 95e8132 … c116a09
+
+### Ajouté
+- Une même **barre de menus** dans la fenêtre principale, l'éditeur MIDI
+  et la fenêtre Songs, treize menus : Fichier, Edition, Transport, Aller à,
+  Insertion, Piste, Affichage, Traitement (Audio, Midi), Effets, Outils,
+  Options, Fenêtres, Aide.
+- **F10** ouvre la barre ; **Alt+lettre** ouvre un menu (une lettre
+  partagée alterne) ; les commandes Alt+lettre des fenêtres gardent la
+  priorité.
+- Les raccourcis sont affichés dans les éléments et lus par Orca ; seul le
+  clavier de la fenêtre les déclenche.
+- Fichier et Quitter accessibles de partout ; après une boîte d'une autre
+  fenêtre, le focus revient où il était.
+
+**Technique** : description unique `ui/menu_bar.py`, accès GTK par ctypes ;
+tests sous écran virtuel, accessibilité coupée pour les tests (Orca
+saturait le processeur). 103 tests de la barre.
