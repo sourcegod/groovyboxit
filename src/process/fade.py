@@ -62,16 +62,26 @@ def _curve(kind, t):
     raise ValueError("forme de fondu inconnue : %r" % kind)
 
 
-def envelope(shape, frames):
-    """Gains (float32, longueur frames) du fondu shape."""
+def gains_at(shape, t):
+    """Gains (float32) du fondu shape aux positions t ∈ [0, 1] (bornées) :
+    0 = début du fondu, 1 = sa fin. Sert au fondu d'ensemble de plusieurs
+    clips (Phase 9 étape 6f1, essai) : chaque clip reçoit la partie du
+    fondu qui tombe sur lui.
+    C : float fade_gain(FadeShape shape, float t);"""
     ids = [s[0] for s in SHAPES]
     if shape not in ids:
         raise ValueError("type de fondu inconnu : %r" % shape)
     direction, kind = shape.split("_", 1)
-    t = np.linspace(0.0, 1.0, int(frames), dtype=np.float64)
+    t = np.clip(np.asarray(t, dtype=np.float64), 0.0, 1.0)
     if direction == "out":
         t = 1.0 - t
     return _curve(kind, t).astype(np.float32)
+
+
+def envelope(shape, frames):
+    """Gains (float32, longueur frames) du fondu shape sur toute la
+    longueur (premier échantillon t = 0, dernier t = 1)."""
+    return gains_at(shape, np.linspace(0.0, 1.0, int(frames), dtype=np.float64))
 
 
 def process(data, samplerate, params):

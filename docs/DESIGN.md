@@ -17479,3 +17479,144 @@ détectées sur 19 après l'ajout de la touche 6 sans caractère (Ctrl peut
 ne donner que le code) ; la survivante (caractère « = » sans code « = » ni
 « + ») est équivalente en pratique.
 Avancé : un premier passage a vu échouer une fois `test_letter_absent_from_title_and_f10` (menus GTK en parallèle, Gdk-CRITICAL ; vert isolé trois fois, sans rapport avec 6e1) ; second passage vert (5315 et 28), code 0.
+
+**6f1 — dialogues et préécoute (2026-11-28).**
+- `ui/dialogs_audio_process.py` : `AudioProcessDialog(parent, name,
+  values, preview)`, champs construits à partir de `process.params_of`
+  (choix → liste avec `select_with_cursor` ; réel → `SpinCtrlDouble` au
+  pas de la description, décimales tirées du pas ; entier → `SpinCtrl`),
+  libellé avant le champ (« Gain, en dB (−60 à 24) : »). Bouton
+  Préécouter / Arrêter, cases Bypass, Pistes visées muettes, en solo
+  (F3 / F4 exclusifs), champ « Préécoute » en lecture seule (état, durée,
+  réglage). Ctrl+B / F3 / F4 basculent la case ET lui donnent le focus :
+  Orca lit son état (seule façon de l'annoncer dans un dialogue, sans
+  SpeechAccess). Fin de la préécoute surveillée par un wx.Timer (200 ms).
+- `audio/audio_preview.py` : `StemPlayer`, source de rendu du pilote
+  (`add_render_source`, avant le volume global) : stems de même début,
+  alignés à l'échantillon, gains en direct avec rampe de 10 ms. Décision :
+  trois stems plutôt qu'un rendu par réglage, pour que Bypass, F3 et F4
+  agissent en direct sans recalcul ni saut de position : autres pistes
+  (Mutes / Solos du pattern : un Solo d'une piste visée les fait taire
+  comme dans le mix), pistes visées d'origine, pistes visées traitées.
+  Bypass = original ou résultat ; F3 = pistes visées à 0 ; F4 = autres à 0.
+- `AudioPreview` (mw_audio_process) : passage = limiteurs, sinon du début
+  du premier clip visé à la fin du dernier ; `render_pattern(…, END_TAIL,
+  master_volume=1.0 (le pilote applique le volume global), master_pan du
+  lecteur, fréquence du pilote)` ; les deux premiers stems gardés pour la
+  durée du dialogue (pattern figé pendant un dialogue modal), le résultat
+  rendu à chaque Ctrl+P depuis des fichiers temporaires (dossier effacé à
+  la fermeture) ; lecture du pattern arrêtée ; erreur → bip et état.
+- `audio_export.render_pattern` : deux options, `tape` (pistes rendues au
+  lieu de celles du pattern) et `clips_under_way` (clips audio commencés
+  avant le début de la fenêtre joués depuis leur milieu, par
+  `tape_events.audio_clips_under_way` comme la lecture) ; défauts
+  inchangés : l'export de la sélection garde son comportement (suite
+  possible : y activer `clips_under_way`).
+- Menu : Gain…, +3 dB, −3 dB, Normaliser… (Shift+N), Fondu / Enveloppe…,
+  Inverser ; Shift+N dans `key_handler_chars`. Dialogue sans clip dans la
+  portée : bip, pas ouvert. Titres : « Gain +3,0 dB », « Normaliser −0,1
+  dBFS », « Fade Out exponentiel ». Derniers réglages par dialogue gardés
+  pour la session (pas dans le .gvp).
+- Nettoyage : la méthode `audio_process_label`, restée de 6d1 (et qui
+  employait `process` sans l'importer), est retirée.
+- Essai par une vraie fenêtre (écran virtuel) : trois stems en 0,8 s,
+  gains de Bypass / F3 / F4, clip à cheval sur le limiteur gauche entendu
+  depuis son milieu, dialogue réel : préécoute, Bypass, Ok → crête à
+  −3 dBFS exacte, Undo « Traitement : Normaliser −3,0 dBFS ». À essayer
+  avec Orca : lecture des champs à virgule (SpinCtrlDouble) et des cases.
+
+**6f1 — essai de l'utilisateur (2026-11-29) et décisions.** Menu,
+ouverture des dialogues, bip sans clip, lecture par Orca des champs à
+virgule (SpinCtrlDouble) et de la liste Type, Bypass / F3 / F4, limiteurs,
+Ok / Annuler / Undo, derniers réglages : concluants. Changements demandés :
+- **Préécoute en boucle** jusqu'au Ctrl+P suivant (`StemPlayer(loop=True)`,
+  reprise au début dans le même bloc) ; chaque stem coupé ou complété à la
+  longueur exacte du passage (le stem des pistes visées allait jusqu'à la
+  fin du clip : 35 s rendues pour 5 s de passage).
+- **Focus laissé en place** par Ctrl+B, F3, F4 (la préécoute fait
+  entendre le changement).
+- **Préécoute limitée à 5-10 s : non retenue, mesure à l'appui.** Projet
+  de démonstration (7 pistes, 96 BPM), vraie fenêtre : autres pistes
+  0,90 s de calcul pour 5 s, 0,98 s pour 10 s, 1,07 s pour 30 s, 1,10 s
+  pour 60 s ; pistes visées 0,40 / 0,43 / 0,62 / 0,64 s. Le coût est
+  presque fixe (passage à blanc, chargements) : limiter ne gagnerait que
+  0,4 s sur une minute, au premier Ctrl+P seulement (les deux premiers
+  stems sont gardés).
+- **Traitement d'ensemble** (demande : « concaténer toutes les parties de
+  clips concernées, puis appliquer le traitement » ; le fondu
+  recommençait à chaque clip). Décisions de l'utilisateur : **clips gardés
+  séparés** ; **Normaliser : un seul gain par piste** (crête de l'ensemble
+  de ses parties ; remplace « clip par clip » de T2) ; **Inverser : le
+  passage retourné comme un tout** (C devient le premier, joué à
+  l'envers). Passage commun à toutes les pistes visées : limiteurs, sinon
+  du début du premier clip visé à la fin du dernier. Fondu : chaque clip
+  reçoit la partie du fondu qui tombe sur lui (`fade.gains_at(shape, t)`,
+  t = position dans le passage). Normaliser : `normalize.scaled(part,
+  crête de la piste, peak_db)` ; avec des clips superposés (Overdub), la
+  crête est celle des clips pris un à un, pas de leur somme. Inverser :
+  partie couverte retournée dans un nouveau fichier (la partie seule),
+  posée en miroir (pas = steps(s0 + s1 − fin)) ; les restes d'un clip à
+  cheval sur un limiteur restent en place sur l'ancien fichier (clips
+  ajoutés). `audio_process` : `Context`, `passage_of`, `context`,
+  `Change` (payload, temps, clips ajoutés), `apply_changes` ;
+  `process_jobs` rend des `Change`. La préécoute applique les mêmes
+  changements à une copie de la bande (fichiers temporaires) : elle fait
+  entendre exactement ce qu'Ok applique.
+- Essai par une vraie fenêtre (A 0-4 s à 0,5, B 6-8 s à 0,25, C 10-12 s à
+  0,1) : Fade In d'ensemble A 0 → 0,167, B 0,125 → 0,167, C 0,083 → 0,1 ;
+  Normaliser 0 dBFS : un gain ×2 (1,0 / 0,5 / 0,2) ; Inverser : C à 0 s, B
+  à 4 s, A à 8 s ; Inverser entre limiteurs 2-7 s : parties retournées en
+  miroir, début de A et fin de B en place ; préécoute = Ok.
+- **Suites notées** (demandes de l'utilisateur) : onglet « Traitement »
+  des Préférences, case « Fusionner les clips avant Traitement » (un seul
+  clip par piste dans le passage) ; option Inverser séparé (chaque clip
+  retourné sur lui-même, à sa place) ; export de la sélection avec
+  `clips_under_way`.
+
+**6f1 — second essai de l'utilisateur (2026-11-29).** Fondu continu,
+Inverser (avec et sans limiteurs), focus laissé en place : concluants.
+Changements demandés :
+- **La préécoute suit la boucle du pattern** au lieu d'avoir la sienne :
+  pattern en boucle (`_looping`) → fenêtre de `LoopManager.compute_window`
+  (points de boucle, fin exclue, sinon tout le pattern), répétée jusqu'à
+  l'arrêt (le nombre de répétitions `_loop_count` n'est pas suivi) ;
+  pattern sans boucle → le passage traité, joué une fois. Le passage
+  traité (contexte d'ensemble) ne change pas : seule la fenêtre écoutée
+  suit la boucle.
+- **Normaliser : tous les clips visés au même niveau** (chacun amené à la
+  crête visée, clip par clip, comme Sonar). Le gain unique par piste,
+  essayé, gardait les écarts entre clips : retiré (`Context.peaks`
+  supprimé ; `normalize.scaled` reste, employé par `normalize.process`).
+- **F2** = Ctrl+P dans les dialogues (F2 / F3 / F4 d'une seule main).
+- Essai par une vraie fenêtre : fenêtre de préécoute selon la boucle
+  (points 16-48 → (16, 48) en boucle ; boucle sans points → tout le
+  pattern ; sans boucle → passage, une fois) ; Normaliser −1 dBFS : trois
+  clips de 0,5 / 0,25 / 0,1 tous à 0,8913 ; F2 lance puis arrête.
+
+**6f1 — troisième essai (2026-11-29).** Préécoute sur la boucle du
+pattern (avec points, sans points, boucle coupée), Normaliser au même
+niveau, F2 : concluants. Ajouts demandés : **Ctrl+L** dans les dialogues =
+boucle du pattern On / Off, par `KeyManager.toggle_loop` (même chemin que
+L, avec Undo) ; **F5** = `_reset_mute_solo` (même chemin que F5 de la
+fenêtre principale, avec Undo), utile si l'on entre dans le dialogue avec
+une piste en Mute / Solo ; cases F3 / F4 décochées. Ce sont de vrais
+changements du pattern : ils restent si l'on annule le dialogue. La
+préécoute est relancée aussitôt si elle jouait (`AudioPreview._restart` ;
+F5 vide aussi le cache des stems, le mix ayant changé). Essai par une
+vraie fenêtre : Ctrl+L pendant la préécoute → « Boucle : Off ; en cours,
+2,0 s » puis « Boucle : On ; en boucle, 5,0 s » ; F5 avec une piste en Mute
+et une en Solo → tout retiré, préécoute relancée ; entrées d'Undo
+« Boucle: Off », « Boucle: On », « Réinitialiser Mute / Solo ».
+
+**Bug trouvé à l'essai de 6f1, antérieur à cette étape (pistes audio,
+Phase 8 étape 14).** Projet essai_audio_14d1, piste audio 3 (piste 7),
+boucle 0-10 s (fin exclue au pas 64) : le deuxième clip commence à 7 s et
+dure 7 s ; au retour de boucle, le lecteur ne le coupe pas, il sonne 4 s de
+plus par-dessus le premier clip qui repart. La préécoute n'a pas le défaut
+(rendu coupé à la longueur de la boucle). Décision de l'utilisateur :
+committer 6f1, puis les tests (6g1), puis un **avenant 6g2** pour la boucle
+qui déborde. Piste envisagée : le lecteur donne à chaque clip audio, quand
+le pattern boucle, sa durée jouable jusqu'à la fin de la fenêtre ; le
+routeur borne la voix à cette durée, à l'échantillon près (couper au
+retour par le fil du lecteur dépendrait de son horloge) ; l'export ne
+change pas.

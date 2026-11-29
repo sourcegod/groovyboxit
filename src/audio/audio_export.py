@@ -246,11 +246,14 @@ def _segment_voices(voice_manager, pattern):
     return vm
 
 
-def _pattern_events(tape, pattern, tempo_map, samplerate, window=None):
+def _pattern_events(tape, pattern, tempo_map, samplerate, window=None,
+                    clips_under_way=False):
     """Événements triés, en (échantillon, événement). Sans fenêtre : tout le
     pattern, avec la fenêtre de la lecture (positions 0 à total - 1). Avec
     window = (début, fin) en pas : temps début ≤ t < fin, en secondes depuis
-    début (W17, § 1h11)."""
+    début (W17, § 1h11) ; clips_under_way : les clips audio commencés avant
+    début sonnent depuis leur milieu (préécoute des traitements audio,
+    Phase 9 étape 6f1), comme la lecture partie du milieu."""
     if window is None:
         total = pattern._num_bars * pattern._num_steps
         evs = te.tape_events(tape, 0, total - 1, tempo_map.secs)
@@ -261,6 +264,10 @@ def _pattern_events(tape, pattern, tempo_map, samplerate, window=None):
         evs = [ev for ev in te.tape_events(tape, start, end,
                                            lambda rel: tempo_map.secs(start + rel) - base)
                if ev[0] < end_sec]
+        if clips_under_way and start > 0:
+            before = [[ev for ev in lst if ev.time < start] for lst in tape]
+            evs += [(0.0,) + tuple(ev[1:]) for ev in te.audio_clips_under_way(
+                before, 0, start, tempo_map.secs, base)]
     return [(round(ev[0] * samplerate), ev) for ev in te.sort_events(evs)]
 
 
@@ -419,13 +426,17 @@ def _clear_ignored(router):
 def render_pattern(pattern, tempo_map, router, voice_manager, *, end=END_LOOP,
                    master_pan=0, master_volume=1.0, samplerate=Mixer.SAMPLERATE,
                    progress=None, cancelled=None, status_cb=None,
-                   window=None, tracks=None, use_mutes=True, use_solos=True):
+                   window=None, tracks=None, use_mutes=True, use_solos=True,
+                   tape=None, clips_under_way=False):
     """Rend le pattern entier (W5) avec les moteurs de router (TrackRouter
     de l'écoute, non modifié). window = (début, fin) en pas : seulement
     cette fenêtre, état des banques poursuivi à début, notes commencées
     avant ignorées (W15, W17) ; tracks : pistes rendues (les autres sont
     vidées), None = toutes ; use_mutes / use_solos faux : Mutes / Solos des
-    pistes ignorés (Phase 8 étape 15b1). tempo_map : carte de tempo jouée (celle du
+    pistes ignorés (Phase 8 étape 15b1) ; tape : pistes rendues au lieu de
+    celles du pattern (préécoute des traitements audio : clips remplacés par
+    leur résultat, Phase 9 étape 6f1) ; clips_under_way : voir
+    _pattern_events. tempo_map : carte de tempo jouée (celle du
     player) ; voice_manager : volume, pan, durée, mute et solo des pads ;
     master_pan, master_volume (entier 0..200 en %, ou réel en rapport) : pan
     et volume globaux.
@@ -434,10 +445,10 @@ def render_pattern(pattern, tempo_map, router, voice_manager, *, end=END_LOOP,
     passage à blanc (patch introuvable…). Retourne un RenderResult non
     écrêté."""
     router.wait_loaded()                       # patchs de l'écoute en chargement
-    tape   = _snapshot(pattern)
+    tape   = _snapshot(pattern) if tape is None else [list(lst) for lst in tape]
     if tracks is not None:
         tape = [lst if i in tracks else [] for i, lst in enumerate(tape)]
-    events = _pattern_events(tape, pattern, tempo_map, samplerate, window)
+    events = _pattern_events(tape, pattern, tempo_map, samplerate, window, clips_under_way)
     timeline = [(at, (ev, voice_manager)) for at, ev in events]
     if window is None:
         chase_pos = 0.0

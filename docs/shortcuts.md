@@ -228,6 +228,7 @@ H                Tap Tempo : frapper au rythme pour définir le BPM (aussi Trans
 Ctrl++           Traitement audio +3 dB des clips visés (Traitement > Audio ;
                  aussi Ctrl+= ; pas le « + » du pavé, qui reste aux pads)
 Ctrl+- ou Ctrl+6 Traitement audio −3 dB des clips visés (pas le « - » du pavé)
+Shift+N          Traitement audio : Normaliser… (crête visée en dBFS)
 Ctrl+↑           Volume Global +1 (0..200)
 Ctrl+↓           Volume Global -1 (0..200)
                  100 = volume normal ; au-dessus, le mix est amplifié
@@ -601,11 +602,18 @@ Alt+lettre       Ouvrir un menu : F Fichier / Effets, E Edition, T Transport /
                  Transport > Métronome > Régler le tempo… (( et ) : ±5, H :
                  Tap Tempo, case Click ; entendu en direct, tous les tempos
                  changent en proportion ; Annuler rétablit)
-                 Traitement > Audio (fenêtre principale) : +3 dB (Ctrl++),
-                 −3 dB (Ctrl+-), Inverser, sur les clips des pistes audio
+                 Traitement > Audio (fenêtre principale) : Gain…, +3 dB
+                 (Ctrl++), −3 dB (Ctrl+-), Normaliser… (Shift+N), Fondu /
+                 Enveloppe…, Inverser, sur les clips des pistes audio
                  sélectionnées (sinon la piste courante), entre les limiteurs
                  s'ils sont posés ; nouveau fichier par clip, Ctrl+Z revient
-                 à l'ancien
+                 à l'ancien. Dans les dialogues : Ctrl+P ou F2 préécouter /
+                 arrêter (tout le pattern, sur sa boucle comme la lecture),
+                 Ctrl+B Bypass (original),
+                 F3 pistes visées muettes, F4 pistes visées en solo, Ctrl+L
+                 boucle du pattern On / Off, F5 Mutes / Solos du pattern
+                 retirés (avec Undo, préécoute relancée) ; Ok
+                 applique ; derniers réglages gardés pendant la session
 F3 / F4          Mute exclusif / Solo exclusif (voir « Pistes »)
 F5               Réinitialiser tous les Mute et Solo de piste
 F8               Monitoring de l'entrée audio On / Off

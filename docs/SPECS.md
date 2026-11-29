@@ -66,6 +66,7 @@ groovyboxit/
 │   ├── voice_manager.py  # Volume, pan, mute, solo, durée par pad
 │   ├── audio/            # Audio (Phase 8 étape 8) : pilotes, mixage, sons, moteurs, export WAV
 │   │   ├── track_audio_clips.py # TrackAudioMixin : lecture des clips audio des pistes audio (Phase 8 étape 14d1)
+│   │   ├── audio_preview.py  # Préécoute des traitements : StemPlayer, stems alignés joués par le pilote, gains en direct (Phase 9 étape 6f1)
 │   │   ├── audio_process.py  # Traitements des clips : portée (limiteurs, pas → échantillons), nouveau fichier WAV float 32 bits (Phase 9 étape 6d1)
 │   │   ├── audio_takes.py    # Prises audio : dossier Audios, noms, WAV 24 bits, copie à Enregistrer sous (Phase 8 étape 14b1)
 │   │   ├── audio_beep.py     # Bips en dents de scie, module autonome : ALERT (alertes, questions), CONFIRM (Phase 8 étape 20b1)
@@ -123,6 +124,7 @@ groovyboxit/
 │       ├── dialogs_bank.py     # BankSlotDialog : fichier et emplacement d'un slot Banque
 │       ├── dialogs_sfz.py      # SfzSlotDialog (source et gain d'un slot Synth SFZ), SfzBankDialog (composer une banque SFZ)
 │       ├── dialogs_properties.py # Boîtes de propriétés (Pad, Track, Pattern, GridDialog)
+│       ├── dialogs_audio_process.py # Dialogue d'un traitement audio : champs tirés de la description, Ctrl+P préécoute, Ctrl+B Bypass, F3 / F4 (Phase 9 étape 6f1)
 │       ├── dialogs_menu.py     # Dialogues des menus : Régler…, Choisir un pattern, Redimensionner, Régler le tempo (Phase 9 étape 3d1)
 │       ├── dialogs_preferences.py # PreferencesDialog : Préférences à onglets (Alt+Shift+P)
 │       ├── prefs_hardware.py   # HardwarePage : onglet Matériel (pilote, entrées et sorties audio / MIDI)
@@ -144,7 +146,7 @@ groovyboxit/
 │       ├── midi_handler_window.py # Logique MIDI (séparée de MainWindow)
 │       ├── mw_devices.py       # Mixin MainWindow : périphériques MIDI (démarrage, F12, tests), HardwareAccess
 │       ├── mw_audio_monitor.py # Mixin MainWindow : monitoring de l'entrée audio, F8 (Phase 8 étape 20d1)
-│       ├── mw_audio_process.py # Mixin MainWindow : menu Traitement > Audio (pistes visées, limiteurs, Undo ; +3 dB, −3 dB, Inverser) (Phase 9 étape 6d1)
+│       ├── mw_audio_process.py # Mixin MainWindow : menu Traitement > Audio (pistes visées, limiteurs, Undo ; éléments directs 6d1, dialogues et préécoute AudioPreview 6f1)
 │       ├── mw_audio_rec.py     # Mixin MainWindow : enregistrement d'une prise audio sur la piste audio courante (Phase 8 étape 14f1)
 │       ├── mw_record_options.py # Mixin MainWindow : Options de l'enregistrement, Ctrl+Shift+R (Phase 8 étape 16b1)
 │       ├── mw_limiters.py      # Mixin MainWindow : limiteurs dans le projet et l'Undo, dialogue Ctrl+Shift+I (Phase 9 étape 3g4)
@@ -1268,6 +1270,37 @@ volume général ne sont pas concernés.
   cheval n'est traité que sur sa partie couverte), sans limiteurs les clips
   entiers. Aucun clip dans la portée : bip d'alerte et « Aucun clip audio
   à traiter ». Refusé pendant une prise audio.
+- **Dialogues** (Phase 9 étape 6f1) : Gain… (−60 à +24 dB, au dixième),
+  Normaliser… (Shift+N ; crête visée −60 à 0 dBFS, −0,1 par défaut), Fondu
+  / Enveloppe… (liste des 6 types en tête) ; construits à partir de la
+  description des paramètres ; derniers réglages gardés pendant la
+  session ; aucun clip dans la portée : bip, dialogue non ouvert. Ok
+  applique (« Traitement : Gain +3,0 dB », « Normaliser −0,1 dBFS »,
+  « Fade Out exponentiel »), Annuler ou Échap : rien.
+- **Préécoute** dans chaque dialogue : Ctrl+P ou F2 lance ou arrête. Comme
+  la lecture : pattern en boucle → sa boucle (points de boucle, sinon tout
+  le pattern), répétée jusqu'à l'arrêt ; sinon le passage traité
+  (limiteurs, sinon du début du premier clip visé à la fin du dernier),
+  joué une fois. Rendue avec tout le pattern (Mutes / Solos du pattern, clips commencés
+  avant le passage pris en cours de route) en trois stems joués ensemble
+  par la sortie principale : autres pistes, pistes visées d'origine,
+  pistes visées traitées. Ctrl+B (case Bypass), F3 (pistes visées
+  muettes), F4 (pistes visées en solo ; F3 / F4 exclusifs) changent leurs
+  gains en direct, sans saut, le focus restant en place. Ctrl+L : boucle
+  du pattern On / Off ; F5 : Mutes / Solos du pattern retirés (comme dans
+  la fenêtre principale, avec Undo, gardés même si l'on annule le
+  dialogue) ; la préécoute est relancée si elle jouait. Un réglage changé est pris au Ctrl+P
+  suivant ; la lecture du pattern s'arrête ; rien n'est changé dans le
+  pattern ni dans l'Undo ; la préécoute calcule exactement ce qu'Ok
+  applique.
+- **Traitement d'ensemble** (essai de 6f1) : les parties de clips visées
+  sont traitées comme un seul signal, les clips restant séparés. Passage
+  commun à toutes les pistes visées (limiteurs, sinon du début du premier
+  clip visé à la fin du dernier) ; Fondu : un seul fondu sur le passage,
+  chaque clip en reçoit sa part ; Inverser : le passage retourné
+  comme un tout (contenus retournés, positions en miroir ; les restes
+  d'un clip à cheval sur un limiteur restent en place) ; Gain : inchangé ;
+  Normaliser : clip par clip, tous les clips visés au même niveau.
 - Chaque clip traité pointe sur un **nouveau fichier** (prise suivante de
   sa piste, WAV float 32 bits, sa fenêtre seule : start 0, même longueur,
   même pas de départ et même gain) ; le fichier d'origine n'est jamais

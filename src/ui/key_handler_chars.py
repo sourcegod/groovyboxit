@@ -458,6 +458,11 @@ class CharHandler:
             win._show_status(f"Volume: {win.master_volume_text(win._player.volume)}")
             return True
 
+        # Shift+N : Traitement > Audio > Normaliser… (Phase 9 étape 6f1)
+        if not ctrl and not alt and shift and key == ord('N'):
+            win._menu_audio_dialog("normalize")
+            return True
+
         # Shift+I : poser le limiteur gauche (In) au début du pattern
         if not ctrl and not alt and shift and key == ord('I'):
             pat         = win._player._pattern

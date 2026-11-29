@@ -14,7 +14,16 @@
       d'origine n'est jamais modifié : il peut servir à plusieurs clips) ;
       le clip pointe alors sur ce fichier, fenêtre entière (start 0, même
       longueur), même pas de départ et même gain.
-    Normaliser travaille clip par clip (crête propre à chaque clip).
+    Traitement d'ensemble (essai de 6f1, décisions de l'utilisateur) : les
+    parties de clips visées sont traitées comme un seul signal, les clips
+    restant séparés — fondu calculé sur tout le passage (chaque clip en
+    reçoit sa part), Inverser en miroir du passage (contenu
+    retourné, positions retournées ; les restes d'un clip à cheval sur un
+    limiteur restent en place sur l'ancien fichier). Passage : limiteurs,
+    sinon du début du premier clip visé à la fin du dernier, commun à
+    toutes les pistes visées. Les mêmes changements servent à la préécoute
+    et à Ok. Normaliser reste clip par clip (essai de 6f1 : tous les clips
+    visés au même niveau ; un seul gain, essayé, gardait leurs écarts).
     Date: Fri, 27/11/2026
     Author: Coolbrother
 """
@@ -24,6 +33,7 @@ import numpy as np
 import soundfile as sf
 
 import process
+from process import fade
 from pattern import clip_payload, clip_window
 
 SUBTYPE = "FLOAT"            # fichiers traités : WAV float 32 bits (T4)
@@ -35,16 +45,32 @@ class ClipJob:
     du fichier, passage traité [first, last[ en échantillons du clip."""
 
     __slots__ = ("track", "ev", "rel", "path", "start", "length", "samplerate",
-                 "first", "last")
+                 "first", "last", "secs0", "_data")
 
-    def __init__(self, track, ev, rel, path, start, length, samplerate, first, last):
+    def __init__(self, track, ev, rel, path, start, length, samplerate, first, last,
+                 secs0=0.0):
         self.track, self.ev, self.rel, self.path = track, ev, rel, path
         self.start, self.length, self.samplerate = start, length, samplerate
         self.first, self.last = first, last
+        self.secs0 = secs0                   # départ du clip, en secondes
+        self._data = None
 
     def whole(self):
         """Vrai si tout le clip est traité."""
         return self.first == 0 and self.last == self.length
+
+    def read(self):
+        """Fenêtre du clip (float32 (échantillons, canaux)), lue une fois."""
+        if self._data is None:
+            self._data, _sr = sf.read(self.path, start=self.start,
+                                      stop=self.start + self.length,
+                                      dtype="float32", always_2d=True)
+        return self._data
+
+    def span(self):
+        """(début, fin) en secondes de la partie traitée."""
+        sr = float(self.samplerate)
+        return self.secs0 + self.first / sr, self.secs0 + self.last / sr
 
 
 def file_info(path):
@@ -86,18 +112,51 @@ def clip_jobs(clips, secs, resolve, a=None, b=None):
             last = min(length, int(round((span[1] - c0) * sr)))
             if last <= first:
                 continue
-        jobs.append(ClipJob(track, ev, rel, path, start, length, sr, first, last))
+        jobs.append(ClipJob(track, ev, rel, path, start, length, sr, first, last,
+                            secs(ev.time)))
     return jobs, missing
 
 
-def render(job, name, params):
+class Context:
+    """Traitement d'ensemble : passage (début, fin) en secondes,
+    steps(secondes) → pas (Inverser)."""
+
+    def __init__(self, passage, steps):
+        self.passage, self.steps = passage, steps
+
+
+def passage_of(jobs, secs, a=None, b=None):
+    """Passage commun en secondes : limiteurs [a, b[, sinon du début du
+    premier clip visé à la fin du dernier."""
+    if a is not None and b is not None:
+        return secs(a), secs(b)
+    spans = [j.span() for j in jobs]
+    return min(s[0] for s in spans), max(s[1] for s in spans)
+
+
+def context(jobs, name, secs, steps, a=None, b=None):
+    """Contexte d'ensemble des travaux (name : pour un traitement futur qui
+    demanderait une mesure de l'ensemble)."""
+    return Context(passage_of(jobs, secs, a, b), steps)
+
+
+def _processed(job, name, params, ctx):
+    """Partie traitée du clip (float32) ; ctx None : traitement du clip seul,
+    sinon d'ensemble (fondu sur le passage ; Normaliser : clip par clip)."""
+    part = job.read()[job.first:job.last]
+    if ctx is not None and name == "fade":
+        s0, s1 = ctx.passage
+        t0 = job.span()[0]
+        t = (t0 + np.arange(len(part)) / float(job.samplerate) - s0) / max(1e-9, s1 - s0)
+        return (part * fade.gains_at(params["shape"], t)[:, None]).astype(np.float32)
+    return process.run(name, part, job.samplerate, params)
+
+
+def render(job, name, params, ctx=None):
     """Fenêtre du clip traitée sur son passage (tableau float32
     (échantillons, canaux)) : le reste de la fenêtre recopié tel quel."""
-    data, _sr = sf.read(job.path, start=job.start, stop=job.start + job.length,
-                        dtype="float32", always_2d=True)
-    out = data.copy()
-    out[job.first:job.last] = process.run(name, data[job.first:job.last],
-                                          job.samplerate, params)
+    out = job.read().copy()
+    out[job.first:job.last] = _processed(job, name, params, ctx)
     return out
 
 
@@ -114,18 +173,67 @@ def new_payload(job, rel, frames):
     return clip_payload(rel, job.ev.payload.get("gain", 1.0), 0, frames)
 
 
-def process_jobs(jobs, name, params, next_file):
+class Change:
+    """Effet d'un traitement sur un clip : ev reçoit payload et time ;
+    extras : [(payload, time)] clips ajoutés sur la même piste (restes d'un
+    clip inversé à cheval sur un limiteur, sur l'ancien fichier)."""
+
+    __slots__ = ("track", "ev", "payload", "time", "extras")
+
+    def __init__(self, track, ev, payload, time, extras=()):
+        self.track, self.ev, self.payload, self.time = track, ev, payload, time
+        self.extras = list(extras)
+
+
+def _reverse_change(job, path_rel, ctx):
+    """Inverser d'ensemble : la partie traitée, retournée, va à la place
+    miroir dans le passage (nouveau fichier : la partie seule) ; les restes
+    du clip gardent leur place sur l'ancien fichier."""
+    rel = path_rel
+    gain = job.ev.payload.get("gain", 1.0)
+    s0, s1 = ctx.passage
+    a, b = job.span()
+    n = job.last - job.first
+    extras = []
+    if job.first > 0:                                 # avant le passage
+        extras.append((clip_payload(job.rel, gain, job.start, job.first), job.ev.time))
+    if job.last < job.length:                         # après le passage
+        extras.append((clip_payload(job.rel, gain, job.start + job.last, job.length - job.last),
+                       ctx.steps(b)))
+    return Change(job.track, job.ev, clip_payload(rel, gain, 0, n), ctx.steps(s0 + s1 - b),
+                  extras)
+
+
+def process_jobs(jobs, name, params, next_file, ctx=None):
     """Traite chaque clip dans un nouveau fichier, sans toucher aux clips.
     next_file(job) → (chemin absolu, chemin relatif) du prochain fichier
     libre de la piste du clip (appelé après l'écriture du précédent : deux
-    clips d'une même piste ont chacun leur fichier). Paramètres vérifiés
-    avant tout fichier écrit (ValueError). Retourne [(ev, nouveau payload)]
-    dans l'ordre des clips ; l'appelant les pose sous le verrou du pattern."""
+    clips d'une même piste ont chacun leur fichier). ctx (Context) :
+    traitement d'ensemble ; None : chaque clip seul. Paramètres vérifiés
+    avant tout fichier écrit (ValueError). Retourne [Change] dans l'ordre
+    des clips ; l'appelant les pose sous le verrou du pattern (apply_changes)."""
     params = process.check_params(name, params)
     done = []
     for job in jobs:
-        out = render(job, name, params)
+        if ctx is not None and name == "reverse":
+            out = _processed(job, name, params, ctx)
+            path, rel = next_file(job)
+            write(path, out, job.samplerate)
+            done.append(_reverse_change(job, rel, ctx))
+            continue
+        out = render(job, name, params, ctx)
         path, rel = next_file(job)
         write(path, out, job.samplerate)
-        done.append((job.ev, new_payload(job, rel, len(out))))
+        done.append(Change(job.track, job.ev, new_payload(job, rel, len(out)), job.ev.time))
     return done
+
+
+def apply_changes(tape, changes, make_event):
+    """Pose les changements sur tape (liste des pistes, verrou tenu par
+    l'appelant) : payload et temps de chaque clip, clips ajoutés par
+    make_event(payload, time) en fin de leur piste."""
+    for ch in changes:
+        ch.ev.payload = ch.payload
+        ch.ev.time = ch.time
+        for payload, time in ch.extras:
+            tape[ch.track].append(make_event(payload, time))

@@ -38,12 +38,19 @@ def peak(data):
     return float(np.max(np.abs(data)))
 
 
+def scaled(data, top, peak_db):
+    """Copie de data multipliée pour qu'une crête top devienne peak_db dBFS
+    (top = crête de data, ou d'un ensemble dont data fait partie : un seul
+    gain pour plusieurs clips, Phase 9 étape 6f1, essai) ; top nul : copie.
+    C : float normalize_factor(float top, float peak_db);"""
+    data = np.asarray(data, dtype=np.float32)
+    if top <= 0.0:
+        return data.copy()
+    target = 10.0 ** (float(peak_db) / 20.0)
+    return (data * np.float32(target / float(top))).astype(np.float32)
+
+
 def process(data, samplerate, params):
     """Copie de data dont la crête vaut params["peak_db"] dBFS ; un signal
     silencieux (crête nulle) est rendu tel quel."""
-    data = np.asarray(data, dtype=np.float32)
-    top = peak(data)
-    if top <= 0.0:
-        return data.copy()
-    target = 10.0 ** (float(params["peak_db"]) / 20.0)
-    return (data * np.float32(target / top)).astype(np.float32)
+    return scaled(data, peak(data), params["peak_db"])

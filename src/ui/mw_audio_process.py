@@ -1,8 +1,8 @@
 #python3
 """
     File: src/ui/mw_audio_process.py
-    Mixin MainWindow — menu Traitement > Audio (Phase 9 étape 6d1,
-    docs/DESIGN.md § Phase 9 étape 6a, T2, T3, T7) :
+    Mixin MainWindow — menu Traitement > Audio (Phase 9 étapes 6d1 et 6f1,
+    docs/DESIGN.md § Phase 9 étape 6a, T2, T3, T5-T7) :
     - portée : pistes sélectionnées, sinon la piste courante ; pistes MIDI
       ignorées ; avec les deux limiteurs, seulement le passage entre eux
       (limiteur droit exclu) ; sans, les clips entiers ;
@@ -12,14 +12,28 @@
       clip pointe sur un nouveau fichier (prise suivante de sa piste, WAV
       float 32 bits) ; Ctrl+Z remet l'ancien fichier dans chaque clip ;
     - éléments directs (sans « … ») : +3 dB, −3 dB, Inverser ; compte rendu
-      dans la barre d'état (« +3 dB : 2 clips traités »).
-    La logique sans wx est dans audio/audio_process.py.
+      dans la barre d'état (« +3 dB : 2 clips traités ») ;
+    - dialogues (6f1) : Gain…, Normaliser… (Shift+N), Fondu / Enveloppe… ;
+      derniers réglages gardés pendant la session ; préécoute (AudioPreview) ;
+    - traitement d'ensemble (essai de 6f1) : les parties de clips visées
+      traitées comme un seul signal, clips gardés séparés (voir
+      audio/audio_process.py).
+    La logique sans wx est dans audio/audio_process.py et
+    audio/audio_preview.py.
     Date: Fri, 27/11/2026
     Author: Coolbrother
 """
-from process import gain
-from audio import audio_process, audio_takes
-from pattern import TRACK_AUDIO
+import os
+import tempfile
+
+import numpy as np
+import wx
+
+import process
+from process import fade, gain
+from audio import audio_export, audio_process, audio_preview, audio_takes
+from loop_manager import LoopManager
+from pattern import ETYPE_AUDIO, TRACK_AUDIO, TapeEvent
 
 # Éléments directs du menu : libellé → (traitement, paramètres)
 DIRECT = {
@@ -28,9 +42,235 @@ DIRECT = {
     "Inverser": ("reverse", {}),
 }
 
+# Stems de la préécoute (T6)
+OTHERS, ORIGINAL, RESULT = "others", "original", "result"
+
 
 def clips_text(n):
     return f"{n} clip traité" if n == 1 else f"{n} clips traités"
+
+
+def _num(v):
+    return f"{v:.1f}".replace(".", ",")
+
+
+def process_title(name, params):
+    """Libellé annoncé et titre d'Undo d'un traitement à dialogue :
+    « Gain +3,0 dB », « Normaliser −0,1 dBFS », « Fade Out exponentiel »."""
+    if name == "gain":
+        db = params["db"]
+        return f"Gain {'+' if db >= 0 else '−'}{_num(abs(db))} dB"
+    if name == "normalize":
+        peak = params["peak_db"]
+        return f"Normaliser {'−' if peak < 0 else ''}{_num(abs(peak))} dBFS"
+    if name == "fade":
+        return dict(fade.SHAPES)[params["shape"]]
+    return process.label_of(name)
+
+
+class AudioPreview:
+    """Préécoute d'un dialogue de traitement (T6) : la boucle du pattern,
+    ou le passage traité (voir window), rendu par
+    audio_export.render_pattern en trois stems de même début — les autres
+    pistes, les pistes visées d'origine, les pistes visées dont les clips
+    sont remplacés par leur résultat (fichiers temporaires) — joués
+    ensemble par la sortie principale (StemPlayer, source de rendu du
+    pilote). Bypass, Mute et Solo des pistes visées = gains des stems, en
+    direct ; un réglage du traitement est pris au Ctrl+P suivant. Les deux
+    premiers stems sont gardés pour la durée du dialogue (le pattern ne
+    change pas pendant un dialogue modal)."""
+
+    def __init__(self, win, name):
+        self.win, self.name = win, name
+        self.player = None
+        self.states = (False, False, False)        # bypass, muettes, solo
+        self._tmp = None
+        self._cache = {}
+        self._count = 0
+
+    @property
+    def playing(self):
+        return self.player is not None and not self.player.finished
+
+    def _driver(self):
+        return self.win._audio_driver
+
+    def gains(self):
+        bypass, mute, solo = self.states
+        target = 0.0 if mute else 1.0
+        return {OTHERS: 0.0 if solo else 1.0,
+                ORIGINAL: target if bypass else 0.0,
+                RESULT: 0.0 if bypass else target}
+
+    def set_states(self, bypass, mute, solo):
+        self.states = (bool(bypass), bool(mute), bool(solo))
+        if self.player is not None:
+            for k, g in self.gains().items():
+                if k in self.player.stems:
+                    self.player.set_gain(k, g)
+
+    def toggle(self, params):
+        """Ctrl+P : arrête la préécoute, ou la lance ; message de l'état."""
+        if self.playing:
+            self.stop()
+            return "arrêtée"
+        self.stop()
+        try:
+            return self.start(params)
+        except Exception as e:             # fichier illisible, rendu : annoncé, rien ne joue
+            self.stop()
+            self.win._alert_beep()
+            return f"erreur : {e}"
+
+    def _restart(self, params):
+        """Préécoute relancée si elle jouait (fenêtre ou mix changés) ;
+        message, ou "" si elle ne jouait pas."""
+        if not self.playing:
+            return ""
+        self.stop()
+        try:
+            return self.start(params)
+        except Exception as e:
+            self.stop()
+            self.win._alert_beep()
+            return f"erreur : {e}"
+
+    def toggle_loop(self, params):
+        """Ctrl+L du dialogue (essai de 6f1) : boucle du pattern On / Off,
+        comme L dans la fenêtre principale (avec Undo) ; préécoute relancée
+        sur la nouvelle fenêtre si elle jouait."""
+        self.win._key_manager.toggle_loop()
+        msg = f"Boucle : {'On' if self.win._player._pattern._looping else 'Off'}"
+        again = self._restart(params)
+        return f"{msg} ; {again}" if again else msg
+
+    def reset_mute_solo(self, params):
+        """F5 du dialogue (essai de 6f1) : tous les Mutes / Solos du pattern
+        retirés, comme F5 dans la fenêtre principale (avec Undo) ; stems
+        recalculés, préécoute relancée si elle jouait."""
+        self.win._reset_mute_solo()
+        self._cache = {}
+        again = self._restart(params)
+        msg = "Mute et Solo des pistes réinitialisés"
+        return f"{msg} ; {again}" if again else msg
+
+    def window(self, jobs):
+        """((début, fin) en pas, en boucle ?) de la préécoute. Comme la
+        lecture (essai de 6f1) : pattern en boucle → sa boucle (points de
+        boucle, fin exclue, sinon tout le pattern), répétée jusqu'au Ctrl+P
+        suivant (le nombre de répétitions n'est pas suivi) ; sinon le passage
+        traité (limiteurs, sinon du début du premier clip visé à la fin du
+        dernier), joué une fois."""
+        pat = self.win._player._pattern
+        if pat._looping:
+            lw = LoopManager().compute_window(pat)
+            return (lw.lp_start, lw.lp_end + 1), True
+        a, b = self.win._audio_process_range()
+        if a is not None:
+            return (a, b), False
+        tm = self.win._player.tempo_map()
+        start = min(j.ev.time for j in jobs)
+        end = max(tm.steps(tm.secs(j.ev.time) + j.length / float(j.samplerate)) for j in jobs)
+        return (start, end), False
+
+    def _tmpdir(self):
+        if self._tmp is None:
+            self._tmp = tempfile.TemporaryDirectory(prefix="groovybox_preecoute_")
+        return self._tmp.name
+
+    def _result_tape(self, jobs, params):
+        """Bande du pattern avec les changements que ferait Ok (mêmes calculs :
+        audio_process.process_jobs), clips visés remplacés par des copies
+        sur des fichiers temporaires (chemins absolus) ; le pattern n'est pas
+        touché."""
+        self._count += 1
+        names = iter(range(1 << 30))
+
+        def next_file(job):
+            path = os.path.join(self._tmpdir(), f"p{self._count}_{next(names)}.wav")
+            return path, path
+        changes = audio_process.process_jobs(jobs, self.name, params, next_file,
+                                             self.win._audio_process_context(jobs, self.name))
+        by_ev = {id(ch.ev): ch for ch in changes}
+        pat = self.win._player._pattern
+        with pat._lock:
+            tape = [[TapeEvent(ev.etype, ev.dur, ev.channel, by_ev[id(ev)].payload,
+                               by_ev[id(ev)].time) if id(ev) in by_ev else ev
+                     for ev in lst] for lst in pat._tape]
+        for ch in changes:
+            tape[ch.track] += [TapeEvent(ETYPE_AUDIO, payload=p, time=t) for p, t in ch.extras]
+        return tape
+
+    def _length(self, window):
+        """Longueur du passage en échantillons du pilote."""
+        tm = self.win._player.tempo_map()
+        secs = tm.secs(window[1]) - tm.secs(window[0])
+        return max(1, int(round(secs * self._driver().samplerate)))
+
+    def _render(self, window, tracks, tape=None):
+        """Stem des pistes tracks sur le passage, coupé ou complété à sa
+        longueur exacte (lecture en boucle, essai de 6f1)."""
+        w = self.win
+        p = w._player
+        n = self._length(window)
+        if not tracks:
+            return np.zeros((n, 2), np.float32)
+        res = audio_export.render_pattern(
+            p._pattern, p.tempo_map(), w._router, p.voice_manager,
+            end=audio_export.END_TAIL, master_pan=p.pan, master_volume=1.0,
+            samplerate=self._driver().samplerate, window=window, tracks=set(tracks),
+            tape=tape, clips_under_way=True)
+        data = res.data[:n]
+        if len(data) < n:
+            data = np.concatenate([data, np.zeros((n - len(data), 2), np.float32)])
+        return data
+
+    def start(self, params):
+        """Rend les stems et lance la préécoute ; message de l'état, ou None
+        (aucun clip : bip et barre d'état, comme le traitement)."""
+        w = self.win
+        jobs, _missing = w._audio_process_jobs()
+        if not jobs:
+            w._alert_beep()
+            return "aucun clip audio à traiter"
+        params = process.check_params(self.name, params)
+        targets = w._audio_process_tracks()
+        window, loop = self.window(jobs)
+        others = [t for t in range(len(w._player._pattern._tape)) if t not in targets]
+        if w._player.playing:
+            w._player.stop_pattern()
+        key = (window, tuple(targets))
+        with wx.BusyCursor():
+            if key not in self._cache:
+                self._cache = {key: (self._render(window, others),
+                                     self._render(window, targets))}
+            other_data, original = self._cache[key]
+            result = self._render(window, targets, self._result_tape(jobs, params))
+        stems = {OTHERS: other_data, ORIGINAL: original, RESULT: result}
+        self.player = audio_preview.StemPlayer(stems, self._driver().samplerate, self.gains(),
+                                               loop=loop)
+        self._driver().add_render_source(self.player)
+        secs = self.player.length / float(self.player.samplerate)
+        return (f"{'en boucle' if loop else 'en cours'}, {_num(secs)} s, "
+                f"{process_title(self.name, params)}")
+
+    def poll(self):
+        """Appelé régulièrement : faux une fois la préécoute finie (arrêtée)."""
+        if self.player is not None and self.player.finished:
+            self.stop()
+        return self.player is not None
+
+    def stop(self):
+        if self.player is not None:
+            self._driver().remove_render_source(self.player)
+            self.player = None
+
+    def close(self):
+        self.stop()
+        self._cache = {}
+        if self._tmp is not None:
+            self._tmp.cleanup()
+            self._tmp = None
 
 
 class AudioProcessMixin:
@@ -62,6 +302,13 @@ class AudioProcessMixin:
         return audio_process.clip_jobs(
             clips, tm.secs, lambda rel: audio_takes.resolve(self._project_path, rel), a, b)
 
+    def _audio_process_context(self, jobs, name):
+        """Contexte du traitement d'ensemble (essai de 6f1) : passage commun,
+        carte de tempo (Inverser)."""
+        tm = self._player.tempo_map()
+        a, b = self._audio_process_range()
+        return audio_process.context(jobs, name, tm.secs, tm.steps, a, b)
+
     def _audio_process(self, name, params, title):
         """Applique le traitement name aux clips de la portée ; title :
         libellé annoncé et titre de l'Undo. Retourne le nombre de clips
@@ -83,7 +330,8 @@ class AudioProcessMixin:
         def next_file(job):
             return audio_takes.next_take(self._project_path, pidx, job.track, self._audio_dir)
         try:
-            done = audio_process.process_jobs(jobs, name, params, next_file)
+            done = audio_process.process_jobs(jobs, name, params, next_file,
+                                              self._audio_process_context(jobs, name))
         except (ValueError, RuntimeError, OSError) as e:        # paramètres, disque
             self._alert_beep()
             self._show_status(f"ERREUR {title} : {e}")
@@ -91,8 +339,8 @@ class AudioProcessMixin:
         self._add_undo(f"Traitement : {title}")
         pat = self._player._pattern
         with pat._lock:
-            for ev, payload in done:
-                ev.payload = payload
+            audio_process.apply_changes(
+                pat._tape, done, lambda p, t: TapeEvent(ETYPE_AUDIO, payload=p, time=t))
         self._player._wakeup.set()
         self._update_title()
         self._refresh_track_list()
@@ -107,6 +355,47 @@ class AudioProcessMixin:
         name, params = DIRECT[label]
         return self._audio_process(name, params, label)
 
-    @staticmethod
-    def audio_process_label(name):
-        return process.label_of(name)
+    # ------------------------------------------------------------------
+    # Dialogues (6f1)
+    # ------------------------------------------------------------------
+
+    _audio_dialog_factory = None          # remplacé en test
+
+    def _audio_process_last(self):
+        """Derniers réglages de chaque dialogue, pour la session."""
+        if not hasattr(self, "_audio_params_last"):
+            self._audio_params_last = {}
+        return self._audio_params_last
+
+    def _menu_audio_dialog(self, name):
+        """Gain…, Normaliser…, Fondu / Enveloppe… : dialogue du traitement ;
+        Ok applique (T5). Aucun clip dans la portée : bip et annonce, sans
+        ouvrir le dialogue. Retourne le nombre de clips traités."""
+        if getattr(self, "_audio_rec", None) is not None:
+            self._alert_beep()
+            self._show_status(f"{process.label_of(name)} : impossible pendant une prise audio")
+            return 0
+        jobs, missing = self._audio_process_jobs()
+        if not jobs:
+            self._alert_beep()
+            msg = "Aucun clip audio à traiter"
+            if missing:
+                msg += f" ({len(missing)} fichier(s) introuvable(s))"
+            self._show_status(msg)
+            return 0
+        from ui.dialogs_audio_process import AudioProcessDialog
+        factory = self._audio_dialog_factory or AudioProcessDialog
+        last = self._audio_process_last()
+        preview = AudioPreview(self, name)
+        dlg = factory(self, name, last.get(name), preview)
+        try:
+            ok = dlg.ShowModal() == wx.ID_OK
+            params = dlg.get_params()
+        finally:
+            preview.close()
+            dlg.Destroy()
+        if not ok:
+            self._show_status(f"{process.label_of(name)} : annulé")
+            return 0
+        last[name] = params
+        return self._audio_process(name, params, process_title(name, params))
