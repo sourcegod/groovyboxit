@@ -438,3 +438,34 @@ def test_cli_errors(wav, tmp_path, capsys):
     with pytest.raises(SystemExit):
         cli.main(["gain", str(wav)])
     capsys.readouterr()
+
+
+# ----------------------------------------------------------------------
+# Traitement d'ensemble (Phase 9 étape 6g1, tests de 6f1)
+# ----------------------------------------------------------------------
+
+@pytest.mark.parametrize("shape", [s for s, _ in fade.SHAPES])
+def test_fade_gains_at_matches_the_envelope(shape):
+    t = np.linspace(0.0, 1.0, 501)
+    assert np.allclose(fade.gains_at(shape, t), fade.envelope(shape, 501), atol=1e-7)
+    assert fade.gains_at(shape, t).dtype == np.float32
+
+
+def test_fade_gains_at_any_positions_bounded():
+    g = fade.gains_at("in_linear", [-0.5, 0.25, 0.5, 2.0])
+    assert np.allclose(g, [0.0, 0.25, 0.5, 1.0])                 # bornées à [0, 1]
+    assert np.allclose(fade.gains_at("out_linear", [0.0, 0.75]), [1.0, 0.25])
+    with pytest.raises(ValueError):
+        fade.gains_at("in_cosine", [0.5])
+    assert "fade_gain" in fade.gains_at.__doc__                  # signature C
+
+
+def test_normalize_scaled_with_an_outside_peak():
+    data = np.array([0.1, -0.2], np.float32)
+    out = normalize.scaled(data, 0.4, 0.0)                        # crête d'un ensemble
+    assert np.allclose(out, [0.25, -0.5]) and out.dtype == np.float32
+    assert np.array_equal(normalize.scaled(data, 0.0, -1.0), data)
+    assert normalize.scaled(data, 0.0, -1.0) is not data
+    assert np.allclose(normalize.scaled(data, 0.2, -6.0), data / 0.2 * 10 ** (-6 / 20))
+    assert np.allclose(normalize.process(data, SR, {"peak_db": 0.0}),
+                       normalize.scaled(data, 0.2, 0.0))

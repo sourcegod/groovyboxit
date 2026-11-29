@@ -1027,8 +1027,9 @@ def test_greyed_items_of_each_window():
         # + 7 dialogues (3d1) ; 3f1 : limiteurs actifs dans l'éditeur (− 4),
         # 18 éléments de l'éditeur indisponibles dans Songs ; 3g4 : Sélection
         # des limiteurs (principale et éditeur) ; 4c6 : premier et dernier pattern
-        # 6d1 : + 3 (+3 dB, −3 dB, Inverser : fenêtre principale seule)
-        assert len(greyed[menu_bar.MIDI]) == 70 and len(greyed[menu_bar.SONGS]) == 108
+        # 6d1 : + 3 (+3 dB, −3 dB, Inverser : fenêtre principale seule) ;
+        # 6f1 : + 3 (Gain…, Normaliser…, Fondu / Enveloppe…)
+        assert len(greyed[menu_bar.MIDI]) == 73 and len(greyed[menu_bar.SONGS]) == 111
         # Fichier, Fenêtres, Aide jamais grisés
         for kind in menu_bar.ALL:
             for text in ("Nouveau projet", "Ouvrir un projet…", "Enregistrer sous…",

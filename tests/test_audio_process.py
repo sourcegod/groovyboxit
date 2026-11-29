@@ -24,7 +24,7 @@ import pytest
 import soundfile as sf
 import wx
 
-from audio import audio_process, audio_takes
+from audio import audio_preview, audio_process, audio_takes
 from menukeys.keys import key_event
 from pattern import ETYPE_AUDIO, Pattern, TapeEvent, clip_payload
 from tempo_map import TempoMap
@@ -177,8 +177,10 @@ def test_process_jobs_writes_new_float_files(files):
     assert seen == [2, 2]
     assert (ev1.payload, ev2.payload) == before                     # clips intacts
     assert open(files / "Audios" / "a.wav", "rb").read() == orig     # original intact
-    (e1, p1), (e2, p2) = done
-    assert (e1, e2) == (ev1, ev2) and e1 is ev1
+    c1, c2 = done                                                   # Change (6f1)
+    assert (c1.ev, c2.ev) == (ev1, ev2) and c1.ev is ev1 and c2.ev is ev2
+    assert (c1.track, c1.time, c1.extras, c2.time) == (2, 0, [], 4)  # place gardée
+    p1, p2 = c1.payload, c2.payload
     assert p1 == {"file": "Audios/p_pattern01_piste03_take_001.wav", "gain": 0.7, "length": 2 * SR}
     assert p2 == {"file": "Audios/p_pattern01_piste03_take_002.wav", "gain": 1.0, "length": SR}
     for p, src in ((p1, _ramp(2 * SR)), (p2, _ramp(2 * SR)[SR:])):
@@ -227,6 +229,7 @@ class _Player:
         self._pattern = pat
         self._cur_track = 0
         self._wakeup = threading.Event()
+        self.playing = False
 
     def tempo_map(self):
         return self._pattern.tempo_map(start_bpm=120)
@@ -414,10 +417,13 @@ def _audio_items():
 def test_audio_menu_items():
     items = _audio_items()
     assert [(it.label, it.accel, it.call, it.args, it.windows) for it in items] == [
+        ("&Gain…", None, "_menu_audio_dialog", ("gain",), menu_bar.P),
         ("+&3 dB", "Ctrl++", "_menu_audio_direct", ("+3 dB",), menu_bar.P),
         ("−3 &dB", "Ctrl+-", "_menu_audio_direct", ("−3 dB",), menu_bar.P),
+        ("&Normaliser…", "Shift+N", "_menu_audio_dialog", ("normalize",), menu_bar.P),
+        ("&Fondu / Enveloppe…", None, "_menu_audio_dialog", ("fade",), menu_bar.P),
         ("&Inverser", None, "_menu_audio_direct", ("Inverser",), menu_bar.P),
-    ]
+    ]                                                               # ordre de Sonar (6f1)
     assert not hasattr(menu_bar.MenuBarMixin, "_menu_no_audio_process")
 
 
@@ -469,7 +475,7 @@ def _clip_files(w):
 def test_menu_item_runs_in_the_main_window(live):
     w, ev = live
     assert w._player._pattern._track_kinds[1] == "midi"
-    menu_bar.run(w, _audio_items()[2])
+    menu_bar.run(w, [it for it in _audio_items() if it.text() == "Inverser"][0])
     assert _clip_files(w) == ["Audios/p_pattern01_piste02_take_001.wav"]
     assert w.status[-1] == "Inverser : 1 clip traité"
     assert w._undo.last_entry().title == "Traitement : Inverser"
@@ -521,3 +527,482 @@ def test_numpad_plus_minus_stay_with_the_pads(live, code, monkeypatch):
     assert _clip_files(w) == ["Audios/a.wav"]
     assert w._shift_pad == (8 if code == wx.WXK_NUMPAD_ADD else 0)
     assert not any("clip" in m for m in w.status)
+
+
+# ----------------------------------------------------------------------
+# Traitement d'ensemble (Phase 9 étape 6g1, tests de 6f1)
+# ----------------------------------------------------------------------
+
+def _const(base, name, value, seconds):
+    _wav(str(base / "Audios" / name), np.full((int(seconds * SR), 2), value, np.float32))
+    return "Audios/" + name
+
+
+@pytest.fixture
+def abc(tmp_path):
+    """A 0-4 s (0,5), B 6-8 s (0,25), C 10-12 s (0,1), en pas de 0,125 s."""
+    clips = [(0, _clip(_const(tmp_path, "a.wav", 0.5, 4), time=0)),
+             (0, _clip(_const(tmp_path, "b.wav", 0.25, 2), time=48)),
+             (0, _clip(_const(tmp_path, "c.wav", 0.1, 2), time=80))]
+    return tmp_path, clips
+
+
+def _ctx(jobs, name, a=None, b=None):
+    return audio_process.context(jobs, name, secs, lambda s: s / STEP, a, b)
+
+
+def _numbered(base):
+    names = iter(range(1000))
+
+    def next_file(job):
+        rel = f"Audios/out_{next(names)}.wav"
+        return str(base / rel), rel
+    return next_file
+
+
+def _data(base, payload):
+    return sf.read(str(base / payload["file"]), dtype="float32")[0][:, 0]
+
+
+def test_passage_of_limiters_or_clip_extents(abc):
+    base, clips = abc
+    jobs, _ = audio_process.clip_jobs(clips, secs, _resolver(base))
+    assert audio_process.passage_of(jobs, secs) == (0.0, 12.0)
+    assert audio_process.passage_of(jobs, secs, 16, 56) == (2.0, 7.0)
+    assert audio_process.passage_of(jobs[1:], secs) == (6.0, 12.0)
+    assert audio_process.passage_of(jobs, secs, 16, None) == (0.0, 12.0)
+    ctx = _ctx(jobs, "fade")
+    assert ctx.passage == (0.0, 12.0) and ctx.steps(1.0) == 8
+
+
+def test_job_span_and_read_once(abc):
+    base, clips = abc
+    jobs, _ = audio_process.clip_jobs(clips, secs, _resolver(base), 16, 56)
+    assert [j.span() for j in jobs] == [(2.0, 4.0), (6.0, 7.0)]
+    assert jobs[0].secs0 == 0.0 and jobs[1].secs0 == 6.0
+    assert jobs[0].read() is jobs[0].read()
+
+
+def test_fade_over_the_whole_passage(abc):
+    """Un seul Fade In de 0 à 12 s : chaque clip en reçoit sa part."""
+    base, clips = abc
+    jobs, _ = audio_process.clip_jobs(clips, secs, _resolver(base))
+    done = audio_process.process_jobs(jobs, "fade", {"shape": "in_linear"}, _numbered(base),
+                                      _ctx(jobs, "fade"))
+    edges = [(_data(base, c.payload)[0], _data(base, c.payload)[-1]) for c in done]
+    expect = [(0.0, 0.5 * 4 / 12), (0.25 * 6 / 12, 0.25 * 8 / 12), (0.1 * 10 / 12, 0.1)]
+    for (a, b), (ea, eb) in zip(edges, expect):
+        assert a == pytest.approx(ea, abs=2e-4) and b == pytest.approx(eb, abs=2e-4)
+    assert [c.time for c in done] == [0, 48, 80] and all(c.extras == [] for c in done)
+
+
+def test_fade_clip_by_clip_without_context(abc):
+    base, clips = abc
+    jobs, _ = audio_process.clip_jobs(clips, secs, _resolver(base))
+    done = audio_process.process_jobs(jobs, "fade", {"shape": "in_linear"}, _numbered(base))
+    assert all(_data(base, c.payload)[0] == 0.0 for c in done)       # chacun repart de 0
+
+
+def test_fade_over_the_passage_between_limiters(abc):
+    """Limiteurs 2-7 s : fondu de 0 à 1 sur ces 5 s, reste des clips intact."""
+    base, clips = abc
+    jobs, _ = audio_process.clip_jobs(clips, secs, _resolver(base), 16, 56)
+    done = audio_process.process_jobs(jobs, "fade", {"shape": "in_linear"}, _numbered(base),
+                                      _ctx(jobs, "fade", 16, 56))
+    a, b = _data(base, done[0].payload), _data(base, done[1].payload)
+    assert a[2 * SR - 1] == pytest.approx(0.5) and a[2 * SR] == pytest.approx(0.0, abs=1e-6)
+    assert a[-1] == pytest.approx(0.5 * 2 / 5, abs=2e-4)
+    assert b[0] == pytest.approx(0.25 * 4 / 5, abs=2e-4) and b[SR - 1] == pytest.approx(0.25, abs=2e-4)
+    assert b[SR] == pytest.approx(0.25)                              # après le passage
+
+
+def test_normalize_clip_by_clip_same_level(abc):
+    """Normaliser : chaque clip à la crête visée (essai de 6f1)."""
+    base, clips = abc
+    jobs, _ = audio_process.clip_jobs(clips, secs, _resolver(base))
+    done = audio_process.process_jobs(jobs, "normalize", {"peak_db": -1.0}, _numbered(base),
+                                      _ctx(jobs, "normalize"))
+    for c in done:
+        assert np.abs(_data(base, c.payload)).max() == pytest.approx(10 ** (-1 / 20), rel=1e-5)
+    assert not hasattr(_ctx(jobs, "normalize"), "peaks")
+
+
+def test_reverse_mirrors_the_passage(abc):
+    """C passe à 0 s, B à 4 s, A à 8 s, chacun retourné."""
+    base, clips = abc
+    _wav(str(base / "Audios" / "a.wav"), _ramp(4 * SR))                # contenu orienté
+    jobs, _ = audio_process.clip_jobs(clips, secs, _resolver(base))
+    done = audio_process.process_jobs(jobs, "reverse", {}, _numbered(base), _ctx(jobs, "reverse"))
+    assert [c.time for c in done] == [64, 32, 0]                    # 8 s, 4 s, 0 s
+    a = _data(base, done[0].payload)
+    assert np.allclose(a, _ramp(4 * SR)[::-1, 0], atol=1e-6)
+    assert [c.payload["length"] for c in done] == [4 * SR, 2 * SR, 2 * SR]
+    assert all(c.extras == [] and c.payload.get("start", 0) == 0 for c in done)
+
+
+def test_reverse_between_limiters_keeps_the_rest_in_place(abc):
+    """Limiteurs 2-7 s : A [2, 4[ → [5, 7[ ; B [6, 7[ → [2, 3[ ; le début de A
+    et la fin de B restent en place, sur leur ancien fichier."""
+    base, clips = abc
+    jobs, _ = audio_process.clip_jobs(clips, secs, _resolver(base), 16, 56)
+    ca, cb = audio_process.process_jobs(jobs, "reverse", {}, _numbered(base),
+                                        _ctx(jobs, "reverse", 16, 56))
+    assert (ca.time, ca.payload["length"]) == (40, 2 * SR)
+    assert ca.extras == [({"file": "Audios/a.wav", "gain": 1.0, "length": 2 * SR}, 0)]
+    assert (cb.time, cb.payload["length"]) == (16, SR)
+    assert cb.extras == [({"file": "Audios/b.wav", "gain": 1.0, "start": SR, "length": SR}, 56)]
+
+
+def test_reverse_keeps_the_clip_gain(abc):
+    base, clips = abc
+    clips[0][1].payload["gain"] = 0.6
+    jobs, _ = audio_process.clip_jobs(clips[:1], secs, _resolver(base), 16, 64)
+    c, = audio_process.process_jobs(jobs, "reverse", {}, _numbered(base),
+                                    _ctx(jobs, "reverse", 16, 64))
+    assert c.payload["gain"] == 0.6 and c.extras[0][0]["gain"] == 0.6
+
+
+def test_apply_changes(abc):
+    base, clips = abc
+    tape = [[ev for _t, ev in clips]]
+    jobs, _ = audio_process.clip_jobs(clips, secs, _resolver(base), 16, 56)
+    done = audio_process.process_jobs(jobs, "reverse", {}, _numbered(base),
+                                      _ctx(jobs, "reverse", 16, 56))
+    made = []
+
+    def make(payload, time):
+        made.append((payload, time))
+        return _clip(payload["file"], time=time)
+    audio_process.apply_changes(tape, done, make)
+    assert clips[0][1].time == 40 and clips[0][1].payload == done[0].payload
+    assert len(tape[0]) == 5 and len(made) == 2
+    assert sorted(ev.time for ev in tape[0]) == [0, 16, 40, 56, 80]
+
+
+def test_render_pattern_clips_under_way():
+    """render_pattern(clips_under_way) : un clip commencé avant la fenêtre
+    sonne depuis son milieu, à t = 0 (préécoute, 6f1) ; défaut : absent."""
+    from audio import audio_export
+    from player import tape_events as te
+    pat = Pattern()
+    tm = TempoMap(120, [], 4)
+    tape = [[] for _ in range(pat._num_tracks)]
+    tape[1] = [_clip("x.wav", time=0), _clip("y.wav", time=8)]
+    plain = audio_export._pattern_events(tape, pat, tm, SR, (4, 12))
+    assert [ev[1][2][1] for ev in plain] == ["y.wav"]
+    under = audio_export._pattern_events(tape, pat, tm, SR, (4, 12), clips_under_way=True)
+    got = sorted((at, ev[2][1], ev[2][4]) for at, ev in under if ev[1] == te.AUDIO_TAPE_EVENT)
+    assert got == [(0, "x.wav", pytest.approx(0.5)), (int(0.5 * SR), "y.wav", 0.0)]
+    assert audio_export._pattern_events(tape, pat, tm, SR, (0, 12), clips_under_way=True) \
+        == audio_export._pattern_events(tape, pat, tm, SR, (0, 12))
+
+
+# ----------------------------------------------------------------------
+# Mixin : traitement d'ensemble, dialogues, préécoute sans rendu
+# ----------------------------------------------------------------------
+
+def test_mixin_fade_synchronous_across_tracks(win, files):
+    """Deux pistes visées : un seul passage, le fondu est synchrone."""
+    for t in (0, 1):
+        win._router._track_kinds[t] = "audio"
+    base = files
+    e0 = win.add_clip(0, rel=_const(base, "p.wav", 0.5, 2), time=0)
+    e1 = win.add_clip(1, rel=_const(base, "q.wav", 0.5, 2), time=16)    # 2-4 s
+    win._track_editor.select_all(2)
+    assert win._audio_process("fade", {"shape": "in_linear"}, "Fade In linéaire") == 2
+    d0, d1 = _data(base, e0.payload), _data(base, e1.payload)
+    assert d0[-1] == pytest.approx(0.25, abs=2e-4) and d1[0] == pytest.approx(0.25, abs=2e-4)
+    assert win.undo == ["Traitement : Fade In linéaire"]
+
+
+def test_mixin_reverse_adds_the_kept_parts(win, files):
+    win._router._track_kinds[0] = "audio"
+    ev = win.add_clip(0)                                            # 2 s au pas 0
+    win._track_editor.set_lim_left(4)
+    win._track_editor.set_lim_right(11)                             # [0,5 s ; 1,5 s[
+    assert win._menu_audio_direct("Inverser") == 1
+    tape = win._player._pattern._tape[0]
+    assert len(tape) == 3 and win.undo == ["Traitement : Inverser"]
+    kept = sorted((e.time, e.payload.get("start", 0), e.payload["length"])
+                  for e in tape if e is not ev)
+    assert kept == [(0, 0, SR // 2), (12, int(1.5 * SR), SR // 2)]
+    assert ev.time == pytest.approx(4) and ev.payload["length"] == SR
+
+
+@pytest.mark.parametrize("name, params, title", [
+    ("gain", {"db": 3.0}, "Gain +3,0 dB"), ("gain", {"db": -12.5}, "Gain −12,5 dB"),
+    ("gain", {"db": 0.0}, "Gain +0,0 dB"),
+    ("normalize", {"peak_db": -0.1}, "Normaliser −0,1 dBFS"),
+    ("normalize", {"peak_db": 0.0}, "Normaliser 0,0 dBFS"),
+    ("fade", {"shape": "out_invexp"}, "Fade Out exponentiel inverse"),
+    ("reverse", {}, "Inverser"),
+])
+def test_process_titles(name, params, title):
+    assert mw_audio_process.process_title(name, params) == title
+
+
+class _Dialog:
+    """Dialogue factice : rend ok et params, note ce qu'il a reçu."""
+    made = []
+
+    def __init__(self, parent, name, values, preview, ok=True, params=None):
+        self.args = (name, values, preview)
+        self.ok, self.params = ok, params
+        self.destroyed = False
+        _Dialog.made.append(self)
+
+    def ShowModal(self):
+        return wx.ID_OK if self.ok else wx.ID_CANCEL
+
+    def get_params(self):
+        return self.params
+
+    def Destroy(self):
+        self.destroyed = True
+
+
+def _factory(ok, params):
+    return lambda parent, name, values, preview: _Dialog(parent, name, values, preview,
+                                                         ok, params)
+
+
+def test_dialog_ok_applies_and_remembers(win):
+    win._router._track_kinds[0] = "audio"
+    ev = win.add_clip(0)
+    _Dialog.made.clear()
+    win._audio_dialog_factory = _factory(True, {"db": 6.0})
+    assert win._menu_audio_dialog("gain") == 1
+    d = _Dialog.made[-1]
+    assert d.args[0] == "gain" and d.args[1] is None and d.destroyed
+    assert isinstance(d.args[2], mw_audio_process.AudioPreview) and d.args[2]._tmp is None
+    assert win.undo == ["Traitement : Gain +6,0 dB"] and win.status[-1] == "Gain +6,0 dB : 1 clip traité"
+    assert ev.payload["file"] != "Audios/a.wav"
+    win._audio_dialog_factory = _factory(False, {"db": 1.0})
+    win._menu_audio_dialog("gain")
+    assert _Dialog.made[-1].args[1] == {"db": 6.0}                  # derniers réglages
+    assert win._audio_params_last == {"gain": {"db": 6.0}}          # Annuler : gardés
+
+
+@pytest.mark.parametrize("ok", [True, False])
+def test_dialog_preview_closed_after(win, monkeypatch, ok):
+    """Ok ou Annuler : la préécoute est arrêtée et ses fichiers effacés."""
+    win._router._track_kinds[0] = "audio"
+    win.add_clip(0)
+    closed = []
+    monkeypatch.setattr(mw_audio_process.AudioPreview, "close", lambda self: closed.append(self))
+    win._audio_dialog_factory = _factory(ok, {"db": 1.0})
+    win._menu_audio_dialog("gain")
+    assert closed == [_Dialog.made[-1].args[2]]
+
+
+def test_dialog_cancel_changes_nothing(win):
+    win._router._track_kinds[0] = "audio"
+    ev = win.add_clip(0)
+    win._audio_dialog_factory = _factory(False, {"peak_db": -3.0})
+    assert win._menu_audio_dialog("normalize") == 0
+    assert win.undo == [] and ev.payload["file"] == "Audios/a.wav"
+    assert win.status == ["Normaliser : annulé"] and _Dialog.made[-1].destroyed
+
+
+def test_dialog_not_opened_without_clip_or_during_a_take(win):
+    _Dialog.made.clear()
+    win._audio_dialog_factory = _factory(True, {"db": 6.0})
+    assert win._menu_audio_dialog("gain") == 0
+    assert win.beeps == 1 and win.status == ["Aucun clip audio à traiter"] and not _Dialog.made
+    win._router._track_kinds[0] = "audio"
+    win.add_clip(0)
+    win._audio_rec = {"track": 0}
+    assert win._menu_audio_dialog("fade") == 0
+    assert win.status[-1] == "Fondu / Enveloppe : impossible pendant une prise audio"
+    assert not _Dialog.made
+
+
+class _KeyManager:
+    def __init__(self, win):
+        self.win = win
+
+    def toggle_loop(self):
+        self.win.undo.append("Boucle")
+        pat = self.win._player._pattern
+        pat._looping = not pat._looping
+
+
+@pytest.fixture
+def pwin(win):
+    """Fenêtre factice, piste 1 audio, un clip au pas 0 ; de quoi préécouter
+    sans rendu (pilote factice)."""
+    win._router._track_kinds[0] = "audio"
+    win.ev = win.add_clip(0)
+    win._audio_driver = type("D", (), {"samplerate": SR,
+                                       "add_render_source": lambda s, f: None,
+                                       "remove_render_source": lambda s, f: None})()
+    win._key_manager = _KeyManager(win)
+    win._reset_mute_solo = lambda: win.undo.append("Réinitialiser Mute / Solo")
+    return win
+
+
+def test_preview_window_follows_the_pattern_loop(pwin):
+    pat = pwin._player._pattern
+    pv = mw_audio_process.AudioPreview(pwin, "gain")
+    jobs, _ = pwin._audio_process_jobs()
+    total = pat._num_bars * pat._num_steps
+    pat._looping, pat._loop_start, pat._loop_end = True, None, None
+    assert pv.window(jobs) == ((0, total), True)                    # tout le pattern
+    pat._loop_start, pat._loop_end = 4, 12
+    assert pv.window(jobs) == ((4, 12), True)                       # fin exclue
+    pat._looping = False
+    assert pv.window(jobs) == ((0, 16), False)                      # le clip (2 s), une fois
+    pwin._track_editor.set_lim_left(2)
+    pwin._track_editor.set_lim_right(5)
+    assert pv.window(jobs) == ((2, 6), False)
+
+
+def test_preview_stem_gains(pwin):
+    pv = mw_audio_process.AudioPreview(pwin, "gain")
+    O, R, X = mw_audio_process.ORIGINAL, mw_audio_process.RESULT, mw_audio_process.OTHERS
+    cases = {(False, False, False): {X: 1, O: 0, R: 1}, (True, False, False): {X: 1, O: 1, R: 0},
+             (False, True, False): {X: 1, O: 0, R: 0}, (False, False, True): {X: 0, O: 0, R: 1},
+             (True, True, False): {X: 1, O: 0, R: 0},          # Bypass + F3 : muettes
+             (True, False, True): {X: 0, O: 1, R: 0}}
+    for states, gains in cases.items():
+        pv.set_states(*states)
+        assert pv.gains() == gains
+    pv.player = audio_preview.StemPlayer({k: np.zeros((10, 2)) for k in (X, O, R)}, SR)
+    pv.set_states(True, False, False)
+    assert {k: pv.player.gain(k) for k in (X, O, R)} == {X: 1, O: 1, R: 0}
+
+
+def test_preview_result_tape_is_what_ok_applies(pwin, files):
+    """Préécoute = Ok (6f1) : mêmes changements, sur des fichiers temporaires."""
+    pwin.add_clip(0, rel=_const(files, "z.wav", 0.2, 1), time=24)
+    pwin._track_editor.set_lim_left(4)
+    pwin._track_editor.set_lim_right(27)
+    pv = mw_audio_process.AudioPreview(pwin, "reverse")
+    jobs, _ = pwin._audio_process_jobs()
+    before = [(e.time, dict(e.payload)) for e in pwin._player._pattern._tape[0]]
+    tape = pv._result_tape(jobs, {})
+    assert [(e.time, e.payload) for e in pwin._player._pattern._tape[0]] == before  # intact
+
+    def content(ev):
+        p = ev.payload
+        path = p["file"] if os.path.isabs(p["file"]) else str(files / p["file"])
+        data = sf.read(path, dtype="float32")[0]
+        start = p.get("start", 0)
+        return round(ev.time, 6), data[start:start + p["length"]].round(6).tobytes()
+    preview = sorted(content(e) for e in tape[0])
+    tmp = pv._tmp.name
+    assert all(e.payload["file"].startswith(tmp) for e in tape[0] if e.payload["file"].endswith(".wav")
+               and os.path.isabs(e.payload["file"]))
+    pwin._menu_audio_direct("Inverser")
+    assert sorted(content(e) for e in pwin._player._pattern._tape[0]) == preview
+    pv.close()
+    assert not os.path.exists(tmp) and pv._tmp is None
+
+
+def test_preview_ctrl_l_and_f5(pwin):
+    pv = mw_audio_process.AudioPreview(pwin, "gain")
+    pat = pwin._player._pattern
+    pat._looping = True
+    assert pv.toggle_loop({"db": 0.0}) == "Boucle : Off" and pat._looping is False
+    assert pv.toggle_loop({"db": 0.0}) == "Boucle : On"
+    pv._cache = {"clé": None}
+    assert pv.reset_mute_solo({"db": 0.0}) == "Mute et Solo des pistes réinitialisés"
+    assert pv._cache == {} and pwin.undo == ["Boucle", "Boucle", "Réinitialiser Mute / Solo"]
+
+
+def test_preview_restarts_when_playing(pwin, monkeypatch):
+    pv = mw_audio_process.AudioPreview(pwin, "gain")
+    pv.player = audio_preview.StemPlayer({"x": np.zeros((100, 2))}, SR, loop=True)
+    started = []
+    monkeypatch.setattr(pv, "start", lambda params: started.append(params) or "en boucle")
+    assert pv.toggle_loop({"db": 1.0}) == "Boucle : Off ; en boucle"
+    assert started == [{"db": 1.0}] and pv.player is None           # arrêtée puis relancée
+
+
+def test_preview_no_clip_and_errors(pwin, monkeypatch):
+    pv = mw_audio_process.AudioPreview(pwin, "gain")
+    pwin._player._pattern._tape[0].clear()
+    assert pv.toggle({"db": 0.0}) == "aucun clip audio à traiter" and pwin.beeps == 1
+    pwin.add_clip(0)
+
+    def boom(*a, **k):
+        raise RuntimeError("rendu impossible")
+    monkeypatch.setattr(pv, "_render", boom)
+    assert pv.toggle({"db": 0.0}) == "erreur : rendu impossible"
+    assert pwin.beeps == 2 and pv.player is None
+
+
+def test_preview_poll_and_stop(pwin):
+    removed = []
+    pwin._audio_driver.remove_render_source = lambda f: removed.append(f)
+    pv = mw_audio_process.AudioPreview(pwin, "gain")
+    pv.player = sp = audio_preview.StemPlayer({"x": np.zeros((4, 2))}, SR)
+    assert pv.playing and pv.poll()
+    sp(np.zeros((8, 2), np.float32))
+    assert not pv.playing and not pv.poll() and removed == [sp]
+
+
+# ----------------------------------------------------------------------
+# Vraie fenêtre : préécoute rendue, Shift+N, Ctrl+L / F5 avec Undo
+# ----------------------------------------------------------------------
+
+@pytest.mark.gui
+def test_real_preview_renders_three_stems(live):
+    w, ev = live
+    pat = w._player._pattern
+    keep = (pat._looping, pat._loop_start, pat._loop_end)
+    added = []
+    real_add = w._audio_driver.add_render_source
+    try:
+        w._audio_driver.add_render_source = lambda f: added.append(f)
+        pat._looping, pat._loop_start, pat._loop_end = True, 0, 16
+        pv = mw_audio_process.AudioPreview(w, "gain")
+        msg = pv.toggle({"db": 6.0})
+        assert msg.startswith("en boucle,") and msg.endswith("Gain +6,0 dB")
+        sp = pv.player
+        assert added == [sp] and sp.loop
+        n = pv._length((0, 16))
+        assert set(sp.stems) == {"others", "original", "result"}
+        assert all(len(v) == n for v in sp.stems.values())
+        o, r = sp.stems["original"], sp.stems["result"]
+        # la piste 2 du projet neuf joue aussi des notes : seule la part du
+        # clip diffère, de (×2 − ×1) × la rampe (0..0,5) ; au-delà du clip (1 s), rien
+        diff = np.abs(r - o)
+        clip = int(w._audio_driver.samplerate)
+        assert 0.2 < diff[:clip].max() < 0.6 and diff[clip + 10:].max() < 1e-6
+        assert pv.toggle({"db": 6.0}) == "arrêtée"
+        pat._looping = False
+        assert pv.toggle({"db": 6.0}).startswith("en cours,") and not pv.player.loop
+        pv.close()
+        assert _clip_files(w) == ["Audios/a.wav"]                     # rien d'appliqué
+    finally:
+        w._audio_driver.add_render_source = real_add
+        pat._looping, pat._loop_start, pat._loop_end = keep
+
+
+@pytest.mark.gui
+def test_real_shift_n_opens_normalize(live, monkeypatch):
+    w, ev = live
+    _Dialog.made.clear()
+    monkeypatch.setattr(w, "_audio_dialog_factory", _factory(True, {"peak_db": -6.0}))
+    w._key_manager.handle(_key(ord("N"), ord("N"), ctrl=False, shift=True))
+    assert _Dialog.made and _Dialog.made[-1].args[0] == "normalize"
+    assert w.status[-1] == "Normaliser −6,0 dBFS : 1 clip traité"
+
+
+@pytest.mark.gui
+def test_real_ctrl_l_and_f5_with_undo(live):
+    w, ev = live
+    pat = w._player._pattern
+    r = w._router
+    looping = pat._looping
+    r._track_mutes[0] = True
+    pv = mw_audio_process.AudioPreview(w, "gain")
+    pv.toggle_loop({"db": 0.0})
+    assert pat._looping is not looping and w._undo.last_entry().title.startswith("Boucle")
+    pv.reset_mute_solo({"db": 0.0})
+    assert not any(r._track_mutes) and w._undo.last_entry().title == "Réinitialiser Mute / Solo"
+    w._undo_action()
+    w._undo_action()
+    assert pat._looping is looping
+    pv.close()

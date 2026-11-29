@@ -17620,3 +17620,29 @@ le pattern boucle, sa durée jouable jusqu'à la fin de la fenêtre ; le
 routeur borne la voix à cette durée, à l'échantillon près (couper au
 retour par le fil du lecteur dépendrait de son horloge) ; l'export ne
 change pas.
+
+**6g1 — tests (2026-11-29).** `tests/test_audio_preview.py` (31 tests :
+StemPlayer, dialogue avec préécoute factice) ; `test_audio_process.py` :
+4 tests rouges de 6f1 corrigés (menu à 6 éléments dans l'ordre de Sonar,
+retour `Change` de `process_jobs`) et +35 (traitement d'ensemble,
+dialogues par fabrique, préécoute sans rendu, vraie fenêtre : trois
+stems, Shift+N, Ctrl+L / F5 avec Undo) ; `test_process.py` +8
+(`gains_at`, `scaled`) ; `test_menu_bar.py` : +3 éléments grisés dans
+l'éditeur et Songs. Aucun défaut trouvé dans le code ; attendus faux dans
+mes tests (position arrêtée en fin de lecture, gain à mi-rampe,
+destruction différée d'un dialogue : gestionnaire appelé avec un vrai
+événement). Mutations : 34 détectées sur 37 après deux tests ajoutés
+(Bypass + F3, préécoute fermée après le dialogue) ; restent 2 équivalentes
+(stem de gain nul ajouté ; filtre « avant le début » déjà assuré par
+`audio_clips_under_way`) et 1 fausse (texte de recherche mal indenté).
+Avancé : code 0 (5389 et 28) sur un passage sur deux. Les autres ont vu
+échouer 1 à 4 tests GTK de `test_menukeys.py` (« GDK_IS_WINDOW » faux,
+menu ouvert sur une fenêtre détruite). Ils sont verts seuls, après
+`test_audio_preview.py` ou `test_audio_process.py`. Dans le processus en
+échec (relevé -vv), ces deux fichiers n'ont pas tourné : `test_menukeys.py`
+y était découpé et mêlé à d'autres fichiers à vraies fenêtres
+(`test_menu_items.py`, `test_key_manager.py`, `test_input_monitor.py`),
+selon la répartition worksteal de pytest-xdist, qui change à chaque
+passage. Défaut antérieur (déjà vu en 6e1 et 6f1), plus fréquent avec une
+suite plus grosse. Suite notée : garder les tests de menus GTK dans un
+même processus, ou les isoler.
