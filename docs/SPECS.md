@@ -44,6 +44,7 @@ Application desktop Python permettant de jouer des sons via le pavé numérique,
 
 ```
 groovyboxit/
+├── changeLog             # Ce qui a changé, une entrée par étape, la plus récente en haut (Phase 9 étape 8)
 ├── main.py               # Point d'entrée
 ├── requirements.txt      # Dépendances (pip3 install -r requirements.txt --break-system-packages)
 ├── src/

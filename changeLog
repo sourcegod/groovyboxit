@@ -1,0 +1,123 @@
+# changeLog — GroovyboxIt
+
+Ce qui a changé dans GroovyboxIt, étape par étape : une entrée par étape
+terminée, la plus récente en haut. Chaque entrée dit d'abord ce qui
+change pour qui se sert de l'appli, puis, en une ligne, l'essentiel
+technique. Le détail de chaque étape (plan, décisions, essais, commits)
+est dans `docs/DESIGN.md` ; les tags git marquent la fin des étapes.
+
+Rubriques : 
+**Ajouté** (nouvelles fonctions), 
+**Modifié** (comportements changés), 
+**Corrigé** (défauts réparés), 
+**Technique** (modules, tests).
+
+# Phase 9 — Interface
+
+## Phase 9 étape 7 — Onglet Traitement des Préférences
+
+2026-11-29 · tag `Phase_9_Etape_7_Onglet_Traitement_Préférences_Partiel` ·
+commits ed21fef … 76d1285
+
+### Ajouté
+- Préférences (Alt+Shift+P) : onglet **Traitement**, entre Midi et Projet,
+  qui règle les traitements du menu Traitement > Audio :
+  - **Fusionner les clips avant Traitement** : pour chaque piste visée, les
+    parties de clips couvertes sont mixées en un seul clip, chacune à sa
+    place (clips superposés additionnés, gain de chaque clip appliqué,
+    silence dans les trous), puis traitées ; les restes d'un clip à cheval
+    sur un limiteur restent en place ;
+  - **Inverser chaque clip séparément** : chaque clip retourné sur lui-même,
+    à sa place (sinon le passage est retourné comme un tout) ;
+  - **Normaliser avec un seul gain pour tous les clips** : les écarts de
+    niveau entre clips sont gardés (sinon chaque clip est amené au même
+    niveau) ;
+  - **Format des fichiers traités** : WAV float 32 bits ou WAV 24 bits ;
+  - **Raideur des fondus exponentiels**, de 1 à 10 (5 par défaut).
+- Le compte rendu de la barre d'état et le champ « Préécoute » des
+  dialogues rappellent un réglage qui change le résultat : « (clips
+  fusionnés) », « (chaque clip inversé) », « (un seul gain) ».
+- Ligne de commande : `python3 -m process fade … --curve 8`.
+
+### Modifié
+- Les valeurs par défaut reproduisent le comportement d'avant ; les
+  réglages sont pris au traitement suivant ou au Ctrl+P suivant, et la
+  préécoute fait toujours exactement ce que fait Ok.
+
+**Technique** : raideur en paramètre `curve` du fondu, absent du dialogue
+(`"dialog": False`) ; `AppConfig` (5 clés `process_*`) ; fusion et plan
+commun à Ok et à la préécoute dans `audio/audio_process.py`. 5275 + 192 +
+28 tests verts.
+
+## Phase 9 étape 6 — Menu Traitement > Audio
+
+2026-11-29 · tag `Phase_9_Etape_6_Menu_Traitement_Audio_Partiel` ·
+commits 4d85899 … f771011
+
+### Ajouté
+- Menu **Traitement > Audio** de la fenêtre principale, comme dans Sonar :
+  **Gain…**, **+3 dB** (Ctrl++), **−3 dB** (Ctrl+-), **Normaliser…**
+  (Shift+N), **Fondu / Enveloppe…** (Fade In / Out linéaire, exponentiel,
+  exponentiel inverse), **Inverser**.
+- Ils s'appliquent aux clips des pistes audio sélectionnées, sinon de la
+  piste courante, entre les limiteurs s'ils sont posés. Chaque clip traité
+  reçoit un nouveau fichier WAV float 32 bits ; l'original n'est jamais
+  modifié ; un traitement = une entrée d'Undo (Ctrl+Z remet l'ancien
+  fichier). Sans clip audio dans la portée : bip et « Aucun clip audio à
+  traiter ».
+- Les clips visés sont traités comme un seul signal mais restent séparés :
+  un seul fondu sur tout le passage, Inverser retourne le passage comme un
+  tout, Normaliser amène chaque clip au même niveau.
+- Préécoute dans chaque dialogue : **Ctrl+P** ou **F2** lance ou arrête,
+  sur la boucle du pattern comme la lecture (sinon le passage, une fois) ;
+  **Ctrl+B** Bypass (original / résultat), **F3** / **F4** pistes visées
+  muettes / en solo, en direct et sans déplacer le focus ; **Ctrl+L**
+  boucle On / Off, **F5** Mutes et Solos retirés (avec Undo).
+- Derniers réglages de chaque dialogue gardés pendant la session.
+- Paquet autonome `src/process/`, utilisable en ligne de commande :
+  `python3 -m process --list`.
+
+### Modifié
+- Ctrl+« + » / « - » du pavé numérique reste aux pads (banques, octave
+  d'entrée) ; Ctrl++ / Ctrl+- du clavier principal font +3 / −3 dB.
+
+### Corrigé
+- Lecture en boucle : un clip audio qui dépassait la fin de la boucle
+  continuait à sonner par-dessus le passage suivant ; il s'arrête
+  maintenant net au retour de boucle, y compris quand la lecture reprend
+  au milieu du clip.
+- Les traitements annonçaient toujours « Aucun clip audio à traiter » (type
+  de piste lu au mauvais endroit).
+
+**Technique** : paquet `src/process/` (numpy seul, portable en C/C++,
+paramètres décrits en données) ; `audio/audio_process.py`,
+`audio/audio_preview.py` (trois stems alignés), `ui/mw_audio_process.py`,
+`ui/dialogs_audio_process.py` ; tests de menus GTK joués à part au niveau
+Avancé. 5207 + 192 + 28 tests verts.
+
+## Phase 9 étape 5 — Notes de grille sur 128 notes
+
+2026-11-26 · tag `Phase_9_Etape_5_Notes_Grille_128_Notes_Complet` ·
+commits dc090a2 … c28cdcc
+
+### Ajouté
+- Éditeur MIDI, piste qui joue des notes (synthé, banque, SFZ) : une note
+  de grille s'édite sur les 128 notes — Éditer l'événement… (note jouée
+  présélectionnée, préécoute), Num 2 / 8 et Ctrl+Num 2 / 8 sur sa hauteur
+  réelle. Elle reste une note de grille tant qu'un pad joue la nouvelle
+  hauteur ; sinon elle devient une note enregistrée (même position,
+  vélocité, canal, durée du pad), conversion annoncée. Les pistes de kit
+  gardent leurs 16 pads.
+
+### Modifié
+- La grille de la fenêtre principale (Haut / Bas, Entrée, Entrée du pavé)
+  joue l'instrument de la piste courante, comme le lecteur, même piste
+  muette ; elle jouait toujours le kit chargé.
+
+### Corrigé
+- Après une conversion dans l'éditeur MIDI, la case de la grille restait
+  cochée : la grille de la fenêtre principale suit maintenant les éditions
+  de l'éditeur.
+
+**Technique** : `TrackRouter.on_play(…, audition=True)`,
+`convert_grid_to_patch`. 5186 et 28 tests verts.

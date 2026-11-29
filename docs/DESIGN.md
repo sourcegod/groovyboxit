@@ -18093,3 +18093,12 @@ commit, table des phases de `docs/SPECS.md`, mémoire du projet.
 
 Chaque lot d'entrées est relu par l'utilisateur avant son commit (comme un
 essai) ; `8b2`… pour un commit imprévu.
+
+**8b1 — en-tête et les trois dernières étapes (2026-11-29).** `changeLog`
+créé à la racine : en-tête (contenu, ordre, rubriques, renvoi à DESIGN et
+aux tags), titre `# Phase 9 — Interface`, entrées Phase 9 étapes 7, 6, 5
+(repères relevés dans git : tags sur les commits de clôture, premiers
+commits, dates), rubriques dans l'ordre Ajouté, Modifié, Corrigé, ligne
+Technique. SPECS : `changeLog` dans l'arborescence.
+Relecture de l'utilisateur : concluante ; il a mis une rubrique par ligne
+dans l'en-tête (forme reprise telle quelle).
