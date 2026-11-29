@@ -2852,7 +2852,7 @@ Trois **niveaux**, par `tools/tests.sh` :
 |---|---|---|---|
 | Basique | `tools/tests.sh -b tests/test_x.py …` (ou `--basic`) | les fichiers donnés ; sans fichier : les derniers tests en échec qui existent encore | à chaque petite modification |
 | Intermédiaire | `tools/tests.sh -i` (ou `--intermediate`) | tout sauf `slow`, `audio`, `gui` | à chaque étape d'implémentation, avant l'essai |
-| Avancé | `tools/tests.sh -a` (ou `--advanced`) | toute la suite, avec le garde-fou, en deux passages : A tout sauf `audio`, B les tests `audio` entre eux | avant chaque commit, à chaque clôture |
+| Avancé | `tools/tests.sh -a` (ou `--advanced`) | toute la suite, avec le garde-fou, en trois passages : A tout sauf `audio` et `gtk_menus`, en parallèle ; M les vrais menus GTK (`gtk_menus`), seuls et en série ; B les tests `audio` entre eux | avant chaque commit, à chaque clôture |
 
 - Options supplémentaires passées à pytest (`-x`, `-k motif`…).
 - **Parallèle** (Phase 8 étapes 17c1, 17d2) : Intermédiaire et Avancé
@@ -2864,6 +2864,14 @@ Trois **niveaux**, par `tools/tests.sh` :
   calculent prenaient la machine ; `TESTS_SERIE=1` force la série (un seul
   passage) ; sans pytest-xdist (paquet Debian `python3-pytest-xdist`), la
   série est prise d'office.
+- **Menus GTK à part** (Phase 9 étape 6g4) : les processus parallèles
+  partagent le même écran virtuel ; un menu GTK ouvert par l'un prend le
+  clavier et la souris de tout l'écran, et les tests de menus échouaient
+  au hasard selon les fenêtres des autres (« GDK_IS_WINDOW » faux). Les
+  fichiers qui ouvrent de vrais menus (`test_menukeys.py`,
+  `test_menu_bar.py`, marque de module `gtk_menus`) passent au niveau
+  Avancé dans un passage M à part, seuls et en série (≈ 9 s). Un nouveau
+  fichier qui ouvre de vrais menus GTK reçoit la même marque.
 - **Mémoire** (Phase 8 étape 20e2) : un processus ne rend jamais la
   mémoire des fichiers qu'il a passés (vraie fenêtre principale,
   FluidSynth, sfizz : ≈ 300 Mo chacune ; `test_live_limiter` ≈ 600 Mo) ;

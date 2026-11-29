@@ -31,6 +31,9 @@ from menukeys import gtk_menu, keys
 from menukeys.gtk_menu import (AltState, GDK_FOCUS_CHANGE, GDK_KEY_PRESS,
                                GDK_KEY_RELEASE, GDK_MOD1_MASK, GDK_CONTROL_MASK)
 
+# Vrais menus GTK : à part au niveau Avancé, seuls et en série (Phase 9 étape 6g4)
+pytestmark = pytest.mark.gtk_menus
+
 PKG = os.path.join(os.path.dirname(__file__), "..", "src", "menukeys")
 ALT_L, ALT_R, ALTGR, F4, ESC = 0xffe9, 0xffea, 0xfe03, 0xffc1, 0xff1b
 

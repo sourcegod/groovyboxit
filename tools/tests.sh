@@ -7,8 +7,9 @@
 #   tools/tests.sh -i, --intermediate [options pytest…]
 #       toute la suite sauf les marques slow, audio et gui.  À chaque étape.
 #   tools/tests.sh -a, --advanced [options pytest…]
-#       toute la suite, avec le garde-fou des tests lents non marqués, en deux
-#       passages : A tout sauf audio, puis B les tests audio seuls.
+#       toute la suite, avec le garde-fou des tests lents non marqués, en trois
+#       passages : A tout sauf audio et menus GTK, en parallèle ; M les vrais
+#       menus GTK (marque gtk_menus), seuls et en série ; B les tests audio.
 #       Avant chaque commit et à chaque clôture.
 #   tools/tests.sh -h, --help
 #       cette aide (aussi sans argument).
@@ -34,6 +35,11 @@
 # qui prennent le clavier et la souris de tout le bureau ; la machine s'est
 # gelée pendant un niveau Avancé.  Avec xvfb-run (paquet xvfb), toute la
 # suite tourne sur un écran virtuel, loin du bureau ; TESTS_XVFB=0 l'évite.
+# Menus GTK à part (Phase 9 étape 6g4) : tous les processus parallèles
+# partagent cet écran ; un menu ouvert par l'un prend le clavier et la souris
+# de tout l'écran, et les tests de menus échouaient au hasard selon les
+# fenêtres des autres (« GDK_IS_WINDOW » faux).  Au niveau Avancé, les tests
+# marqués gtk_menus passent donc seuls, en série, après le passage A.
 set -u
 cd "$(dirname "$0")/.." || exit 2
 
@@ -164,18 +170,23 @@ PY
         fi
         echo "=== Avancé, passage A : tout sauf audio, en parallèle ($processus processus ;" \
              "$coeurs cœurs, ${dispo_mo:-?} Mo disponibles) ==="
-        python3 -m pytest -q "${parallele[@]}" --slow-guard -m "not audio" "$@"
+        python3 -m pytest -q "${parallele[@]}" --slow-guard -m "not audio and not gtk_menus" "$@"
         code_a=$?
         [ $code_a -eq 5 ] && code_a=0               # 5 : aucun test choisi (-k…)
+        echo "=== Avancé, passage M : vrais menus GTK, seuls et en série (6g4) ==="
+        python3 -m pytest -q --slow-guard -m "gtk_menus and not audio" "$@"
+        code_m=$?
+        [ $code_m -eq 5 ] && code_m=0
         echo "=== Avancé, passage B : tests audio (temps réel), entre eux (${parallele_b[1]} processus) ==="
         python3 -m pytest -q "${parallele_b[@]}" --slow-guard -m "audio" "$@"
         code_b=$?
         [ $code_b -eq 5 ] && code_b=0
-        if [ $code_a -ne 0 ] || [ $code_b -ne 0 ]; then
-            echo "Avancé : ÉCHEC (passage A : code $code_a ; passage B : code $code_b)"
-            exit $(( code_a != 0 ? code_a : code_b ))
+        if [ $code_a -ne 0 ] || [ $code_m -ne 0 ] || [ $code_b -ne 0 ]; then
+            echo "Avancé : ÉCHEC (passage A : code $code_a ; passage M : code $code_m ;" \
+                 "passage B : code $code_b)"
+            exit $(( code_a != 0 ? code_a : (code_m != 0 ? code_m : code_b) ))
         fi
-        echo "Avancé : tout passe (passages A et B : code 0)"
+        echo "Avancé : tout passe (passages A, M et B : code 0)"
         exit 0
         ;;
     *)

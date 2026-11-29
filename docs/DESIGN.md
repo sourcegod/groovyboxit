@@ -17682,3 +17682,19 @@ Avancé : 4 tests GTK de `test_menukeys.py` en échec à trois passages de
 suite (instabilité en parallèle, voir 6g1), tout le reste vert (5395 et
 28). Décision de l'utilisateur : corriger d'abord, par un avenant 6g4,
 avant la clôture.
+
+**6g4 — avenant : tests de menus GTK à part (2026-11-29, décision de
+l'utilisateur : corriger avant la clôture).** Cause retenue : tous les
+processus de pytest-xdist partagent le même écran virtuel (xvfb-run) ; un
+menu GTK ouvert par un processus prend le clavier et la souris de tout
+l'écran, et les tests de menus de `test_menukeys.py` échouaient selon les
+fenêtres que les autres processus ouvraient au même moment
+(« GDK_IS_WINDOW » faux, `gtk_menu_popup_at_rect` refusé) ; seuls ou en
+série, toujours verts. Correctif : marque `gtk_menus` (pytest.ini) posée
+sur les deux fichiers qui ouvrent de vrais menus (`test_menukeys.py`,
+`test_menu_bar.py` : `pytestmark`) ; `tools/tests.sh -a` : passage A sans
+eux, puis passage M, seuls et en série (192 tests, ≈ 9 s), puis B (audio) ;
+code de sortie et annonce des trois passages. Intermédiaire inchangé (les
+tests qui ouvrent des menus y sont exclus par la marque gui). Mesure :
+quatre Avancés de suite en code 0 (5207 + 192 + 28 tests, ≈ 62 s chacun,
+≈ 9 s de plus qu'avant).

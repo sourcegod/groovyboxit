@@ -30,6 +30,9 @@ from ui import menu_bar
 from ui.key_manager import KeyManager
 from ui.menu_bar import Item, MENUS, SEP, Submenu
 
+# Vrais menus GTK : à part au niveau Avancé, seuls et en série (Phase 9 étape 6g4)
+pytestmark = pytest.mark.gtk_menus
+
 DOC = os.path.join(os.path.dirname(__file__), "..", "docs", "shortcuts.md")
 
 TITLES = ["Fichier", "Edition", "Transport", "Aller à", "Insertion", "Piste", "Pattern",
