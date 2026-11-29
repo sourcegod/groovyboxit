@@ -605,3 +605,306 @@ commits de2bdf0 … 1faa203
 **Technique** : rendu hors temps réel avec les moteurs de l'appli
 (`Mixer`, `render_copy`, `audio_export.py`), passage à blanc pour charger
 les sons. 3035 tests verts.
+
+# Phase 7 — MIDI de fond en comble, Undo, banques
+
+## Phase 7 étape 20 — Signatures rythmiques
+
+2026-10-30 · tag `Phase_7_Etape_20_Signatures_rythmiques_Complet` ·
+commits 0ef15b5 … 4a62064
+
+### Ajouté
+- Une **signature rythmique** par pattern (3/4, 6/8…), dans les propriétés
+  du pattern (Alt+Entrée), avec le tempo, réglés et entendus en direct.
+- Les temps suivent le dénominateur ; changer la signature garde les notes
+  en place (les barres de mesure bougent).
+
+### Modifié
+- « Pas » devient **Résolution** (1/16 à 1/128) : le nombre de pas par
+  mesure découle de la résolution et de la signature.
+- L'import MIDI reprend la signature du fichier ; l'export l'écrit.
+
+**Technique** : `Pattern.set_signature`, `steps_per_beat`,
+`steps_per_quarter` ; clés `num_beats` / `denominator` du `.gvp`. 2862
+tests verts.
+
+## Phase 7 étape 19 — Carte de tempo
+
+2026-10-30 · tag `Phase_7_Etape_19_Carte_Tempo_Complet` ·
+commits 73ae931 … b1d4dbc
+
+### Ajouté
+- **Changements de tempo** dans un pattern (carte de tempo), gardés dans le
+  projet avec Undo ; dialogue **Alt+Shift+T** (trois portées), changements
+  listés dans la vue Ctrl+2 de l'éditeur MIDI ; tempos au centième
+  (« 46,5 »).
+- L'import et l'export MIDI gardent les changements de tempo (ralenti
+  final d'un morceau).
+- Dans le dialogue du tempo : bouton **Tap Tempo** et case **Click**.
+
+### Modifié
+- Le champ BPM, le Tap Tempo (H) et ( / ) changent **tous les tempos dans
+  la même proportion**, pour ralentir un morceau et l'étudier.
+- La position est gardée quand le tempo change en lecture.
+
+**Technique** : `src/tempo_map.py` (`TempoMap`), `Pattern._tempo_changes`,
+lecteur sur la carte. 2774 tests verts.
+
+## Phase 7 étape 18 — Import d'un fichier MIDI
+
+2026-10-29 · tag `Phase_7_Etape_18_Import_Fichier_Midi_Complet` ·
+commits f78408f … 769dbe3
+
+### Ajouté
+- **Import MIDI** (Alt+Shift+I) : un `.mid` remplace le pattern courant
+  (confirmation s'il n'est pas vide, Undo), sur le premier slot Banque du
+  Rack (créé au besoin avec la banque GM) ; notes arrondies au pas ; noms
+  des pistes du fichier repris.
+
+### Modifié
+- Pédale de sustain, pitch bend et modulation des banques comme Sonar :
+  CC64 au canal de la piste, contrôleurs remis à zéro à l'arrêt,
+  poursuivis quand la lecture part du milieu.
+- Gain FluidSynth par défaut abaissé à 0,4 (1,0 écrêtait un orchestre GM).
+
+### Corrigé
+- Des événements simultanés pouvaient se jouer dans le désordre (un
+  CC121 relâchait la pédale posée au même temps).
+
+**Technique** : `src/midi/midi_import.py`. 2622 tests verts.
+
+## Phase 7 étape 17 — Slot Banque FluidSynth
+
+2026-10-27 · tag `Phase_7_Etape_17_Slot_Bank_Fluidsynth_Complet` ·
+commits ee09786 … a733142
+
+### Ajouté
+- Type de slot **Banque** : une soundfont SF2 / SF3 jouée par FluidSynth,
+  sur le modèle d'un orchestre — le canal de la piste est l'instrument ;
+  Program Change et sélection de banque (CC0 / CC32) en tête de piste.
+- **Alt+Entrée** ouvre les propriétés de la piste, réglées en direct sur
+  une banque.
+- L'appli marche sans FluidSynth (slots Banque muets).
+
+**Technique** : `libfluidsynth` par ctypes (`FluidSynthEngine`,
+`BankEngine`). 2506 tests verts.
+
+## Phase 7 étape 16 — Undo « point propre »
+
+2026-10-26 · tag `Phase_7_Etape_16_Point_Propre_Undo_Complet` ·
+commits 4eb1bd3 … fefa7e2
+
+### Modifié
+- Revenir par Ctrl+Z à l'état enregistré sur le disque rend le projet
+  « non modifié » : la fermeture ne propose plus d'enregistrer.
+- Ctrl+O et Ctrl+N vident l'historique d'Undo.
+
+### Corrigé
+- Une vingtaine d'actions annulées (F2, dialogues…) laissaient le projet
+  marqué modifié.
+
+**Technique** : numéros d'état dans `UndoManager`, `_project_modified` en
+propriété. 2313 tests verts.
+
+## Phase 7 étape 15 — Undo du pan, volume et pan globaux, boucles
+
+2026-10-26 · tag `Phase_7_Etape_15_Undo_Volume_Pan_Global_Complet` ·
+commits e1c4295 … 89ef84e
+
+### Ajouté
+- Undo du pan des pistes et des pads (« Pan piste 2: -20 ») ; Undo du
+  volume et du pan globaux ; Undo des points de boucle (Ctrl+L, Shift+L,
+  Alt+L, dialogue Ctrl+Shift+L) et de la case Boucle du song.
+
+### Modifié
+- Le volume et le pan globaux sont gardés dans le projet ; un nouveau
+  projet prend ceux de la configuration (volume 100, pan 0).
+
+**Technique** : clé `master` du `.gvp`. 2275 tests verts.
+
+## Phase 7 étape 14 — Liste des tests à jour
+
+2026-10-25 · tag `Phase_7_Etape_14_Liste_Tests_Mise_A_Jour_Complet` ·
+commits bb14990 … 667e067
+
+### Ajouté
+- Pour le développement : liste de tous les fichiers de tests dans
+  `docs/SPECS.md`, vérifiée par `tools/check_specs_tests.py`, à lancer à
+  chaque nouveau fichier de tests et à chaque clôture.
+
+**Technique** : 2202 tests verts.
+
+## Phase 7 étape 13 — Undo du mute, du solo et du volume
+
+2026-10-25 · tag `Phase_7_Etape_13_Marquage_Undo_Mute_Solo_Volume_Piste_Complet` ·
+commits 22b3699 … ddcafa3
+
+### Ajouté
+- Undo du mute, du solo et du volume des pistes et des pads ; un réglage
+  continu (moins d'une seconde entre deux pas) ne fait qu'une entrée,
+  titrée par la valeur atteinte (« Volume piste 2: 80 »).
+
+**Technique** : `_add_mix_undo`. 2187 tests verts.
+
+## Phase 7 étape 12 — Courbe de volume GM et fidélité de l'export
+
+2026-10-24 · tag `Phase_7_Etape_12_Courbe_Volume_GM_Complet` ·
+commits 1625c17 … 46635f2
+
+### Ajouté
+- Réglages GM par slot dans les propriétés de piste : transposition
+  (−24 à +24, synthé) et gain (−40 à 0 dB).
+
+### Modifié
+- Volume et vélocité suivent la courbe GM ; vélocité des cases de grille
+  exportée selon le volume du pad ; réverbération et chorus à 0 en tête
+  de fichier.
+- Mute et solo des pistes et des pads suivis à l'export ; le fichier finit
+  pile à la fin du pattern.
+
+**Technique** : `gm_gain`, `gm_transpose`, `gm_gain_db`. 2147 tests verts.
+
+## Phase 7 étape 11 — Conversion GM des notes de kit
+
+2026-10-23 · tag `Phase_7_Etape_11_Convertion_Kits_Non_GM_Complet` ·
+commits d3c8db5 … 15a2432
+
+### Ajouté
+- À l'export MIDI, les notes d'un kit non GM (TR-707…) sont converties en
+  notes de batterie GM ; un son sans équivalent garde sa note et est
+  signalé.
+
+### Corrigé
+- L'export décalait toute la TR-707 d'une note.
+
+**Technique** : `SoundManager.pad_notes`, `gm_note_map` (`gm_note`, puis
+`"gm": true` du kit, puis le libellé). 2025 tests verts.
+
+## Phase 7 étape 10 — Export MIDI
+
+2026-10-21 · tag `Phase_7_Etape_10_Export_Midi_Complet` ·
+commits 7807389 … 09b0ba3
+
+### Ajouté
+- **Export MIDI** (Alt+Shift+E, fenêtre principale ou éditeur MIDI) : un
+  `.mid` (SMF type 1) dans le dossier EXPORTS, une piste par piste non
+  vide, nommée d'après son slot, avec Program Change, volume (CC7) et pan
+  (CC10).
+
+### Modifié
+- **16 pistes** par pattern ; **un canal par piste** (piste N → canal N, kit
+  → canal 10), anciens projets convertis.
+- Un temps vaut 60/BPM quel que soit le nombre de pas.
+
+### Corrigé
+- Une prise en direct n'avait pas d'Undo et ne marquait pas le projet
+  modifié.
+- Historique d'Undo mélangé à l'ouverture d'un projet.
+
+**Technique** : mido, `src/midi/midi_export.py` ; `gm_program` par slot.
+1945 tests verts.
+
+## Phase 7 étape 9 — Traces du pitch bend en commun
+
+2026-10-18 · tag `Phase_7_Etape_9_Module_Bend_Log_Complet` ·
+commits 943f351 … 42055b8
+
+**Technique** : un seul module `src/bend_log.py` remplace quatre copies
+(traces si `GROOVY_BEND_LOG=1`, `bend_log.txt` ignoré par git). 1786 tests
+verts.
+
+## Phase 7 étape 8 — Découpage du lecteur
+
+2026-10-18 · tag `Phase_7_Etape_8_Decoupage_Drum_Player_Complet` ·
+commits a0fe487 … ca844e7
+
+**Technique** : le lecteur rangé dans `src/player/` (`DrumPlayer` et six
+mixins), sa boucle découpée en trois méthodes testées ; rien ne change
+pour l'utilisateur. 1777 tests verts.
+
+## Phase 7 étape 7 — Suites du pitch bend
+
+2026-10-17 · tag `Phase_7_Etape_7_Suppression_Pitch_Bend_Complet` ·
+commits 7a289b9 … e7298d8
+
+### Modifié
+- Éditeur MIDI : **Suppr** supprime tout type d'événement (sélection, ou
+  l'événement sous le curseur ; sur une note, l'accord).
+- Le pitch bend est un état du canal, comme en MIDI ; il s'enregistre même
+  sans synthé chargé.
+
+### Corrigé
+- Un accord enregistré n'était supprimé qu'à moitié.
+
+**Technique** : champ bend des notes retiré, migration des projets. 1746
+tests verts.
+
+## Phase 7 étape 6 — Pitch bend dans les événements du pattern
+
+2026-10-17 · tag `Phase_7_Etape_6_Migration_Bend_tape_Complet` ·
+commits 737497e … bb482f5
+
+### Corrigé
+- Un CC ou un pitch bend tombant au milieu du pas du limiteur droit
+  n'était ni effacé ni listé.
+
+**Technique** : le pitch bend vit dans `_tape` (`ETYPE_BEND`) comme les
+autres événements ; ancienne structure supprimée, projets convertis.
+1689 tests verts.
+
+## Phase 7 étape 5 — Molette de modulation dans les événements du pattern
+
+2026-10-17 · tag `Phase_7_Etape_5_Migration_Mod_tape_Complet` ·
+commits 58b065c … df06938
+
+### Modifié
+- Les CC sont enregistrés à leur instant exact, sans arrondi au pas.
+
+**Technique** : CC#1 (Mod Wheel) n'a plus qu'une source, dans `_tape`
+(`ETYPE_CC`) ; ancienne structure supprimée, projets convertis. 1656
+tests verts.
+
+## Phase 7 étape 4 — CC et Program Change : capture, filtre, affichage
+
+2026-10-15 · tag `Phase_7_Etape_4_Capture_Affichage_Filtre_CC_Program_Change_Complet` ·
+commits f55bbd3 … 6085187
+
+### Ajouté
+- Les **CC** et **Program Change** sont enregistrés pendant Rec, rejoués à
+  la lecture, filtrés par type et par plage (Ctrl+Shift+F), listés dans la
+  vue Ctrl+2 de l'éditeur MIDI (vrai canal, nom MIDI / GM) et édités par
+  Entrée ; gardés dans le projet et le presse-papier.
+
+**Technique** : `ETYPE_CC`, `ETYPE_PGM` dans `_tape`. 1649 tests verts.
+
+## Phase 7 étape 3 — Rangement des fichiers MIDI
+
+2026-09-21 · tag `Phase_7_Etape_3_Plan_Réorganisation_fichiers_midis_Complet` ·
+commits 1da9939 … d9a72fc
+
+**Technique** : paquet `src/midi/` (constantes, parser, gestionnaire,
+éditeur) ; `ui/midi_handler.py` renommé `ui/midi_handler_window.py` ; rien
+ne change pour l'utilisateur. 1549 tests verts.
+
+## Phase 7 étape 2 — Parser MIDI
+
+2026-09-21 · tag `Phase_7_Etape_2_Fondation_Parser_Midi_Complet` ·
+commits 3f21619 … 5b8c039
+
+### Ajouté
+- Program Change reçu affiché dans le statut MIDI (nom GM du programme).
+
+**Technique** : `midi_parser.py` (messages MIDI décodés), `midi_constants.py`
+(noms des CC, des 128 programmes GM, des kits GM2). 1549 tests verts.
+
+## Phase 7 étape 1 — Standardisation des événements
+
+2026-09-20 · tag `Phase_7_Etape_1_Standardisation_Evènement_Midi_Complet` ·
+commits 0d5252a … fcb46f2
+
+### Ajouté
+- Éditeur MIDI : **Num 1** / **Num 3** raccourcissent ou rallongent aussi une
+  note de grille, pour cette occurrence seulement.
+
+**Technique** : `TapeEvent` uniforme (identifiant, payload, canal, durée) ;
+`.gvp` adapté. Prépare la suite de la Phase 7. 1497 tests verts.

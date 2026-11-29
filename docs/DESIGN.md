@@ -18117,3 +18117,9 @@ sur ea5110e, la dernière note (1j3) venant après le début de l'étape 2 ;
 étape 14, deux tags ; étapes 19 et 20, total des tests non noté (« Avancé
 vert », comme les commits de clôture).
 Relecture de l'utilisateur : concluante.
+
+**8e1 — Phase 7 (2026-11-29).** Vingt entrées, tirées des mémoires du
+projet (une par étape) et de DESIGN (Phase 7 étape 1 : Num 1 / Num 3) ;
+repères relevés dans git. Étapes purement techniques (3, 8, 9) : une ligne
+Technique seule, « rien ne change pour l'utilisateur ».
+Relecture de l'utilisateur : concluante.
