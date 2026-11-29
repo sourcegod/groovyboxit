@@ -133,11 +133,14 @@ class TrackAudioMixin:
     # ------------------------------------------------------------------
 
     def on_audio_clip(self, track_idx, rel, gain=1.0, clip_id=None, offset=0.0,
-                      start=0, length=None):
+                      start=0, length=None, until=None):
         """Joue le clip (Phase 8 étape 14d1) ; offset : secondes déjà passées
         du clip (lecture partie du milieu) ; start / length : fenêtre sur le
-        fichier, en échantillons du fichier (14e3). Rien sur une piste qui
-        n'est pas audio, muette ou hors solo, ni sans pilote."""
+        fichier, en échantillons du fichier (14e3) ; until : secondes du clip
+        jouables depuis son début, jusqu'à la fin de la boucle (Phase 9
+        étape 6g2 : un clip qui dépasse la fin de la boucle s'arrête au
+        retour, comme dans la préécoute ; None = jusqu'au bout). Rien sur
+        une piste qui n'est pas audio, muette ou hors solo, ni sans pilote."""
         driver = getattr(self, "_driver", None)
         if driver is None or not self._track_is_audible(track_idx):
             return None
@@ -150,6 +153,10 @@ class TrackAudioMixin:
         sound = self.clip_sound(rel, start, length)
         if sound is None:
             return None
+        if until is not None:                 # borné à la fin de la boucle (6g2)
+            end = max(0, int(round(until * sound.samplerate)))
+            if end < len(sound.data):
+                sound = SdSound(sound.data[:end], sound.samplerate)
         first = int(round(offset * sound.samplerate))
         if first >= len(sound.data):
             return None                       # clip déjà fini à cette position

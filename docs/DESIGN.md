@@ -17646,3 +17646,24 @@ selon la répartition worksteal de pytest-xdist, qui change à chaque
 passage. Défaut antérieur (déjà vu en 6e1 et 6f1), plus fréquent avec une
 suite plus grosse. Suite notée : garder les tests de menus GTK dans un
 même processus, ou les isoler.
+
+**6g2 — avenant : boucle qui déborde (2026-11-29).** Bug trouvé à l'essai
+de 6f1 (projet essai_audio_14d1, piste Audio 3 : clip de 7 s à 7 s, boucle
+0-10 s, fin exclue au pas 64 ; au retour de boucle, le clip sonnait encore
+4 s par-dessus le premier qui repartait). Correctif : quand le pattern
+boucle, `dp_playback._clips_until_loop_end` ajoute à chaque événement de
+clip audio (départ, reprise au milieu, rappels « en cours ») sa durée
+jouable `until` = fin de la fenêtre − départ du clip, en secondes ;
+`TrackAudioMixin.on_audio_clip(…, until)` borne la voix à cette durée (vue
+sans copie sur le tampon). Le routeur coupe à l'échantillon près ; couper
+au retour par le fil du lecteur dépendrait de son horloge (pas de 5 ms).
+Sans boucle, en song (boucle coupée par le lecteur) et à l'export
+(`tape_events` partagé, sans `until`) : inchangé. Essai par une vraie
+fenêtre, piste Audio 3 en Solo exclusif (consigne de l'utilisateur ; sans
+cela, le premier clip relevé était celui d'une piste muette du projet
+rouvert au démarrage) : boucle 10 s → clip à 0 s : 7 s, clip à 7 s : 3 s ;
+sans boucle : 7 s et 7 s ; reprise à 8,5 s : 1,5 s jusqu'à la fin de la
+boucle. Tests en 6g3.
+Essai de l'utilisateur (projet essai_audio_14d1, piste Audio 3) : retour
+de boucle, reprise au milieu du clip, boucle coupée, fin de boucle
+déplacée, export : concluants.

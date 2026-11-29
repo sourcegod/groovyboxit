@@ -1327,6 +1327,11 @@ volume général ne sont pas concernés.
   position exclue. En interne, `_lim_right` reste le dernier pas inclus
   (le code des plages traitait déjà [gauche, droit + 1)) ; la clé
   `limiters` du `.gvp` est inchangée.
+- **Clips audio bornés à la fin de la boucle** (Phase 9 étape 6g2) :
+  pattern en boucle, un clip qui dépasse la fin de la boucle s'arrête net
+  au retour, à l'échantillon près, au lieu de sonner par-dessus le passage
+  suivant (comme la préécoute des traitements) ; aussi quand la lecture
+  reprend au milieu du clip. Sans boucle, et à l'export : inchangé.
 
 ### Barre de menus (F10, Phase 9 étape 1)
 - **Même barre** dans la fenêtre principale, l'éditeur MIDI (Alt+4) et la

@@ -129,6 +129,8 @@ class PlaybackLoopMixin:
                     events.extend(te.audio_clip_resyncs(
                         tape_snap, lp_start, lp_end, to_sec, elapsed,
                         to_sec(total_steps), self._clip_duration_cb))
+                if self._pattern._looping:               # boucle qui déborde (6g2)
+                    events = self._clips_until_loop_end(events, to_sec(total_steps))
             # Tempos franchis, pour l'affichage du champ BPM en lecture (§ 19d2
             # R2) : début de la fenêtre (retour de boucle) et chaque changement
             tm = self.tempo_map()
@@ -155,6 +157,22 @@ class PlaybackLoopMixin:
         return te.sort_events(events)
 
     #--------------------------------------------------------------------------
+
+    def _clips_until_loop_end(self, events, window_secs):
+        """Pattern en boucle (Phase 9 étape 6g2, essai de l'utilisateur) :
+        chaque clip audio reçoit sa durée jouable jusqu'à la fin de la
+        fenêtre (until, en secondes depuis le début du clip) ; un clip qui
+        dépasse la fin de la boucle s'arrête au retour, au lieu de sonner
+        par-dessus le passage suivant (comme dans la préécoute). Le routeur
+        borne la voix à l'échantillon près : couper au retour par ce fil
+        dépendrait de son horloge."""
+        out = []
+        for t_sec, kind, data, vel in events:
+            if kind == self.AUDIO_TAPE_EVENT:
+                clip_start = t_sec - data[4]          # temps de l'événement − décalage
+                data = tuple(data) + (window_secs - clip_start,)
+            out.append((t_sec, kind, data, vel))
+        return out
 
     def _measure_clock(self, lp_start):
         """Fonction pas relatifs → secondes depuis le début de la fenêtre
