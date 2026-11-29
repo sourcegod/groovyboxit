@@ -18141,3 +18141,18 @@ Phase 1, sans étapes numérotées : trois entrées, une par tag (`v0.3`,
 simple » et « Pattern, enregistrement, Note Repeat ». Les raccourcis
 d'alors sont décrits tels qu'ils étaient (plusieurs ont changé depuis).
 Relecture de l'utilisateur : concluante. Le changeLog compte 112 entrées.
+
+**8h1 — `tools/check_changelog.py` (2026-11-29).** Sur le modèle de
+`check_specs_tests.py` : `entries(text)` (titres `## Phase N[ étape M] —`,
+phase du titre `# Phase N —` au-dessus, ligne de repères),
+`step_tags(noms)` (tags `[vX.Y_]Phase_N_Etape_M_…`), `git_tags(root)`,
+`check(text, tags)` → liste de problèmes : tag sans entrée, doublon,
+ordre (clé (phase, étape), entrée sans numéro = étape 0, donc après les
+étapes de sa phase), entrée hors de sa phase, ligne de repères absente ;
+`main` : code 0 / 1, `--root`. Sur le dépôt : « changeLog à jour : 112
+entrées, 106 tags d'étape » (110 tags, moins `v0.1` à `v0.4` sans étape ;
+la Phase 8 étape 14 a deux tags). Essai sur des copies modifiées : entrée
+retirée, doublon, ordre inversé, mauvaise phase, repères absents, tous
+signalés avec leur ligne. Règle de clôture dans SPECS (§ tools) : entrée
+de l'étape dans le commit de clôture, puis `check_changelog`.
+Essai de l'utilisateur : concluant.

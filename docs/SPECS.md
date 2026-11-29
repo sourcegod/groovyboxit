@@ -169,6 +169,7 @@ groovyboxit/
 ├── pytest.ini            # Configuration de pytest : testpaths, marques slow / audio / gui (Phase 8 étape 17b1)
 ├── tools/
 │   ├── bench_latency.py      # Comparaison latence PygameDriver vs SoundDeviceDriver
+│   ├── check_changelog.py    # Vérifie que changeLog a une entrée par tag d'étape, dans l'ordre (Phase 9 étape 8h1)
 │   ├── check_specs_tests.py  # Vérifie que SPECS.md liste tous les tests/test_*.py
 │   ├── tests.sh              # Tests en trois niveaux : -b, -i, -a (--basic, --intermediate, --advanced) (Phase 8 étape 17b1, options 20e2)
 │   ├── diag_loop.py          # Diagnostic points de bouclage
@@ -3094,6 +3095,24 @@ borné par la mémoire, 20e2 ; fenêtres supprimées après chaque test, 20e3) ;
 marques. Sans argument : l'aide. Option inconnue : l'aide, code 2. Les
 options qui suivent le niveau vont à pytest. Code de sortie : celui de
 pytest (0 si tout passe).
+
+### `tools/check_changelog.py`
+
+```
+python3 tools/check_changelog.py
+python3 tools/check_changelog.py --root /autre/dépôt
+```
+
+Vérifie `./changeLog` (Phase 9 étape 8) : chaque tag git d'étape
+(`Phase_N_Etape_M_…`, `vX.Y_Phase_N_Etape_M_…`) a son entrée
+`## Phase N étape M — …`, sans doublon ; les entrées vont de la plus
+récente à la plus ancienne (entrées sans numéro d'étape, `## Phase N —
+…`, après les étapes de leur phase), chacune sous le titre de sa phase
+(`# Phase N — …`) et avec sa ligne de repères (`AAAA-MM-JJ · tag … ·
+commits …`). Une étape sans tag peut avoir son entrée. Code de sortie 0
+si tout va bien, 1 sinon (problèmes listés). **À chaque clôture de
+chantier** : ajouter l'entrée de l'étape au `changeLog` dans le commit de
+clôture, puis lancer ce script, avec `check_specs_tests.py`.
 
 ### `tools/check_specs_tests.py`
 
