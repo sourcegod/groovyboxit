@@ -14,6 +14,9 @@
     Phase 8 étape 14e4 : fenêtre start / length d'un clip (14e3) — payload,
     bornes, échantillons du fichier, vue sans copie, départ au milieu,
     rappels jusqu'à la fin de la fenêtre, rendu, .gvp.
+    Phase 9 étape 6g3 : clips bornés à la fin de la boucle (6g2) — durée
+    jouable until (boucle, points de boucle, reprise, rappels, sans
+    boucle, export), voix bornée par le routeur, chaîne de la vraie fenêtre.
     Date: Sun, 15/11/2026
     Author: Coolbrother
 """
@@ -583,6 +586,126 @@ def test_window_saved_and_loaded_in_the_gvp():
 
 
 # ---------------------------------------------------------------------------
+# Clips bornés à la fin de la boucle (Phase 9 étape 6g3, tests de 6g2)
+# ---------------------------------------------------------------------------
+
+def _audio(evs):
+    return [e for e in evs if e[1] == te.AUDIO_TAPE_EVENT]
+
+
+def _window(player):
+    w = player._lm.compute_window(player._pattern)
+    return w.lp_start, w.lp_end, w.total_steps, w.loop_bars
+
+
+def test_looping_clips_get_their_time_until_the_loop_end(player):
+    pat = player._pattern
+    pat._looping, pat._loop_start, pat._loop_end = True, None, None
+    pat._tape[1] += [_clip("a", time=0), _clip("b", time=8)]
+    player.playing = True
+    lp_start, lp_end, total, bars = _window(player)
+    to_sec = player._measure_clock(lp_start)
+    evs = _audio(player._build_measure_events(lp_start, lp_end, total, bars, 0.0))
+    window = to_sec(total)
+    assert [(e[2][1], e[2][7]) for e in evs] == [
+        ("a", pytest.approx(window)), ("b", pytest.approx(window - to_sec(8)))]
+    assert all(len(e[2]) == 8 for e in evs)
+
+
+def test_until_with_loop_points_and_a_clip_past_the_end(player):
+    """Boucle des pas 4 à 12 (fin exclue ; pattern neuf d'une mesure) : clip
+    au pas 8, durée jouable = fin de la fenêtre − son départ, quelle que
+    soit sa longueur."""
+    pat = player._pattern
+    pat._looping, pat._loop_start, pat._loop_end = True, 4, 12
+    pat._tape[1].append(_clip("a", time=8))
+    player.playing = True
+    lp_start, lp_end, total, bars = _window(player)
+    to_sec = player._measure_clock(lp_start)
+    (e,) = _audio(player._build_measure_events(lp_start, lp_end, total, bars, 0.0))
+    assert (lp_start, total) == (4, 8)
+    assert e[2][7] == pytest.approx(to_sec(8) - to_sec(4))
+
+
+def test_until_for_clips_under_way_and_resyncs(player):
+    """Reprise au milieu et rappels « en cours » : même durée jouable,
+    comptée depuis le début du clip (pas depuis le rappel)."""
+    pat = player._pattern
+    pat._looping, pat._loop_start, pat._loop_end = True, None, None
+    pat._tape[1].append(_clip("a", time=0))
+    player.playing = True
+    player._clip_duration_cb = lambda f, a, n: 2.0
+    lp_start, lp_end, total, bars = _window(player)
+    window = player._measure_clock(lp_start)(total)
+    evs = _audio(player._build_measure_events(lp_start, lp_end, total, bars, 0.6))
+    assert evs[0][2][4] == pytest.approx(0.6) and len(evs) > 2
+    assert all(e[2][7] == pytest.approx(window) for e in evs)
+
+
+def test_no_until_without_loop(player):
+    pat = player._pattern
+    pat._looping = False
+    pat._tape[1].append(_clip("a", time=8))
+    player.playing = True
+    total = pat._num_bars * pat._num_steps
+    evs = _audio(player._build_measure_events(0, total - 1, total, pat._num_bars, 0.0))
+    assert [len(e[2]) for e in evs] == [7]
+
+
+def test_clips_until_loop_end_leaves_other_events_alone(player):
+    grid = (0.5, te.GRID_EVENT, (0, 3, 1), 100)
+    clip = (1.5, te.AUDIO_TAPE_EVENT, (1, "a", 1.0, 7, 0.5, 0, None), 0)
+    out = player._clips_until_loop_end([grid, clip], 4.0)
+    assert out[0] == grid
+    assert out[1] == (1.5, te.AUDIO_TAPE_EVENT, (1, "a", 1.0, 7, 0.5, 0, None, 3.0), 0)
+
+
+def test_dispatch_passes_until_to_the_router(player):
+    seen = []
+    player._on_audio_clip_cb = lambda *a: seen.append(a)
+    player._dispatch_event(te.AUDIO_TAPE_EVENT, (1, "a", 1.0, 9, 0.0, 0, None, 2.5), 0, 0.0)
+    assert seen == [(1, "a", 1.0, 9, 0.0, 0, None, 2.5)]
+
+
+def test_export_events_have_no_until():
+    """L'export partage tape_events sans la borne : un clip y sonne en
+    entier (fin de boucle du lecteur seulement)."""
+    pat = Pattern()
+    pat._tape[1].append(_clip("a", time=8))
+    evs = ax._pattern_events(pat._tape, pat, pat.tempo_map(), SR)
+    (at_, (t, marker, data, vel)), = [e for e in evs if e[1][1] == te.AUDIO_TAPE_EVENT]
+    assert len(data) == 7
+
+
+def test_router_bounds_the_voice(env):
+    v = env.r.on_audio_clip(1, "voix.wav", 1.0, clip_id=1, until=0.25)
+    assert len(v.data) == int(0.25 * env.mix.samplerate)
+    mix = np.zeros((int(0.5 * SR), 2), np.float32)
+    env.mix.mix(mix)
+    n = int(0.25 * SR)
+    # coupé net (le mélangeur interpole : le tout dernier échantillon n'est pas joué)
+    assert np.abs(mix[n - 10:n - 1, 0]).min() > 0.1 and not mix[n:].any()
+
+
+def test_router_until_beyond_the_clip_changes_nothing(env):
+    v = env.r.on_audio_clip(1, "voix.wav", 1.0, clip_id=1, until=5.0)
+    assert len(v.data) == SR
+    v2 = env.r.on_audio_clip(1, "voix.wav", 1.0, clip_id=2, until=None)
+    assert len(v2.data) == SR
+
+
+def test_router_until_with_offset_and_window(env):
+    v = env.r.on_audio_clip(1, "voix.wav", 1.0, clip_id=1, offset=0.2, until=0.5)
+    assert len(v.data) == SR // 2 and v.pos == pytest.approx(0.2 * SR)
+    assert env.r.on_audio_clip(1, "voix.wav", 1.0, clip_id=2, offset=0.5, until=0.5) is None
+    assert env.r.on_audio_clip(1, "voix.wav", 1.0, clip_id=3, until=0.0) is None
+    w = env.r.on_audio_clip(1, "voix.wav", 1.0, clip_id=4, start=SR // 4, length=SR // 2,
+                            until=0.1)
+    assert len(w.data) == int(0.1 * SR)
+    assert np.shares_memory(w.data, env.r.clip_sound("voix.wav").data)      # vue, sans copie
+
+
+# ---------------------------------------------------------------------------
 # Vraie fenêtre principale : branchement
 # ---------------------------------------------------------------------------
 
@@ -590,7 +713,7 @@ _APP = None
 
 
 @pytest.mark.gui
-def test_real_main_window_wiring(isolated_preferences, monkeypatch):
+def test_real_main_window_wiring(isolated_preferences, monkeypatch, tmp_path):
     """Une seule vraie MainWindow (clients ALSA)."""
     global _APP
     if wx.GetApp() is None:
@@ -606,6 +729,29 @@ def test_real_main_window_wiring(isolated_preferences, monkeypatch):
         assert p._on_seek_cb == r.stop_audio_clips
         win._project_path = "/proj/Chanson/Chanson.gvp"
         assert r.audio_resolver("Audios/a.wav") == "/proj/Chanson/Audios/a.wav"
+        # 6g3 : chaîne lecteur → routeur, pattern en boucle, clip qui déborde
+        _wav(tmp_path / "voix_6g3.wav", seconds=3.0, value=0.4)
+        r.audio_resolver = lambda rel: str(tmp_path / rel)
+        t = 6
+        r._track_kinds[t] = "audio"
+        r._track_mutes[:] = [False] * len(r._track_mutes)
+        r._track_solos[:] = [i == t for i in range(len(r._track_solos))]
+        pat = p._pattern
+        pat._looping, pat._loop_start, pat._loop_end = True, 0, 16
+        pat._tape[t] = [_clip("voix_6g3.wav", time=8)]
+        p.playing = True
+        try:
+            w = p._lm.compute_window(pat)
+            to_sec = p._measure_clock(w.lp_start)
+            evs = [e for e in p._build_measure_events(w.lp_start, w.lp_end, w.total_steps,
+                                                      w.loop_bars, 0.0)
+                   if e[1] == te.AUDIO_TAPE_EVENT and e[2][0] == t]
+            voice = r.on_audio_clip(*evs[0][2])
+            assert len(voice.data) / r._clip_samplerate() == pytest.approx(
+                to_sec(16) - to_sec(8), abs=1e-3)
+        finally:
+            p.playing = False
+            r.stop_audio_clips()
     finally:
         if win is not None:
             win._router.wait_loaded()

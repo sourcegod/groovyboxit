@@ -17667,3 +17667,18 @@ boucle. Tests en 6g3.
 Essai de l'utilisateur (projet essai_audio_14d1, piste Audio 3) : retour
 de boucle, reprise au milieu du clip, boucle coupée, fin de boucle
 déplacée, export : concluants.
+
+**6g3 — tests (2026-11-29).** `tests/test_audio_clips_playback.py`, +11
+tests (section « Clips bornés à la fin de la boucle ») et la chaîne
+lecteur → routeur ajoutée au test de la vraie fenêtre du module (une seule
+MainWindow par module) : until au départ, avec points de boucle, en
+reprise et dans les rappels, absent sans boucle et à l'export ; voix
+bornée, coupée net, décalage, fenêtre du clip, vue sans copie. Aucun
+défaut trouvé ; attendus faux dans mes tests (pattern neuf d'une seule
+mesure, tuple reconstruit à l'identique, dernier échantillon d'une voix
+jamais joué par l'interpolation du mélangeur). Mutations : 9 détectées
+sur 9.
+Avancé : 4 tests GTK de `test_menukeys.py` en échec à trois passages de
+suite (instabilité en parallèle, voir 6g1), tout le reste vert (5395 et
+28). Décision de l'utilisateur : corriger d'abord, par un avenant 6g4,
+avant la clôture.
