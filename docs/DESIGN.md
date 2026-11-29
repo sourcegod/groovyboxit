@@ -17775,3 +17775,89 @@ sélection avec `clips_under_way` ; effets en temps réel (même description
 des paramètres) ; Traitement dans l'éditeur MIDI et Songs si utile ;
 nettoyage des fichiers audio orphelins ; clips commencés avant le début
 de la boucle (la lecture ne les reprend pas) ; SpeechAccess.
+
+## Phase 9 étape 7a — Onglet Traitement des Préférences (plan)
+
+**Origine (utilisateur, 2026-11-29).** Suite de la Phase 9 étape 6 (§ 6h1,
+suites) : réunir dans un onglet « Traitement » des Préférences les
+réglages des traitements audio du menu Traitement > Audio, à commencer par
+la case « Fusionner les clips avant Traitement » et l'option Inverser
+séparé, demandées pendant les essais de 6f1.
+
+**Constat en code (2026-11-29, 5207 + 192 + 28 tests verts).** Le dialogue
+des Préférences (`ui/dialogs_preferences.py`) a les onglets Général,
+Matériel, Audio, Midi, Projet, Raccourcis, Divers ; `TAB_KEYS` donne les
+clés de chaque onglet réglable (bouton « Valeurs par défaut ») ;
+`values()` lit les champs ; `preferences.json` ne garde que les écarts aux
+défauts. `AppConfig` lit chaque clé par une propriété typée
+(`_get_bool`, `_get_int`, `_get_str`, défaut dans le code). Les traitements
+(§ 6) : traitement d'ensemble des clips visés, clips gardés séparés
+(fondu sur tout le passage, Inverser du passage comme un tout, Normaliser
+clip par clip au même niveau) ; fichiers traités en WAV float 32 bits ;
+fondus exponentiels de raideur fixe (`fade.CURVE_K` = 5) ; la préécoute
+fait les calculs d'Ok (`audio_process.process_jobs`).
+
+### Décisions (réponses de l'utilisateur, 2026-11-29)
+
+- **R1 — Onglet « Traitement »**, après l'onglet Midi, cinq réglages, chacun
+  libellé avant son champ (Orca), bouton « Valeurs par défaut » comme les
+  autres onglets :
+  - case **« Fusionner les clips avant Traitement »** (`process_merge_clips`,
+    défaut décochée) ;
+  - case **« Inverser chaque clip séparément »**
+    (`process_reverse_separately`, défaut décochée = le passage retourné
+    comme un tout, comme aujourd'hui) ;
+  - case **« Normaliser avec un seul gain pour tous les clips »**
+    (`process_normalize_one_gain`, défaut décochée = chaque clip au même
+    niveau, comme aujourd'hui) ;
+  - liste **« Format des fichiers traités »** (`process_file_format`) :
+    « WAV float 32 bits » (défaut, `float`), « WAV 24 bits » (`pcm24` :
+    fichiers plus petits, écrêtage au-dessus de 0 dBFS) ;
+  - champ **« Raideur des fondus exponentiels »** (`process_fade_curve`,
+    SpinCtrl 1 à 10, défaut 5 = la courbe d'aujourd'hui).
+- **R2 — Fusion : mixer à leur place.** Case cochée : pour chaque piste
+  visée, les parties de clips couvertes sont mixées en un seul clip, du
+  début de la première partie à la fin de la dernière ; chaque partie à sa
+  place, superpositions (Overdub) additionnées, gain de chaque clip
+  appliqué, silence dans les trous ; le nouveau clip (un fichier par piste,
+  prise suivante, au format R1) a le gain 1. Les clips d'origine perdent
+  leurs parties couvertes : un clip entièrement couvert disparaît, les
+  restes d'un clip à cheval sur un limiteur restent en place sur l'ancien
+  fichier (comme Inverser, § 6g2). Le traitement s'applique ensuite au
+  clip fusionné. Fréquences différentes sur une piste : les parties sont
+  rééchantillonnées à celle de la première ; mono et stéréo mêlés :
+  stéréo. Un seul point d'Undo pour la fusion et le traitement.
+- **R3 — Réglages dans les Préférences seulement** : pas de case dans les
+  dialogues de traitement. Le champ « Préécoute » des dialogues et le
+  compte rendu de la barre d'état rappellent un mode qui change le
+  résultat (« clips fusionnés », « chaque clip inversé », « un seul gain »).
+- **R4 — Préécoute = Ok** : les cinq réglages passent par les mêmes
+  calculs (`process_jobs`) ; ils sont lus au moment du traitement ou du
+  Ctrl+P (une préférence changée pendant un dialogue ouvert est prise au
+  Ctrl+P suivant).
+- **R5 — Paquet `src/process/` toujours autonome** : la raideur devient un
+  paramètre du fondu (`curve`, réel 1 à 10, défaut 5) décrit dans `PARAMS`
+  avec `"dialog": False` (réglé par les Préférences, absent du dialogue,
+  présent en ligne de commande : `--curve`) ; `gains_at` et `envelope`
+  prennent la raideur ; signature C mise à jour. Le format et la fusion
+  restent dans la couche appli (`audio_process`).
+- **R6 — Normaliser avec un seul gain** : crête de l'ensemble des parties de
+  tous les clips visés, toutes pistes confondues ; un gain unique les
+  amène à la crête visée (les écarts de niveau sont gardés).
+
+### Étapes
+
+| Étape | Contenu |
+|---|---|
+| 7a | ce plan |
+| 7b1 / 7c1 | `src/process/` : raideur des fondus (`curve`, `"dialog": False`), dialogue qui saute ces paramètres, ligne de commande ; tests |
+| 7d1 / 7e1 | `AppConfig` (5 clés) et onglet Traitement des Préférences ; tests |
+| 7f1 / 7g1 | réglages appliqués : format, raideur, un seul gain, Inverser séparé, fusion (R2) ; préécoute = Ok ; rappel du mode ; aide F1, SPECS ; tests |
+| 7h1 | clôture (`check_specs_tests`, `git gc`) |
+
+Paires implémentation → tests ; essai de l'utilisateur avant chaque commit
+d'implémentation ; `7b2`… pour un commit imprévu.
+
+**Suites notées.** Supprimer les silences…, Supprimer le DC offset ;
+matrice de Gain de Sonar ; effets en temps réel ; export de la sélection
+avec `clips_under_way`.
