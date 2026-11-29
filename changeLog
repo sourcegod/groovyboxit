@@ -14,6 +14,23 @@ Rubriques :
 
 # Phase 9 — Interface
 
+## Phase 9 étape 8 — Fichier changeLog
+
+2026-11-29 · tag `Phase_9_Etape_8_ChangeLog_Complet` ·
+commits e229405 … clôture 8j1
+
+### Ajouté
+- Le fichier **changeLog**, à la racine : ce qui a changé dans l'appli,
+  une entrée par étape terminée, de la Phase 9 à la Phase 1, la plus
+  récente en haut ; rubriques Ajouté, Modifié, Corrigé, et une ligne
+  Technique ; date, tag et commits de chaque étape.
+- Pour le développement : `python3 tools/check_changelog.py` vérifie que
+  chaque tag d'étape a son entrée, sans doublon et dans l'ordre ; l'entrée
+  de chaque étape est ajoutée à sa clôture.
+
+**Technique** : 113 entrées ; 21 tests du script, dont un qui vérifie le
+vrai changeLog. 5296 + 192 + 28 tests verts.
+
 ## Phase 9 étape 7 — Onglet Traitement des Préférences
 
 2026-11-29 · tag `Phase_9_Etape_7_Onglet_Traitement_Préférences_Partiel` ·

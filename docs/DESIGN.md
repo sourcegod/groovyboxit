@@ -18165,3 +18165,56 @@ fera échouer la suite si une clôture oublie son entrée). Aucun défaut
 trouvé. Mutations : 14 détectées sur 15 ; la survivante (retirer le
 `continue` après un titre de phase) est équivalente : un titre
 `# Phase N` ne peut pas passer pour une entrée `## Phase N`.
+
+## Phase 9 étape 8j1 — Clôture : fichier changeLog
+
+**Bilan.** Le dépôt a son `./changeLog` : une entrée par étape terminée,
+de la Phase 9 à la Phase 1 (113 entrées, entrée de cette étape comprise),
+la plus récente en haut, écrite pour l'utilisateur (Ajouté / Modifié /
+Corrigé) avec une ligne Technique, la date, le tag et les commits de
+chaque étape ; en-tête mis en forme par l'utilisateur. Sources : bilans de
+DESIGN (Phases 7 à 9), commits de clôture et mémoires du projet, messages
+de commit délimités par les tags (Phases 1 à 6). `tools/check_changelog.py`
+vérifie qu'à chaque tag d'étape correspond une entrée, sans doublon, dans
+l'ordre, sous sa phase, avec sa ligne de repères ; un test vérifie le vrai
+changeLog. 5296 + 192 + 28 tests verts.
+
+**Commits.**
+
+| Commit | Contenu |
+|---|---|
+| 8a (e229405) | Plan |
+| 8b1 (c4a2d54) | En-tête, Phase 9 étapes 7 à 5 |
+| 8c1 (96676ca) | Phase 9 étapes 4 à 1 |
+| 8d1 (7bb37d9) | Phase 8 |
+| 8e1 (e303876) | Phase 7 |
+| 8f1 (c10a3df) | Phases 6 et 5 |
+| 8g1 (3b0571f) | Phases 4 à 1 |
+| 8h1 (b73018c) | `tools/check_changelog.py` |
+| 8i1 (bcc68d1) | Tests du script |
+| 8j1 | Clôture |
+
+**Décisions.** Une entrée par étape (C2), pour l'utilisateur d'abord (C3),
+la plus récente en haut (C4), suivie par un script et à chaque clôture
+(C5) ; fichier `./changeLog` tel quel, en Markdown (C1). En route : chaque
+lot relu par l'utilisateur avant son commit ; pas de tests pour les
+commits de documentation seule, une fois à la clôture (demande de
+l'utilisateur) ; Phase 1 en trois entrées, une par tag (`v0.1` à `v0.3`),
+et une entrée « Phase 2 — Spécifications » (`v0.4`), titrées sans numéro
+d'étape.
+
+**Trouvailles.** Les tags posés par l'utilisateur à chaque fin d'étape
+donnent des bornes sûres, même quand les étapes se chevauchent ; le total
+des tests n'était pas toujours noté à la clôture (Phases 1 à 6, Phase 8
+étapes 19 et 20) ; deux étapes de la Phase 6 et une de la Phase 2 n'ont
+pas de tag.
+
+**Règle désormais.** À chaque clôture : entrée de l'étape en tête du
+`changeLog` (dans le commit de clôture ; tag et dernier commit inconnus
+à ce moment : « sans tag », « clôture … »), puis `check_changelog.py` et
+`check_specs_tests.py`.
+
+**Suites.** Chantier de gestion des clips (sélectionner, fusionner,
+redimensionner, éditer) avec essais poussés du menu Traitement ;
+Supprimer les silences…, Supprimer le DC offset ; matrice de Gain de
+Sonar ; effets en temps réel ; SpeechAccess.
