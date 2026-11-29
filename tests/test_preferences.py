@@ -463,3 +463,52 @@ def test_window_without_config_does_nothing():
     rack.set_bank_file(0, "/disparu/Rien.sf2")
     ProjectMixin._relocate_rack_files(SimpleNamespace(_rack=rack))
     assert rack.bank_files[0] == "/disparu/Rien.sf2"
+
+
+# ---------------------------------------------------------------------------
+# Traitements audio (Phase 9 étape 7e1, tests de 7d1)
+# ---------------------------------------------------------------------------
+
+def _process_cfg(tmp_path, prefs):
+    path = tmp_path / "process_prefs.json"
+    path.write_text(json.dumps(prefs), encoding="utf-8")
+    return AppConfig(str(tmp_path), prefs_path=str(path))
+
+
+def test_process_defaults(tmp_path):
+    cfg = _process_cfg(tmp_path, {})
+    assert (cfg.process_merge_clips, cfg.process_reverse_separately,
+            cfg.process_normalize_one_gain) == (False, False, False)
+    assert cfg.process_file_format == "float" and cfg.process_fade_curve == 5
+    assert AppConfig.PROCESS_FORMATS == ("float", "pcm24")
+
+
+def test_process_values_read(tmp_path):
+    cfg = _process_cfg(tmp_path, {"process_merge_clips": True,
+                                  "process_reverse_separately": True,
+                                  "process_normalize_one_gain": True,
+                                  "process_file_format": "PCM24",
+                                  "process_fade_curve": 7})
+    assert (cfg.process_merge_clips, cfg.process_reverse_separately,
+            cfg.process_normalize_one_gain) == (True, True, True)
+    assert cfg.process_file_format == "pcm24" and cfg.process_fade_curve == 7
+
+
+@pytest.mark.parametrize("prefs, fmt, curve", [
+    ({"process_file_format": "mp3", "process_fade_curve": 0}, "float", 1),
+    ({"process_file_format": 24, "process_fade_curve": 50}, "float", 10),
+    ({"process_file_format": "", "process_fade_curve": "raide"}, "float", 5),
+    ({"process_fade_curve": True}, "float", 5),
+    ({"process_fade_curve": 6.7}, "float", 6),
+])
+def test_process_invalid_values(tmp_path, prefs, fmt, curve):
+    cfg = _process_cfg(tmp_path, prefs)
+    assert cfg.process_file_format == fmt and cfg.process_fade_curve == curve
+
+
+@pytest.mark.parametrize("key", ["process_merge_clips", "process_reverse_separately",
+                                 "process_normalize_one_gain"])
+def test_process_flags_need_a_boolean(tmp_path, key):
+    assert getattr(_process_cfg(tmp_path, {key: "oui"}), key) is False
+    assert getattr(_process_cfg(tmp_path, {key: 1}), key) is False
+

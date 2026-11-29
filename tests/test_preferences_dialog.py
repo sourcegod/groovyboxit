@@ -71,6 +71,10 @@ FULL_PREFS = {
     "audio_latency_ms": 35,                                   # Phase 8 étape 14f1
     "app_projects_dir": "/opt/demos", "projects_dir": "/u/PROJECTS",
     "app_banks_dir": "/opt/banks", "user_banks_dir": "/u",
+    # onglet Traitement (Phase 9 étape 7d1)
+    "process_merge_clips": True, "process_reverse_separately": True,
+    "process_normalize_one_gain": True, "process_file_format": "pcm24",
+    "process_fade_curve": 8,
 }
 
 
@@ -78,11 +82,13 @@ FULL_PREFS = {
 # Onglets et pages
 # ---------------------------------------------------------------------------
 
-def test_seven_tabs_in_order(make):
+def test_eight_tabs_in_order(make):
+    """Huit onglets depuis la Phase 9 étape 7d1 (Traitement après Midi)."""
     dlg = make()
     book = dlg._book
     assert [book.GetPageText(i) for i in range(book.GetPageCount())] == \
-        ["Général", "Matériel", "Audio", "Midi", "Projet", "Raccourcis", "Divers"]
+        ["Général", "Matériel", "Audio", "Midi", "Traitement", "Projet", "Raccourcis", "Divers"]
+    assert dlg.PAGE_HARDWARE == 1
 
 
 def test_title_and_buttons(make):
@@ -92,7 +98,7 @@ def test_title_and_buttons(make):
     assert labels == {"Ok", "Annuler", "Appliquer"}
 
 
-@pytest.mark.parametrize("page, expected", [(0, 0), (4, 4), (-3, 0), (99, 6)])
+@pytest.mark.parametrize("page, expected", [(0, 0), (4, 4), (-3, 0), (99, 7)])
 def test_initial_page(make, page, expected):
     assert make(page=page)._book.GetSelection() == expected
 
@@ -300,7 +306,7 @@ def test_browse_button_per_path(make):
 def test_select_tab_wraps_both_ways(make):
     dlg = make()
     dlg.select_tab(-1)
-    assert dlg._book.GetSelection() == 6
+    assert dlg._book.GetSelection() == 7
     dlg.select_tab(1)
     assert dlg._book.GetSelection() == 0
     dlg.select_tab(1)
@@ -344,19 +350,19 @@ def test_arrows_on_the_tab(make, monkeypatch):
 
 
 def test_arrows_wrap_on_the_tab(make, monkeypatch):
-    dlg = make(page=6)
+    dlg = make(page=7)
     monkeypatch.setattr(wx.Window, "FindFocus", staticmethod(lambda: dlg._book))
     dlg._on_char_hook(FakeEvent(key=wx.WXK_RIGHT))
     assert dlg._book.GetSelection() == 0
 
 
 def test_arrows_in_a_field_are_left_to_the_field(make, monkeypatch):
-    dlg = make(page=4)
+    dlg = make(page=5)                                              # Projet (7d1)
     monkeypatch.setattr(wx.Window, "FindFocus",
                         staticmethod(lambda: dlg._paths["projects_dir"]))
     evt = FakeEvent(key=wx.WXK_LEFT)
     dlg._on_char_hook(evt)
-    assert dlg._book.GetSelection() == 4 and evt.skipped
+    assert dlg._book.GetSelection() == 5 and evt.skipped
 
 
 @pytest.mark.parametrize("mods", [{"ctrl": True}, {"alt": True}, {"shift": True}])
@@ -385,7 +391,7 @@ def test_other_keys_pass_through(make, evt):
 LABELED = (wx.SpinCtrl, wx.Choice, wx.TextCtrl)
 
 
-@pytest.mark.parametrize("tab", ["Général", "Audio", "Midi", "Projet"])
+@pytest.mark.parametrize("tab", ["Général", "Audio", "Midi", "Traitement", "Projet"])
 def test_each_field_follows_its_label(make, tab):
     children = list(make()._pages[tab].GetChildren())
     fields = [i for i, c in enumerate(children) if isinstance(c, LABELED)]
@@ -424,6 +430,91 @@ def test_checkboxes_carry_their_label(make):
     for chk in (dlg._autoplay, dlg._explorer_autoplay, dlg._live_limiter,
                 dlg._fluidsynth, dlg._sfizz):
         assert chk.GetLabel()
+
+
+# ---------------------------------------------------------------------------
+# Onglet Traitement (Phase 9 étape 7e1, tests de 7d1)
+# ---------------------------------------------------------------------------
+
+PROCESS_KEYS = ("process_merge_clips", "process_reverse_separately",
+                "process_normalize_one_gain", "process_file_format", "process_fade_curve")
+
+
+def test_process_tab_fields_in_order(make):
+    children = list(make()._pages["Traitement"].GetChildren())
+    assert [(type(c).__name__, c.GetLabel()) for c in children] == [
+        ("CheckBox", "Fusionner les clips avant Traitement"),
+        ("CheckBox", "Inverser chaque clip séparément"),
+        ("CheckBox", "Normaliser avec un seul gain pour tous les clips"),
+        ("StaticText", "Format des fichiers traités :"),
+        ("Choice", ""),
+        ("StaticText", "Raideur des fondus exponentiels (1 à 10) :"),
+        ("SpinCtrl", ""),
+        ("Button", "Valeurs par défaut"),
+    ]
+
+
+def test_process_defaults_are_the_old_behaviour(make):
+    dlg = make()
+    vals = dlg.values()
+    assert {k: vals[k] for k in PROCESS_KEYS} == {
+        "process_merge_clips": False, "process_reverse_separately": False,
+        "process_normalize_one_gain": False, "process_file_format": "float",
+        "process_fade_curve": 5}
+    assert dlg._process_format.GetStrings() == ["WAV float 32 bits", "WAV 24 bits"]
+    assert dlg._process_format.GetStringSelection() == "WAV float 32 bits"
+    assert (dlg._fade_curve.GetMin(), dlg._fade_curve.GetMax()) == (1, 10)
+
+
+def test_process_controls_show_the_preferences(make):
+    dlg = make(FULL_PREFS)
+    assert dlg._merge_clips.GetValue() and dlg._reverse_sep.GetValue()
+    assert dlg._normalize_one.GetValue()
+    assert dlg._process_format.GetStringSelection() == "WAV 24 bits"
+    assert dlg._fade_curve.GetValue() == 8
+
+
+def test_process_changes_and_defaults_button(make):
+    dlg = make({"process_fade_curve": 3})
+    assert dlg.TAB_KEYS["Traitement"] == PROCESS_KEYS
+    dlg._merge_clips.SetValue(True)
+    dlg._process_format.SetSelection(1)
+    assert dlg.changes() == {"process_merge_clips": True, "process_file_format": "pcm24"}
+    dlg.restore_defaults("Traitement")
+    assert dlg._fade_curve.GetValue() == 5 and not dlg._merge_clips.GetValue()
+    assert dlg._process_format.GetSelection() == 0
+    assert dlg._apply() == {"process_fade_curve": None}             # défaut : clé retirée
+    assert make.applied[-1] == {"process_fade_curve": None}
+
+
+def test_process_values_of_and_full_restore(make):
+    """values_of lit les cinq réglages d'une configuration ; « Valeurs par
+    défaut » remet chacun d'eux."""
+    dlg = make(FULL_PREFS)
+    got = dlg.values_of(dlg._cfg)
+    assert {k: got[k] for k in PROCESS_KEYS} == {k: FULL_PREFS[k] for k in PROCESS_KEYS}
+    dlg.restore_defaults("Traitement")
+    vals = dlg.values()
+    assert {k: vals[k] for k in PROCESS_KEYS} == {
+        "process_merge_clips": False, "process_reverse_separately": False,
+        "process_normalize_one_gain": False, "process_file_format": "float",
+        "process_fade_curve": 5}
+    assert set(dlg._apply()) == set(PROCESS_KEYS)                   # tout retiré (None)
+
+
+def test_process_tab_saved_and_read_back(make):
+    dlg = make()
+    dlg._reverse_sep.SetValue(True)
+    dlg._normalize_one.SetValue(True)
+    dlg._fade_curve.SetValue(9)
+    changes = dlg._apply()
+    dlg._cfg.save_preferences(changes)
+    cfg = dlg._cfg
+    assert (cfg.process_reverse_separately, cfg.process_normalize_one_gain,
+            cfg.process_fade_curve) == (True, True, 9)
+    assert json.load(open(cfg.prefs_path)) == {"process_fade_curve": 9,
+                                               "process_normalize_one_gain": True,
+                                               "process_reverse_separately": True}
 
 
 # ---------------------------------------------------------------------------

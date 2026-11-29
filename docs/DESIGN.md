@@ -17906,3 +17906,13 @@ défaut » → clés retirées (None).
 Essai de l'utilisateur (Alt+Shift+P) : place de l'onglet, lecture par
 Orca des cases, de la liste et du champ, réglages gardés, « Valeurs par
 défaut » : concluants.
+
+**7e1 — tests (2026-11-29).** `test_preferences_dialog.py` : les 5 tests
+rouges de 7d1 corrigés (huit onglets, dernier onglet n° 7, valeurs avec
+les clés `process_*`, flèches et Ctrl+Tab en boucle) et +7 (onglet
+Traitement : champs dans l'ordre, libellés avant les champs, défauts,
+valeurs des préférences, changements, Valeurs par défaut, `values_of`,
+enregistré et relu) ; `test_preferences.py` +10 (clés d'`AppConfig`,
+valeurs invalides). Aucun défaut trouvé. Mutations : 15 détectées sur 15
+après deux tests ajoutés (`values_of` avec des préférences, retour de
+chaque réglage aux défauts).
