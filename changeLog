@@ -908,3 +908,350 @@ commits 0d5252a … fcb46f2
 
 **Technique** : `TapeEvent` uniforme (identifiant, payload, canal, durée) ;
 `.gvp` adapté. Prépare la suite de la Phase 7. 1497 tests verts.
+
+# Phase 6 — Éditeur MIDI
+
+## Phase 6 étape 12 — Découpage de la fenêtre de l'éditeur MIDI
+
+2026-09-17 · tag `Phase_6_Etape_12_Refactorisation_Midi_Editor_Window_Complet` ·
+commit c2e5dae
+
+**Technique** : `midi_editor_window.py` (2401 lignes) éclaté en dix mixins
+`mew_*.py` et `midi_editor_dialogs.py` ; rien ne change pour
+l'utilisateur. 1464 tests verts.
+
+## Phase 6 étape 11 — Dialogue « Enregistrer avant de continuer ? »
+
+2026-09-17 · sans tag · commits 1257513 … 5a0f964
+
+### Corrigé
+- Dans le dialogue « Enregistrer avant de continuer ? », Entrée ne validait
+  aucun bouton et N enregistrait quand même.
+
+### Modifié
+- `SPECS.md` rangé dans `docs/`.
+
+**Technique** : `SaveConfirmDialog` (garde contre un double `EndModal`),
+15 tests.
+
+## Phase 6 étape 10 — Liste des événements de l'éditeur MIDI
+
+2026-09-17 · tag `Phase_6_Etape_10_Liste_des_Evènements_Midi_Complet` ·
+commits 9826166 … cb3e44c
+
+### Ajouté
+- **Ctrl+2** : liste plate de tous les événements du pattern (Ctrl+1 :
+  notes), navigation native lue par Orca ; Shift+↑ / Shift+↓ pour
+  sélectionner.
+- Édition des CC, du pitch bend et des positions mesure:temps:tick par
+  Entrée.
+- Statut MIDI en direct dans l'éditeur MIDI.
+
+### Corrigé
+- Le premier événement de la liste plate n'était jamais sélectionnable.
+
+**Technique** : `_view_mode`, `_announce_event_selected`.
+
+## Phase 6 étape 9 — Liste des 128 notes
+
+2026-09-15 · sans tag · commits 11d3242 … c567661
+
+### Modifié
+- La liste des notes de l'éditeur MIDI affiche le numéro et le nom
+  anglo-saxon de chacune des 128 notes.
+
+**Technique** : `midi_display_label`.
+
+## Phase 6 étape 8 — Filtre des événements
+
+2026-09-14 · tag `Phase_6_Etape_8_Filtre_Evènement_Midi_Complet` ·
+commits a7a10d3 … 3db281f
+
+### Ajouté
+- **Filtre des événements** (Ctrl+Shift+F, depuis l'éditeur MIDI ou la
+  fenêtre principale) : types d'événements montrés dans l'éditeur, gardés
+  pendant la session.
+
+**Technique** : `MidiEditor.filter_events`, `EventFilterDialog`.
+
+## Phase 6 étape 7 — Clavier virtuel et édition au pavé
+
+2026-07-31 · tag `Phase_6_Etape_7_Clavier_virtuel_Complet` ·
+commits 67f7fb5 … 857f9d2
+
+### Ajouté
+- Éditeur MIDI : **clavier virtuel** ; édition d'un événement ou d'un
+  groupe au pavé numérique (durée, position, vélocité, hauteur) ; Solo et
+  Mute ; **duplication** et **insertion** d'une note (D, Ctrl+I) ; **A**
+  insère une note entre deux notes.
+- Dialogue « Enregistrer avant de continuer ? » : touches **Y** / **N**.
+
+### Corrigé
+- Une action annulable ne marquait jamais le projet modifié (toutes les
+  fenêtres).
+- Hauteur d'une note de kit mal bornée (Num 2 / 8).
+- Ctrl+G et Ctrl+Shift+G dans l'éditeur MIDI et la fenêtre Songs.
+
+**Technique** : types d'événements renommés `ETYPE_GRID` / `ETYPE_KIT` /
+`ETYPE_PATCH`. 1331 tests verts.
+
+## Phase 6 étape 6 — Une seule structure pour les notes du pattern
+
+2026-07-16 · tag `Phase_6_Etape_6_Refactorisation_Complet` ·
+commits b33abfd … 61ca763
+
+### Corrigé
+- Doubler / Diviser le pattern perdait des notes.
+
+**Technique** : `_curpattern` supprimé, `_tape` seule source des notes.
+1262 tests verts.
+
+## Phase 6 étape 5 — Dossier des nouveaux projets
+
+2026-07-16 · tag `Phase_6_Etape_5_Complet` · commits df305de … 5e1d597
+
+### Modifié
+- Les nouveaux projets sont enregistrés dans le dossier interne `data/`.
+
+**Technique** : SPECS mis à jour pour les Phases 4 à 6.
+
+## Phase 6 étape 4 — Grille et quantisation
+
+2026-07-16 · tag `Phase_6_Etape_4_Midi_Editor_Quantisation_Complet` ·
+commits 9690154 … 1a760fc
+
+### Ajouté
+- Dialogue **Grille** (Ctrl+Shift+G), jusqu'à 3 mesures.
+- Dialogue de **quantisation** revu : force, swing, fenêtre, débuts et
+  durées, direction (proche, précédente, suivante) ; aussi dans l'éditeur
+  MIDI (Ctrl+Shift+Q) ; Undo des réglages.
+- **Ctrl+Q** : quantiser sur la grille courante ; **Shift+Q** : avec les
+  derniers réglages, sans dialogue.
+
+### Modifié
+- U donne l'état du lecteur ; Ctrl+G ouvre « Aller à ».
+
+**Technique** : `GRID_RESOLUTIONS`, moteur de quantisation. 1225 tests
+verts.
+
+## Phase 6 étape 3 — Édition dans l'éditeur MIDI
+
+2026-06-30 · tag `Phase_6_Etape_3_Midi_Editor_Edition_Complet` ·
+commits 5c95a6f … ca83aed
+
+### Ajouté
+- Presse-papier d'événements sur plusieurs pistes (Ctrl+C / X / V) ;
+  limiteurs dans l'éditeur MIDI.
+- **Ctrl+Espace** : jouer depuis le début, dans les trois fenêtres.
+- **Alt+4** ouvre l'éditeur MIDI, dans le dernier mode de vue.
+
+### Corrigé
+- Historique d'Undo de l'éditeur MIDI ; notes de C0 à G10 ; préécoute de
+  la liste ; pattern mis à jour après une édition.
+
+**Technique** : état d'Undo mis en cache par pattern.
+
+## Phase 6 étape 2 — Sélection dans l'éditeur MIDI
+
+2026-06-29 · tag `Phase_6_Etape_2_Midi_Editor_Selection_Complet` ·
+commits b5fda1f … eb987ff
+
+### Ajouté
+- Sélection de notes et d'accords ; Shift+← / → joue le groupe sélectionné
+  ou désélectionné.
+- Undo et Redo dans l'éditeur MIDI.
+
+**Technique** : 67 tests de l'éditeur.
+
+## Phase 6 étape 1 — Fenêtre de l'éditeur MIDI
+
+2026-06-27 · tag `Phase_6_Etape_1_Midi_Editor_Window_Complet` ·
+commits 710e6bd … 02aac01
+
+### Ajouté
+- **Éditeur MIDI** : liste des notes du pattern (grille, kit, notes
+  enregistrées), noms des notes, navigation accessible, écoute au synthé.
+
+**Technique** : `MidiEditor` (logique), `MidiEditorWindow`. 56 tests de
+l'éditeur.
+
+# Phase 5 — Song, projets, édition des pistes
+
+## Phase 5 étape 16 — Renommer piste, pattern et song
+
+2026-06-25 · tag `Phase_5_Etape_16_Renommage_Complet` ·
+commits a1f5782 … da8618b
+
+### Ajouté
+- **F2** renomme la piste (liste des pistes), le pattern (ailleurs) ou le
+  song (fenêtre Songs), avec Undo.
+
+**Technique** : 18 tests.
+
+## Phase 5 étape 15 — Tap Tempo
+
+2026-06-25 · tag `Phase_5_Etape_15_Tap_Tempo_Complet` ·
+commits 24b22f4 … 628e118
+
+### Ajouté
+- **Tap Tempo** : touche **H**, tempo donné à partir de la 4e frappe, avec
+  Undo.
+
+### Modifié
+- Plage du BPM élargie à 1–600.
+
+**Technique** : 20 tests.
+
+## Phase 5 étape 14 — Cache des sons pré-calculés
+
+2026-06-25 · tag `Phase_5_Etape_14_Sound_Cache_Complet` ·
+commits b7e2da4 … e75b7e0
+
+### Modifié
+- Chargement plus rapide : les sons pré-calculés sont gardés sur le disque
+  (`~/.cache/groovyboxit/precompute`).
+
+**Technique** : `sound_cache.py` (fichiers `.npz` repérés par empreinte).
+1075 tests verts.
+
+## Phase 5 étape 13 — Undo
+
+2026-06-21 · tag `Phase_5_Etape_13_UndoManager_Complet` ·
+commits 1b3b076 … e446e3e
+
+### Ajouté
+- **Undo / Redo** : Ctrl+Z, Shift+Z, historique Ctrl+Shift+Z ; sur une
+  vingtaine d'actions des projets, patterns et songs.
+
+**Technique** : `UndoManager`. 1054 tests verts.
+
+## Phase 5 étape 12 — Tests remis au vert
+
+2026-06-21 · tag `Phase_5_Etape_12_Complet` · commit 0720ab1
+
+**Technique** : 17 tests en échec corrigés après le découpage de l'étape
+11 ; rien ne change pour l'utilisateur.
+
+## Phase 5 étape 11 — Découpage des gros fichiers
+
+2026-06-21 · tag `Phase_5_Etape_11_Refactorisation_Complet` ·
+commits 90d339a … 235fa30
+
+**Technique** : `dialogs.py`, `key_manager.py`, `drum_player.py` et
+`main_window.py` éclatés en modules et mixins (`QuantizeManager`,
+`LoopManager`…) ; rien ne change pour l'utilisateur. 1032 tests verts.
+
+## Phase 5 étape 10 — Projets
+
+2026-06-20 · tag `Phase_5_Etape_10_Complet` · commits 304c7b1 … 4136a53
+
+### Ajouté
+- **Fichier projet `.gvp`** : Ctrl+N nouveau, Ctrl+O ouvrir, Ctrl+S
+  enregistrer, Ctrl+Shift+S enregistrer sous ; dossier PROJECTS,
+  `project_01.gvp` au lancement ; titre de la fenêtre selon le projet.
+- **Ctrl+Shift+W** : dupliquer le pattern.
+
+### Modifié
+- Alt+W et Shift+W libérés.
+
+**Technique** : `ProjectManager`.
+
+## Phase 5 étape 9 — Points de boucle du pattern
+
+2026-06-20 · tag `Phase_5_Etape_9_Complet` · commits 7966d2d … 9607bd0
+
+### Ajouté
+- **Points de boucle** du pattern : début, fin, nombre de répétitions ;
+  dialogue (Ctrl+Shift+L), Ctrl+L / Shift+L, Alt+L pour les retirer,
+  Shift+Début / Shift+Fin pour y aller.
+
+**Technique** : `LoopSelectDialog` ; 92 tests.
+
+## Phase 5 étape 8 — Collage et navigation au-delà du pattern
+
+2026-06-19 · tag `Phase_5_Etape_8_Complet` · commits afe5b05 … 098d065
+
+### Ajouté
+- **Shift+V** : collage par fusion (grille et événements réunis).
+- Navigation au-delà de la fin du pattern (Ctrl / Shift+Page suivante,
+  « Aller à ») ; position en secondes (« Temps: sec.msec / total »).
+
+### Corrigé
+- Le collage se fait à la position courante ; copier et couper se limitent
+  à la plage des limiteurs.
+
+## Phase 5 étape 7 — Barre d'état lue par Orca
+
+2026-06-19 · tag `Phase_5_Etape_7_Complet` · commits 4846a72 … 042192d
+
+### Modifié
+- La barre d'état est lue par Orca à chaque message ; messages de Play,
+  Pause, Début, Fin, Mesure, Limiteur, avec la position.
+
+**Technique** : barre d'état en ListBox mise à jour par `SetString`.
+
+## Phase 5 étape 6 — Sélection temporelle par limiteurs
+
+2026-06-19 · tag `Phase_5_Etape_6_Complet` · commits 3dfc61f … c2a12c8
+
+### Ajouté
+- **Limiteurs** : **i** / **o** posent le début et la fin d'une plage ;
+  édition limitée à la plage ; Shift+I / Shift+O au début / à la fin du
+  pattern, Début / Fin pour y aller, Ctrl+Début / Ctrl+Fin début / fin du
+  pattern.
+
+## Phase 5 étape 5 — Édition des pistes
+
+2026-06-16 · tag `Phase_5_Etape_5_Complet` · commits 2f6a4db … e51ba6c
+
+### Ajouté
+- **Sélection de plusieurs pistes** (Shift+↑ / ↓, Shift+Espace pour une
+  piste isolée, « * » devant les pistes sélectionnées) ; Ctrl+A / Ctrl+Shift+A.
+- Copier, couper, coller, effacer les pistes (Ctrl+C / X / V, Suppr…), même
+  d'un pattern à l'autre.
+- Dialogue de sélection des pistes et d'une plage (Ctrl+Entrée).
+
+### Corrigé
+- Entrée dans la liste des pistes assigne le slot.
+
+**Technique** : `TrackEditor`, `TrackSelectDialog` (33 tests).
+
+## Phase 5 étape 4 — Groupes de mute exclusif
+
+2026-06-15 · tag `Phase_5_Etape_4_Complet` · commits 86bfd88 … dbda7d5
+
+### Ajouté
+- Groupes de **mute exclusif** dans les kits (charleston ouverte coupée par
+  la fermée), décrits dans les fichiers de kit.
+
+**Technique** : `mute_group`, point central dans `SoundManager`.
+
+## Phase 5 étape 3 — Métronome
+
+2026-06-14 · tag `Phase_5_Etape_3_Complet` · commits c337503 … b921052
+
+### Corrigé
+- Après le décompte, la lecture part de la position courante.
+
+**Technique** : classe `Metronome` isolée.
+
+## Phase 5 étape 2 — Notes de grille dans les événements du pattern
+
+2026-06-14 · tag `Phase_5_Etape_2_Complet` · commits d66bc29 … d3eb4ad
+
+### Corrigé
+- Effacement et enregistrement des notes de grille.
+
+**Technique** : notes de grille dans `_tape` (type « G »).
+
+## Phase 5 étape 1 — Mode Song
+
+2026-06-14 · tag `Phase_5_Etape_1_Complet` · commits b4857e6 … 3a8e278
+
+### Ajouté
+- **Mode Song** : fenêtre Songs (Alt+5), liste ordonnée de patterns,
+  Ctrl+Entrée insère, lecture du song en boucle, PageUp / PageDown d'un
+  pattern à l'autre ; Ctrl+W / Ctrl+Shift+W enregistrent le song ; song
+  courant gardé.
+
+**Technique** : 16 tests de sérialisation des songs.

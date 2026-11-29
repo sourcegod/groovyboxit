@@ -18123,3 +18123,10 @@ projet (une par étape) et de DESIGN (Phase 7 étape 1 : Num 1 / Num 3) ;
 repères relevés dans git. Étapes purement techniques (3, 8, 9) : une ligne
 Technique seule, « rien ne change pour l'utilisateur ».
 Relecture de l'utilisateur : concluante.
+
+**8f1 — Phases 6 et 5 (2026-11-29).** 28 entrées (Phase 6 : étapes 12 à 1,
+dont 11 et 9 sans tag ; Phase 5 : étapes 16 à 1), tirées des messages de
+commit (bornes par tag et par préfixe « Phase N étape M »), des mémoires
+du projet et de SPECS. Totaux des tests donnés seulement quand ils étaient
+notés (mémoires) ; sinon le nombre de tests du chantier, ou rien.
+Relecture de l'utilisateur : concluante.
