@@ -3,7 +3,9 @@
     File: src/menukeys/__main__.py
     Démonstration du paquet menukeys : python3 -m menukeys (depuis src/).
     Une petite fenêtre, sa barre de menus et un champ de saisie : F10 ou Alt
-    seul ouvrent Fichier ; Alt+A alterne entre Affichage et Aide ; Alt+W
+    seul activent la barre comme sous Windows (Fichier ouvert sans élément
+    sélectionné ; une lettre seule ouvre son menu, « a » alterne, une autre
+    lettre fait un bip ; Échap revient au titre) ; Alt+A alterne entre Affichage et Aide ; Alt+W
     ouvre Fenêtre (lettre absente du titre) ; Outils > Réglages est un
     sous-menu (Échap y remonte) ; les raccourcis sont affichés et lus par
     Orca, et seul le clavier de la fenêtre les déclenche (Ctrl+S annonce
@@ -58,11 +60,18 @@ class DemoFrame(wx.Frame):
         bar.Append(menu([("&1 - Principale", None), ("&2 - Seconde", None)]), "Fenêtre")
         bar.Append(menu([("&À propos", "F1")]), "&Aide")
         self.SetMenuBar(bar)
-        self.keys = menukeys.enable(self, accels=accels, letters={4: "W"})
+        self.keys = menukeys.enable(self, accels=accels, letters={4: "W"},
+                                    bell=self.bell)
         self.Bind(wx.EVT_CHAR_HOOK, self.on_key)
 
     def say(self, text):
         self.SetStatusText(text)
+
+    def bell(self):
+        """Lettre sans menu en mode barre : bip (souvent muet sous Linux) et
+        barre d'état."""
+        wx.Bell()
+        self.say("Bip : pas de menu pour cette lettre")
 
     def on_key(self, evt):
         accel = menukeys.accel_of(evt)

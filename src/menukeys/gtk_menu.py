@@ -11,8 +11,10 @@
       la contient pas (Fenêtres → Alt+W) ;
     - activate_mnemonic(menubar, letter) : ouvre le menu de la lettre comme
       Alt+lettre ; deux menus de même lettre → GTK alterne de lui-même ;
-    - on_menu_alt_letter : Alt+lettre dans un menu ouvert, Échap dans un
-      sous-menu où l'on est entré ;
+    - on_menu_alt_letter : Alt+lettre dans un menu ouvert, lettre seule en
+      mode barre, Échap (retour au titre, remontée d'un sous-menu) ;
+    - deselect, selected : mode barre (menu ouvert sans élément sélectionné,
+      Phase 9 étape 9b1) ;
     - AltState, watch_alt : Alt seul (appuyé puis relâché sans autre touche) ;
     - bar_items(menubar), menu_items(bar_item) : éléments GTK, dans l'ordre ;
     - set_dimmed(item) : élément affiché en gris mais toujours sélectionnable
@@ -61,6 +63,10 @@ def _lib():
                     ("gtk_widget_get_sensitive", ctypes.c_int, [V]),
                     ("gtk_widget_mnemonic_activate", ctypes.c_int, [V, ctypes.c_int]),
                     ("gtk_menu_shell_deactivate", None, [V]),
+                    ("gtk_menu_shell_deselect", None, [V]),
+                    ("gtk_menu_shell_select_first", None, [V, ctypes.c_int]),
+                    ("gtk_menu_shell_select_item", None, [V, V]),
+                    ("gtk_widget_get_visible", ctypes.c_int, [V]),
                     ("gtk_menu_shell_get_selected_item", V, [V])):
                 fn = getattr(g, name)
                 fn.restype, fn.argtypes = res, args
@@ -180,12 +186,40 @@ def activate_mnemonic(menubar, letter):
 
 
 def open_item(menubar, index):
-    """Ouvre le menu n° index de la barre, comme sa lettre (F10 : le premier)."""
+    """Ouvre le menu n° index de la barre, comme sa lettre, premier élément
+    sélectionné."""
     items = bar_items(menubar)
     if not 0 <= index < len(items):
         return False
     g, _gl = _lib()
     return bool(g.gtk_widget_mnemonic_activate(items[index], 0))
+
+
+def deselect(menubar, index):
+    """Mode barre (Phase 9 étape 9b1) : le menu n° index, ouvert, sans élément
+    sélectionné ; le titre reste sélectionné dans la barre et le menu garde
+    le clavier (Gauche / Droite, Bas, Haut, Entrée : GTK)."""
+    items = bar_items(menubar)
+    if not 0 <= index < len(items):
+        return False
+    g, _gl = _lib()
+    sub = g.gtk_menu_item_get_submenu(items[index])
+    if not sub or not g.gtk_widget_get_mapped(sub):
+        return False
+    g.gtk_menu_shell_deselect(sub)
+    return True
+
+
+def selected(menubar, index):
+    """Libellé de l'élément sélectionné dans le menu n° index, ou None (mode
+    barre, menu fermé)."""
+    items = bar_items(menubar)
+    if not 0 <= index < len(items):
+        return None
+    g, _gl = _lib()
+    sub = g.gtk_menu_item_get_submenu(items[index])
+    item = g.gtk_menu_shell_get_selected_item(sub) if sub else None
+    return label(item) if item else None
 
 
 # Rappel GTK « key-press-event » : gboolean (*)(GtkWidget*, GdkEventKey*, gpointer)
@@ -203,12 +237,58 @@ GDK_KEY_ESCAPE = 0xff1b
 GTK_MENU_DIR_PARENT = 0
 
 
-def on_menu_alt_letter(parent_item, handler, keep, escape_to_parent=False):
+def _letter(keyval):
+    """Lettre d'un keyval GDK (Latin-1 : le keyval est le code du caractère),
+    ou None."""
+    if 0x41 <= keyval <= 0xff and chr(keyval).isalpha():
+        return chr(keyval)
+    return None
+
+
+GDK_KEY_LEFT, GDK_KEY_RIGHT, GDK_KEY_KP_LEFT, GDK_KEY_KP_RIGHT = 0xff51, 0xff53, 0xff96, 0xff98
+GDK_KEY_UP, GDK_KEY_DOWN, GDK_KEY_KP_UP, GDK_KEY_KP_DOWN = 0xff52, 0xff54, 0xff97, 0xff99
+GDK_KEY_RETURN, GDK_KEY_KP_ENTER, GDK_KEY_F10 = 0xff0d, 0xff8d, 0xffc7
+
+
+def is_modifier_key(keyval):
+    """Shift, Ctrl, Verr. Maj, Meta, Alt, Super, Hyper, AltGr, Verr. Num :
+    jamais de bip en mode barre."""
+    return 0xffe1 <= keyval <= 0xffee or 0xfe01 <= keyval <= 0xfe0f or keyval == 0xff7f
+
+
+def _select_last(menu):
+    """Sélectionne le dernier élément sélectionnable du menu (Haut en mode
+    barre ; « move-selected » sans élément sélectionné plantait GTK, essai
+    de 9b1)."""
+    g, _gl = _lib()
+    for item in reversed(_children(menu)):
+        if g.gtk_widget_get_visible(item) and g.gtk_widget_get_sensitive(item) \
+                and g.gtk_widget_get_name(item) != b"GtkSeparatorMenuItem":
+            g.gtk_menu_shell_select_item(menu, item)
+            return True
+    return False
+
+
+def on_menu_alt_letter(parent_item, handler, keep, escape_to_parent=False,
+                       bar=None, top_menu=None):
     """Dans le menu ouvert de parent_item, Alt+lettre appelle handler(lettre) ;
-    s'il rend True, la touche est prise (sinon GTK la traite). Si
-    escape_to_parent (sous-menu), Échap remonte au menu du dessus, comme
-    Gauche, au lieu de refermer toute la barre. Le rappel est gardé sur keep
-    (la fenêtre), sinon Python le libérerait."""
+    s'il rend True, la touche est prise (sinon GTK la traite). Le rappel est
+    gardé sur keep (la fenêtre), sinon Python le libérerait.
+
+    Menu de la barre, `bar` donné (l'objet MenuKeys : bar_letter, bar_move,
+    close ; Phase 9 étape 9b1, docs/DESIGN.md § 9a) :
+    - en mode barre (aucun élément sélectionné), TOUTES les touches sont
+      prises ici : GTK passe les touches d'un menu sans élément sélectionné
+      à la barre, dont wx fait un EVT_CHAR_HOOK de la fenêtre (essai de 9b1
+      dans l'appli : les flèches jouaient les pads, Échap allait à la
+      fenêtre). Lettre seule → bar.bar_letter ; Gauche / Droite →
+      bar.bar_move(-1 / +1) ; Bas, Entrée → premier élément ; Haut → dernier ;
+      Échap, F10 → bar.close() ; toute autre touche (lettre sans menu,
+      chiffre, Tab, Ctrl+…) → bar.bell(), sauf les modificateurs seuls ;
+    - un élément sélectionné : Échap revient au mode barre (W3).
+    Sous-menu (escape_to_parent) : Échap remonte au menu du dessus, comme
+    Gauche, si l'on y est entré ; sinon (sous-menu ouvert par GTK seul)
+    retour au mode barre dans top_menu, le menu de la barre du dessus."""
     if not available():
         return
     g, _gl = _lib()
@@ -216,25 +296,70 @@ def on_menu_alt_letter(parent_item, handler, keep, escape_to_parent=False):
     if not sub:
         return
 
+    def _alt_letter(ev):
+        if not ev.state & GDK_MOD1_MASK or ev.state & (GDK_CONTROL_MASK | GDK_SHIFT_MASK):
+            return None
+        if not 0x61 <= ev.keyval <= 0x7a and not 0x41 <= ev.keyval <= 0x5a:
+            return None
+        return chr(ev.keyval)
+
+    def _bar_mode_key(ev, mods):
+        """Touche en mode barre ; toujours prise (1)."""
+        kv = ev.keyval
+        if is_modifier_key(kv):
+            return 1
+        alt_letter = _alt_letter(ev)
+        if alt_letter:
+            if not handler(alt_letter):
+                bar.bell()
+            return 1
+        if ev.state & (GDK_MOD1_MASK | GDK_CONTROL_MASK):
+            bar.bell()
+            return 1
+        if kv in (GDK_KEY_ESCAPE, GDK_KEY_F10) and not mods:
+            bar.close()
+        elif kv in (GDK_KEY_DOWN, GDK_KEY_KP_DOWN, GDK_KEY_RETURN, GDK_KEY_KP_ENTER):
+            g.gtk_menu_shell_select_first(sub, 1)
+        elif kv in (GDK_KEY_UP, GDK_KEY_KP_UP):
+            _select_last(sub)
+        elif kv in (GDK_KEY_LEFT, GDK_KEY_KP_LEFT, GDK_KEY_RIGHT, GDK_KEY_KP_RIGHT):
+            bar.bar_move(-1 if kv in (GDK_KEY_LEFT, GDK_KEY_KP_LEFT) else 1)
+        else:
+            letter = _letter(kv)
+            if letter:
+                bar.bar_letter(letter)
+            else:
+                bar.bell()
+        return 1
+
     def _cb(_widget, event, _data):
         try:
             ev = ctypes.cast(event, ctypes.POINTER(_GdkEventKey)).contents
-            # Seulement si l'on est ENTRÉ dans le sous-menu (un élément y est
-            # sélectionné) : GTK ouvre de lui-même, sans y entrer, le sous-menu
-            # de l'élément sélectionné (Audio, Midi), et lui envoie les touches ;
-            # remonter alors le rouvrait aussitôt, Échap ne fermait plus la
-            # barre (essais de 1b1) → laissé à GTK, qui ferme la barre
-            if escape_to_parent and ev.keyval == GDK_KEY_ESCAPE and not ev.state & (
-                    GDK_MOD1_MASK | GDK_CONTROL_MASK | GDK_SHIFT_MASK) \
-                    and g.gtk_widget_get_mapped(sub) \
-                    and g.gtk_menu_shell_get_selected_item(sub):
-                _gobject().g_signal_emit_by_name(sub, b"move-current", GTK_MENU_DIR_PARENT)
-                return 1
-            if not ev.state & GDK_MOD1_MASK or ev.state & (GDK_CONTROL_MASK | GDK_SHIFT_MASK):
+            mods = ev.state & (GDK_MOD1_MASK | GDK_CONTROL_MASK | GDK_SHIFT_MASK)
+            mapped = g.gtk_widget_get_mapped(sub)
+            entered = mapped and bool(g.gtk_menu_shell_get_selected_item(sub))
+            if bar is not None and mapped and not entered:
+                return _bar_mode_key(ev, mods)
+            if ev.keyval == GDK_KEY_ESCAPE and not mods and mapped:
+                if escape_to_parent:
+                    # Entré dans le sous-menu : remonter. Pas entré : GTK l'a
+                    # ouvert de lui-même (élément Audio, Réglages sélectionné)
+                    # et lui envoie les touches ; remonter le rouvrait aussitôt
+                    # (essais de 1b1) → retour au titre par le menu du dessus
+                    if entered:
+                        _gobject().g_signal_emit_by_name(sub, b"move-current",
+                                                         GTK_MENU_DIR_PARENT)
+                        return 1
+                    if top_menu:
+                        g.gtk_menu_shell_deselect(top_menu)
+                        return 1
+                    return 0
+                if entered:                         # retour au titre (W3)
+                    g.gtk_menu_shell_deselect(sub)
+                    return 1
                 return 0
-            if not 0x61 <= ev.keyval <= 0x7a and not 0x41 <= ev.keyval <= 0x5a:
-                return 0
-            return 1 if handler(chr(ev.keyval)) else 0
+            letter = _alt_letter(ev)
+            return 1 if letter and handler(letter) else 0
         except Exception:               # jamais d'exception à travers GTK
             return 0
 

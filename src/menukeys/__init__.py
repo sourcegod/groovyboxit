@@ -25,14 +25,21 @@
       reste seul à déclencher les commandes (pas de double déclenchement,
       rien dans les champs de saisie) ;
     - F10 et **Alt seul** (appuyé puis relâché sans autre touche ; pas
-      AltGr) ouvrent le premier menu ; Alt seul, menu ouvert, referme ;
-    - Alt+lettre ouvre son menu, aussi menu ouvert, son premier élément
-      sélectionné ; une lettre partagée ALTERNE entre ses menus (Alt+A :
-      Affichage, Aide, Affichage…) ;
+      AltGr) activent la barre comme sous Windows (« mode barre ») : premier
+      menu ouvert SANS élément sélectionné ; Gauche / Droite changent de
+      menu, Bas / Entrée (premier élément) et Haut (dernier) y entrent ;
+      une **lettre seule** ouvre son menu, toujours en mode barre (une
+      lettre partagée alterne) ; toute autre touche (lettre sans menu,
+      chiffre, Tab…) fait un bip (`bell`) ;
+      Alt seul, menu ouvert, referme ;
+    - Alt+lettre ouvre son menu en mode barre, aussi menu ouvert ; une
+      lettre partagée ALTERNE entre ses menus (Alt+A : Affichage, Aide,
+      Affichage…) ;
       `letters` donne une lettre à un menu dont le titre ne la contient pas,
       `taken` retire les lettres prises par les commandes de la fenêtre ;
-    - Échap dans un sous-menu où l'on est entré remonte d'un niveau ;
-      ailleurs, il ferme la barre ;
+    - Échap dans un sous-menu où l'on est entré remonte d'un niveau ; dans
+      un menu où un élément est sélectionné, il revient au mode barre ; en
+      mode barre, il ferme la barre ;
     - `dimmed` : éléments en gris mais sélectionnables et lus (un élément
       wx désactivé est sauté par GTK, le lecteur d'écran ne le lit jamais).
     Recettes d'accessibilité (dans la doc de GroovyboxIt) : garder au moins
@@ -71,8 +78,9 @@ def title_letter(label):
 class MenuKeys:
     """Clavier de la barre de menus d'une wx.Frame (voir le paquet)."""
 
-    def __init__(self, frame, accels=None, letters=None, taken=(), dimmed=()):
+    def __init__(self, frame, accels=None, letters=None, taken=(), dimmed=(), bell=None):
         self.frame = frame
+        self.bell = bell or wx.Bell
         self.bar = frame.GetMenuBar()
         self.accels = dict(accels or {})
         self.dimmed = set(dimmed)
@@ -99,19 +107,23 @@ class MenuKeys:
             letter = self.extra_letters.get(i)
             if letter and letter not in self.taken:
                 gtk_menu.add_mnemonic(bar, letter, bar_item)
-            self._decorate_menu(bar.GetMenu(i), bar_item, nested=False)
+            self._decorate_menu(bar.GetMenu(i), bar_item, top=gtk_menu.submenu(bar_item))
 
-    def _decorate_menu(self, menu, gtk_parent, nested):
+    def _decorate_menu(self, menu, gtk_parent, top, nested=False):
+        """top : GtkMenu du menu de la barre au-dessus (lui-même au premier
+        niveau)."""
         frame = self.frame
         gtk_menu.watch_alt(gtk_menu.submenu(gtk_parent), self.alt_state,
                            lambda: wx.CallAfter(self._alt_alone_in_menu), keep=frame)
         gtk_menu.on_menu_alt_letter(gtk_parent, self.open_menu, keep=frame,
-                                    escape_to_parent=nested)
+                                    escape_to_parent=nested,
+                                    bar=None if nested else self,
+                                    top_menu=top if nested else None)
         for item, gtk_item in zip(menu.GetMenuItems(), gtk_menu.menu_items(gtk_parent)):
             if item.GetId() in self.dimmed:
                 gtk_menu.set_dimmed(gtk_item)
             if item.GetSubMenu() is not None:
-                self._decorate_menu(item.GetSubMenu(), gtk_item, nested=True)
+                self._decorate_menu(item.GetSubMenu(), gtk_item, top, nested=True)
             elif item.GetId() in self.accels:
                 gtk_menu.set_accel_text(gtk_item, self.accels[item.GetId()])
 
@@ -133,14 +145,17 @@ class MenuKeys:
 
     # --- commandes ----------------------------------------------------
 
-    def open_menu(self, letter):
+    def open_menu(self, letter, select=False):
         """Ouvre le menu de Alt+lettre ; une lettre partagée ALTERNE entre ses
         menus (le suivant de celui qui est ouvert) ; False si ce n'est pas une
         lettre de menu de la fenêtre.
         L'alternance est faite ici, et chaque menu ouvert comme par F10
         (GroovyboxIt, Phase 9 étape 3b1, essai : l'alternance de GTK, menu
         ouvert, sélectionnait le titre suivant sans entrer dans son menu ;
-        Orca disait « Piste menu » et Bas partait dans la fenêtre)."""
+        Orca disait « Piste menu » et Bas partait dans la fenêtre).
+        Menu ouvert en mode barre, sans élément sélectionné (Phase 9 étape
+        9b1, essai de l'utilisateur : on reste sur le titre jusqu'à Bas /
+        Haut) ; select=True : premier élément sélectionné."""
         if not letter or letter.upper() not in self.letters:
             return False
         menus = sorted(i for i, l in self.menu_letters.items() if l == letter.upper())
@@ -148,11 +163,35 @@ class MenuKeys:
         index = menus[0]
         if opened and opened[0] in menus:
             index = menus[(menus.index(opened[0]) + 1) % len(menus)]
-        return gtk_menu.open_item(self.bar, index)
+        return self._open(index, select)
+
+    def _open(self, index, select):
+        done = gtk_menu.open_item(self.bar, index)
+        if done and not select:
+            gtk_menu.deselect(self.bar, index)
+        return done
 
     def open_first(self):
-        """Ouvre le premier menu (F10, Alt seul)."""
-        return gtk_menu.open_item(self.bar, 0) if self.bar else False
+        """Mode barre (F10, Alt seul ; Phase 9 étape 9b1) : premier menu
+        ouvert sans élément sélectionné, comme la barre de Windows."""
+        return self._open(0, select=False) if self.bar else False
+
+    def bar_letter(self, letter):
+        """Lettre seule en mode barre (W2) : son menu, toujours en mode barre
+        (une lettre partagée alterne) ; autre lettre → bip (W4). Toujours
+        prise."""
+        if not self.open_menu(letter):
+            self.bell()
+        return True
+
+    def bar_move(self, step):
+        """Gauche (-1) / Droite (+1) en mode barre : menu voisin, en boucle,
+        toujours en mode barre."""
+        opened = self.open_menus()
+        count = self.bar.GetMenuCount() if self.bar else 0
+        if not opened or not count:
+            return False
+        return self._open((opened[0] + step) % count, select=False)
 
     def close(self):
         gtk_menu.close(self.bar)
@@ -173,14 +212,15 @@ class MenuKeys:
         return False
 
 
-def enable(frame, accels=None, letters=None, taken=(), dimmed=()):
+def enable(frame, accels=None, letters=None, taken=(), dimmed=(), bell=None):
     """Donne à la barre de menus de frame (déjà posée) le clavier du paquet ;
     rend l'objet MenuKeys, gardé aussi sur frame._menukeys.
     accels : {id d'élément wx : « Ctrl+S »} — raccourcis affichés ;
     letters : {indice de menu : lettre} — lettres absentes des titres ;
     taken : lettres prises par les commandes Alt+lettre de la fenêtre ;
     dimmed : ids d'éléments affichés en gris mais sélectionnables et lus
-    (GTK saute les éléments désactivés : le lecteur d'écran ne les lit pas)."""
-    mk = MenuKeys(frame, accels, letters, taken, dimmed)
+    (GTK saute les éléments désactivés : le lecteur d'écran ne les lit pas) ;
+    bell : bip d'une lettre sans menu en mode barre (défaut wx.Bell)."""
+    mk = MenuKeys(frame, accels, letters, taken, dimmed, bell)
     frame._menukeys = mk
     return mk

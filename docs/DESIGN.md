@@ -18301,3 +18301,41 @@ essai de l'utilisateur.
 Paires implémentation → tests ; essai de l'utilisateur avec Orca avant
 chaque commit d'implémentation (9b1 sur la démonstration, 9d1 dans
 l'appli) ; `9b2`… pour un commit imprévu.
+
+**9b1 — mode barre dans `src/menukeys/` (2026-11-30).** `open_first`
+(Alt seul, F10) ouvre le premier menu puis `gtk_menu.deselect` : mode
+barre. `open_menu(lettre, select=False)` : Alt+lettre et lettre seule
+ouvrent leur menu en mode barre (alternance des lettres partagées
+inchangée). `bar_letter` (lettre seule ; sans menu → `bell`), `bar_move`
+(Gauche / Droite, en boucle). `gtk_menu.on_menu_alt_letter(…, bar=,
+top_menu=)` : en mode barre, le rappel du menu prend TOUTES les touches —
+Bas / Entrée → `gtk_menu_shell_select_first`, Haut → `_select_last`
+(dernier élément visible, sensible, hors séparateur), Échap / F10 →
+fermeture, toute autre touche → bip, sauf les modificateurs seuls
+(`is_modifier_key`) ; un élément sélectionné : Échap revient au titre ;
+sous-menu non entré : Échap revient au titre du menu du dessus.
+`enable(…, bell=None)` (`wx.Bell` par défaut) ; la démonstration écrit
+aussi « Bip : pas de menu pour cette lettre » dans sa barre d'état.
+
+Essais de l'utilisateur (Orca), trois tours :
+- 1er : Orca lit « Fichier, Menu 1/6 » en mode barre. Demandes : la
+  lettre seule (W2) et Alt+lettre (W5) restent sur le titre jusqu'à Haut /
+  Bas → **W2 et W5 révisés** : toujours le mode barre, premier élément
+  jamais sélectionné d'office. Défaut dans l'appli : Gauche / Droite
+  jouaient les pads.
+- Cause (reproduite sous Xvfb dans la vraie fenêtre) : un menu sans
+  élément sélectionné, ouvert alors qu'un autre l'était, passe ses
+  touches à la barre (`GtkMenuShell`), dont wx fait un EVT_CHAR_HOOK de la
+  fenêtre (objet de l'événement : la `wx.MenuBar`) ; la démonstration les
+  laissait passer, l'appli les prend (pads, Échap). GTK, de plus,
+  sélectionnait ou non le premier élément du menu voisin selon le moment ;
+  « move-selected » sans élément sélectionné le faisait planter (Haut) →
+  toutes les touches du mode barre traitées par menukeys.
+- 2e : tout concluant ; demande : un bip aussi pour les autres touches
+  (chiffre, Tab) → **W4 étendu**.
+- 3e : bip concluant ; **l'appli garde le bip système** (pas de
+  `ui_beep` : 9d1 se réduit à l'aide F1 et à SPECS).
+
+Un test rouge à ce commit, attendu : `test_alternating_menu_has_its_first_item_and_the_keyboard`
+(premier élément sélectionné par Alt+lettre, W5 d'avant) — corrigé en 9c1.
+Avancé : 5296 + 191 (1 rouge) + 28.
