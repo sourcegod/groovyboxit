@@ -27,6 +27,7 @@ import pytest
 import wx
 
 import menukeys
+from gtk_keys import send_real_key
 from menukeys import gtk_menu, keys
 from menukeys.gtk_menu import (AltState, GDK_FOCUS_CHANGE, GDK_KEY_PRESS,
                                GDK_KEY_RELEASE, GDK_MOD1_MASK, GDK_CONTROL_MASK,
@@ -670,8 +671,8 @@ def test_demo_keyboard_and_menu_commands(demo, monkeypatch):
 
 # ----------------------------------------------------------------------
 # Mode barre (Phase 9 étape 9c1, tests de 9b1, docs/DESIGN.md § 9a) :
-# touches avec leur code matériel et le clavier du siège — sans eux, GTK
-# ignore ses raccourcis de menu (flèches, Entrée)
+# touches avec leur code matériel et le clavier du siège (gtk_keys) — sans
+# eux, GTK ignore ses raccourcis de menu (flèches, Entrée)
 # ----------------------------------------------------------------------
 
 LEFT, UP, RIGHT, DOWN = 0xff51, 0xff52, 0xff53, 0xff54
@@ -679,67 +680,13 @@ RETURN, KP_ENTER, F10, TAB, SHIFT_L = 0xff0d, 0xff8d, 0xffc7, 0xff09, 0xffe1
 KP_LEFT, KP_RIGHT, KP_UP, KP_DOWN = 0xff96, 0xff98, 0xff97, 0xff99
 
 
-class _FullKey(ctypes.Structure):
-    _fields_ = [("type", ctypes.c_int), ("window", ctypes.c_void_p),
-                ("send_event", ctypes.c_int8), ("time", ctypes.c_uint32),
-                ("state", ctypes.c_uint), ("keyval", ctypes.c_uint),
-                ("length", ctypes.c_int), ("string", ctypes.c_char_p),
-                ("hardware_keycode", ctypes.c_uint16), ("group", ctypes.c_uint8)]
-
-
-class _KeymapKey(ctypes.Structure):
-    _fields_ = [("keycode", ctypes.c_uint), ("group", ctypes.c_int), ("level", ctypes.c_int)]
-
-
-def _gdk():
-    V = ctypes.c_void_p
-    gdk = ctypes.CDLL("libgdk-3.so.0")
-    gdk.gdk_event_new.restype = V
-    gdk.gdk_event_new.argtypes = [ctypes.c_int]
-    gdk.gdk_event_free.argtypes = [V]
-    gdk.gdk_event_set_device.argtypes = [V, V]
-    gdk.gdk_keymap_get_default.restype = V
-    gdk.gdk_keymap_get_entries_for_keyval.argtypes = [
-        V, ctypes.c_uint, ctypes.POINTER(ctypes.POINTER(_KeymapKey)),
-        ctypes.POINTER(ctypes.c_int)]
-    gdk.gdk_display_get_default.restype = V
-    gdk.gdk_display_get_default_seat.restype = V
-    gdk.gdk_display_get_default_seat.argtypes = [V]
-    gdk.gdk_seat_get_keyboard.restype = V
-    gdk.gdk_seat_get_keyboard.argtypes = [V]
-    return gdk
-
-
-def _real_send(widget, etype, keyval, state=0):
-    """Comme _send, avec le code matériel de la touche et le clavier."""
-    g, gdk = _lib(), _gdk()
-    gobj = ctypes.CDLL("libgobject-2.0.so.0")
-    gobj.g_object_ref.restype = ctypes.c_void_p
-    gobj.g_object_ref.argtypes = [ctypes.c_void_p]
-    event = gdk.gdk_event_new(etype)
-    ev = ctypes.cast(event, ctypes.POINTER(_FullKey)).contents
-    ev.keyval, ev.state = keyval, state
-    entries, n = ctypes.POINTER(_KeymapKey)(), ctypes.c_int()
-    gdk.gdk_keymap_get_entries_for_keyval(gdk.gdk_keymap_get_default(), keyval,
-                                          ctypes.byref(entries), ctypes.byref(n))
-    if n.value:
-        ev.hardware_keycode = entries[0].keycode
-    ev.window = gobj.g_object_ref(g.gtk_widget_get_window(widget))
-    seat = gdk.gdk_display_get_default_seat(gdk.gdk_display_get_default())
-    gdk.gdk_event_set_device(event, gdk.gdk_seat_get_keyboard(seat))
-    try:
-        return g.gtk_widget_event(widget, event)
-    finally:
-        gdk.gdk_event_free(event)
-
-
 def _key(frame, keyval, state=0):
     """Appui et relâchement envoyés au menu ouvert (qui a le clavier), ou à
     la fenêtre ; rend ce que le rappel de l'appui a répondu."""
     opened = frame.keys.open_menus()
     widget = _menu_of(frame, opened[0]) if opened else gtk_menu.toplevel(frame.GetMenuBar())
-    taken = _real_send(widget, GDK_KEY_PRESS, keyval, state)
-    _real_send(widget, GDK_KEY_RELEASE, keyval, state)
+    taken = send_real_key(widget, GDK_KEY_PRESS, keyval, state)
+    send_real_key(widget, GDK_KEY_RELEASE, keyval, state)
     _pump()
     return taken
 

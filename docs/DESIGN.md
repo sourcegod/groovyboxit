@@ -18362,3 +18362,19 @@ fermeture) ; Alt+lettre ouvre son menu sur son titre. SPECS : paragraphe
 arborescence de `menukeys`. Essai de l'utilisateur (aide F1 dans
 l'appli) : concluant. Tests de l'appli en 9e1 (vraie fenêtre principale :
 aucune touche du mode barre au clavier de la fenêtre).
+
+**9e1 — tests dans l'appli (2026-11-30).** `tests/gtk_keys.py` (nouveau,
+utilitaire) : `send_real_key`, touches avec code matériel et clavier du
+siège, tiré de `test_menukeys.py` et partagé avec `test_menu_bar.py`.
+`test_menu_bar.py` (111 tests, +4, 2 renommés) : dans la vraie fenêtre
+principale, mode barre par F10 (son vrai clavier), focus tenu pour la
+principale ; une suite Shift, e, Droite, Gauche, Gauche, w, 1, Tab, q, a,
+a, Bas, Échap, Haut, Échap, Échap : menus et titres attendus, trois bips,
+AUCUNE touche au `KeyManager` (le défaut des pads de 9b1) ; Alt+P sur le
+titre puis F10 ferme ; Bas puis « c » lance Aide clavier. Échap d'un
+sous-menu non entré : retour au titre de Traitement ; Échap en mode
+barre : fermeture. Mutations : 5 détectées sur 6 (prise des touches du
+mode barre, modificateurs passés à la fenêtre — détectée après l'ajout
+de Shift à la suite —, touche à bip passée à la fenêtre, F10, Alt+lettre
+sur le titre) ; survivante : Échap d'un sous-menu non entré (équivalente,
+§ 9c1). Aucun défaut trouvé. Avancé : 5296 + 243 + 28, code 0.

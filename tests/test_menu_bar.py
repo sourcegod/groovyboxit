@@ -645,22 +645,28 @@ def test_escape_in_an_entered_submenu_goes_up(bar, emitted):
 
 
 @pytest.mark.gui
-def test_escape_in_a_submenu_not_entered_is_left_to_gtk(bar, emitted):
+def test_escape_in_a_submenu_not_entered_goes_back_to_the_title(bar, emitted):
     """GTK ouvre de lui-même le sous-menu de l'élément sélectionné, sans y
-    entrer : Échap doit fermer la barre, pas remonter (essais de 1b1)."""
+    entrer : Échap ne remonte pas (essais de 1b1, le sous-menu se rouvrait)
+    mais revient au titre du menu de la barre (Phase 9 étape 9b1, W3)."""
     frame, mb = bar
     _treat, midi = _open_midi_submenu(frame, mb)
-    _send_key(midi, gtk_menu.GDK_KEY_ESCAPE)
+    assert _send_key(midi, gtk_menu.GDK_KEY_ESCAPE)
     assert emitted == []
+    treat = TITLES.index("Traitement")
+    assert gtk_menu.open_menus(mb) == [treat] and gtk_menu.selected(mb, treat) is None
 
 
 @pytest.mark.gui
-def test_escape_in_a_menu_of_the_bar_is_left_to_gtk(bar, emitted):
+def test_escape_in_bar_mode_closes_the_bar(bar, emitted):
+    """Alt+E ouvre Edition sur son titre (mode barre, 9b1) : Échap ferme."""
     frame, mb = bar
     menu_bar.open_menu(frame, "e")
     _yield()
-    _send_key(_submenu(gtk_menu.bar_items(mb)[1]), gtk_menu.GDK_KEY_ESCAPE)
-    assert emitted == []
+    assert gtk_menu.selected(mb, 1) is None
+    assert _send_key(_submenu(gtk_menu.bar_items(mb)[1]), gtk_menu.GDK_KEY_ESCAPE)
+    _yield()
+    assert emitted == [] and gtk_menu.open_menus(mb) == []
 
 
 
@@ -1119,6 +1125,109 @@ def test_main_window_bar_and_real_keyboard_path(real, monkeypatch):
         assert gtk_menu.open_menus(mb) == [0]
         gtk_menu.close(mb)
         _yield()
+
+
+LEFT, UP, RIGHT, DOWN, TAB, ESC, F10, SHIFT = (
+    0xff51, 0xff52, 0xff53, 0xff54, 0xff09, 0xff1b, 0xffc7, 0xffe1)
+
+
+@pytest.fixture
+def bar_mode(real, monkeypatch):
+    """La vraie fenêtre principale, sa barre en mode barre par F10 (son vrai
+    clavier) ; touches arrivées à son KeyManager et bips relevés. Le focus
+    est tenu pour la principale (l'éditeur et Songs du module l'ont pris),
+    sinon _on_char_hook laisserait passer les touches sans les voir."""
+    if not gtk_menu.available():
+        pytest.skip("GTK seulement")
+    monkeypatch.setattr(wx, "CallAfter", main_thread_call_after())
+    monkeypatch.setattr(wx.Window, "FindFocus", staticmethod(lambda: None))
+    win = real
+    mb = win.GetMenuBar()
+    win.Show()
+    _yield(10)
+    win._key_manager.handle(_hook(wx.WXK_F10, 0))
+    _yield()
+    seen, bells = [], []
+    orig = win._key_manager.handle
+    monkeypatch.setattr(win._key_manager, "handle",
+                        lambda evt: (seen.append(evt.GetKeyCode()), orig(evt)))
+    monkeypatch.setattr(win._menukeys, "bell", lambda: bells.append(1))
+    win.seen, win.bells = seen, bells
+    yield win
+    gtk_menu.close(mb)
+    _yield()
+
+
+def _real_key(win, keyval, state=0):
+    """Touche (avec code matériel) envoyée au menu ouvert, qui a le clavier."""
+    from gtk_keys import send_real_key
+    mb = win.GetMenuBar()
+    opened = gtk_menu.open_menus(mb)
+    widget = _submenu(gtk_menu.bar_items(mb)[opened[0]]) if opened else gtk_menu.toplevel(mb)
+    taken = send_real_key(widget, 8, keyval, state)
+    send_real_key(widget, 9, keyval, state)
+    _yield()
+    return taken
+
+
+def _state(win):
+    mb = win.GetMenuBar()
+    opened = gtk_menu.open_menus(mb)
+    return (TITLES[opened[0]], gtk_menu.selected(mb, opened[0])) if opened else None
+
+
+@pytest.mark.gui
+def test_main_window_f10_opens_the_bar_mode(bar_mode):
+    assert _state(bar_mode) == ("Fichier", None)
+
+
+@pytest.mark.gui
+def test_main_window_bar_mode_keys_never_reach_its_keyboard(bar_mode):
+    """Essai de 9b1 : en mode barre, un menu ouvert alors qu'un autre l'était
+    passait ses touches à la barre, et wx au clavier de la fenêtre — les
+    flèches jouaient les pads, Échap allait à la fenêtre."""
+    win = bar_mode
+    seq = []
+    for keyval in (SHIFT, ord("e"), RIGHT, LEFT, LEFT, ord("w"), ord("1"), TAB, ord("q"),
+                   ord("a"), ord("a"), DOWN, ESC, UP, ESC, ESC):
+        assert _real_key(win, keyval)
+        seq.append(_state(win))
+    assert seq == [("Fichier", None), ("Edition", None), ("Transport", None), ("Edition", None),
+                   ("Fichier", None), ("Fenêtres", None),
+                   ("Fenêtres", None), ("Fenêtres", None), ("Fenêtres", None),   # bips
+                   ("Affichage", None), ("Aide", None), ("Aide", "Aide clavier"),
+                   ("Aide", None), ("Aide", "À propos de GroovyboxIt"), ("Aide", None), None]
+    assert win.seen == []
+    assert win.bells == [1, 1, 1]
+
+
+@pytest.mark.gui
+def test_main_window_alt_letter_stays_on_the_title(bar_mode):
+    win = bar_mode
+    gtk_menu.close(win.GetMenuBar())
+    _yield()
+    win._key_manager.handle(_hook(ord("P"), alt=True))      # vrai clavier : Alt+P
+    _yield()
+    assert _state(win) == ("Pattern", None)
+    assert _real_key(win, F10)                              # barre active : fermée
+    assert _state(win) is None
+
+
+@pytest.mark.gui
+def test_main_window_down_then_items_run_by_their_letter(bar_mode, monkeypatch):
+    """Une fois dans le menu, les lettres sont celles des éléments : Bas
+    entre dans Aide, « c » choisit Aide clavier, par le vrai chemin."""
+    win = bar_mode
+    shown = []
+    monkeypatch.setattr(win, "_menu_help", lambda: shown.append(1))   # pas de vraie boîte
+    _real_key(win, ord("a"))
+    _real_key(win, ord("a"))
+    _real_key(win, DOWN)
+    assert _state(win) == ("Aide", "Aide clavier")
+    _real_key(win, ord("c"))
+    _yield(10)
+    assert _state(win) is None
+    assert shown == [1] and win.bells == []
 
 
 @pytest.mark.gui
