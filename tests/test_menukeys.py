@@ -29,7 +29,8 @@ import wx
 import menukeys
 from menukeys import gtk_menu, keys
 from menukeys.gtk_menu import (AltState, GDK_FOCUS_CHANGE, GDK_KEY_PRESS,
-                               GDK_KEY_RELEASE, GDK_MOD1_MASK, GDK_CONTROL_MASK)
+                               GDK_KEY_RELEASE, GDK_MOD1_MASK, GDK_CONTROL_MASK,
+                               GDK_SHIFT_MASK)
 
 # Vrais menus GTK : à part au niveau Avancé, seuls et en série (Phase 9 étape 6g4)
 pytestmark = pytest.mark.gtk_menus
@@ -535,11 +536,12 @@ def _selected_and_grab(frame, index):
 
 
 @pytest.mark.gui
-def test_alternating_menu_has_its_first_item_and_the_keyboard(demo):
+def test_alternating_menu_stays_on_its_title_with_the_keyboard(demo):
     """Essai de GroovyboxIt 3b1 : l'alternance de GTK, menu ouvert,
-    sélectionnait le titre suivant sans entrer dans son menu (Orca « Piste
-    menu », Bas partait dans la fenêtre) ; chaque menu doit avoir son premier
-    élément sélectionné et prendre le clavier (grab)."""
+    sélectionnait le titre suivant sans prendre le clavier (Orca « Piste
+    menu », Bas partait dans la fenêtre) ; chaque menu doit prendre le
+    clavier (grab). Depuis 9b1 (essai de l'utilisateur), Alt+lettre reste
+    sur le titre : aucun élément sélectionné (mode barre)."""
     demo.keys.open_menu("a")
     _pump()
     seen = [_selected_and_grab(demo, 2)]
@@ -549,7 +551,7 @@ def test_alternating_menu_has_its_first_item_and_the_keyboard(demo):
         _pump()
         assert demo.keys.open_menus() == [index]
         seen.append(_selected_and_grab(demo, index))
-    assert seen == [("Grille", True), ("À propos", True), ("Grille", True), ("À propos", True)]
+    assert seen == [(None, True)] * 4
 
 
 def test_enable_keeps_the_dimmed_ids(no_gtk):
@@ -639,8 +641,11 @@ def emitted(monkeypatch):
 @pytest.mark.gui
 def test_escape_goes_up_only_from_an_entered_submenu(demo, emitted):
     sub = _open_reglages(demo)
-    _send(sub, GDK_KEY_PRESS, ESC)                            # pas entré : laissé à GTK
+    assert _send(sub, GDK_KEY_PRESS, ESC)                     # pas entré : retour au titre
     assert emitted == []
+    outils = TITLES.index("Outils")
+    assert demo.keys.open_menus() == [outils]
+    assert gtk_menu.selected(demo.GetMenuBar(), outils) is None
     demo.keys.close()
     _pump()
     sub = _open_reglages(demo)
@@ -661,3 +666,352 @@ def test_demo_keyboard_and_menu_commands(demo, monkeypatch):
     evt.SetEventObject(demo)
     demo.ProcessEvent(evt)
     assert demo.GetStatusBar().GetStatusText() == "Enregistrer"
+
+
+# ----------------------------------------------------------------------
+# Mode barre (Phase 9 étape 9c1, tests de 9b1, docs/DESIGN.md § 9a) :
+# touches avec leur code matériel et le clavier du siège — sans eux, GTK
+# ignore ses raccourcis de menu (flèches, Entrée)
+# ----------------------------------------------------------------------
+
+LEFT, UP, RIGHT, DOWN = 0xff51, 0xff52, 0xff53, 0xff54
+RETURN, KP_ENTER, F10, TAB, SHIFT_L = 0xff0d, 0xff8d, 0xffc7, 0xff09, 0xffe1
+KP_LEFT, KP_RIGHT, KP_UP, KP_DOWN = 0xff96, 0xff98, 0xff97, 0xff99
+
+
+class _FullKey(ctypes.Structure):
+    _fields_ = [("type", ctypes.c_int), ("window", ctypes.c_void_p),
+                ("send_event", ctypes.c_int8), ("time", ctypes.c_uint32),
+                ("state", ctypes.c_uint), ("keyval", ctypes.c_uint),
+                ("length", ctypes.c_int), ("string", ctypes.c_char_p),
+                ("hardware_keycode", ctypes.c_uint16), ("group", ctypes.c_uint8)]
+
+
+class _KeymapKey(ctypes.Structure):
+    _fields_ = [("keycode", ctypes.c_uint), ("group", ctypes.c_int), ("level", ctypes.c_int)]
+
+
+def _gdk():
+    V = ctypes.c_void_p
+    gdk = ctypes.CDLL("libgdk-3.so.0")
+    gdk.gdk_event_new.restype = V
+    gdk.gdk_event_new.argtypes = [ctypes.c_int]
+    gdk.gdk_event_free.argtypes = [V]
+    gdk.gdk_event_set_device.argtypes = [V, V]
+    gdk.gdk_keymap_get_default.restype = V
+    gdk.gdk_keymap_get_entries_for_keyval.argtypes = [
+        V, ctypes.c_uint, ctypes.POINTER(ctypes.POINTER(_KeymapKey)),
+        ctypes.POINTER(ctypes.c_int)]
+    gdk.gdk_display_get_default.restype = V
+    gdk.gdk_display_get_default_seat.restype = V
+    gdk.gdk_display_get_default_seat.argtypes = [V]
+    gdk.gdk_seat_get_keyboard.restype = V
+    gdk.gdk_seat_get_keyboard.argtypes = [V]
+    return gdk
+
+
+def _real_send(widget, etype, keyval, state=0):
+    """Comme _send, avec le code matériel de la touche et le clavier."""
+    g, gdk = _lib(), _gdk()
+    gobj = ctypes.CDLL("libgobject-2.0.so.0")
+    gobj.g_object_ref.restype = ctypes.c_void_p
+    gobj.g_object_ref.argtypes = [ctypes.c_void_p]
+    event = gdk.gdk_event_new(etype)
+    ev = ctypes.cast(event, ctypes.POINTER(_FullKey)).contents
+    ev.keyval, ev.state = keyval, state
+    entries, n = ctypes.POINTER(_KeymapKey)(), ctypes.c_int()
+    gdk.gdk_keymap_get_entries_for_keyval(gdk.gdk_keymap_get_default(), keyval,
+                                          ctypes.byref(entries), ctypes.byref(n))
+    if n.value:
+        ev.hardware_keycode = entries[0].keycode
+    ev.window = gobj.g_object_ref(g.gtk_widget_get_window(widget))
+    seat = gdk.gdk_display_get_default_seat(gdk.gdk_display_get_default())
+    gdk.gdk_event_set_device(event, gdk.gdk_seat_get_keyboard(seat))
+    try:
+        return g.gtk_widget_event(widget, event)
+    finally:
+        gdk.gdk_event_free(event)
+
+
+def _key(frame, keyval, state=0):
+    """Appui et relâchement envoyés au menu ouvert (qui a le clavier), ou à
+    la fenêtre ; rend ce que le rappel de l'appui a répondu."""
+    opened = frame.keys.open_menus()
+    widget = _menu_of(frame, opened[0]) if opened else gtk_menu.toplevel(frame.GetMenuBar())
+    taken = _real_send(widget, GDK_KEY_PRESS, keyval, state)
+    _real_send(widget, GDK_KEY_RELEASE, keyval, state)
+    _pump()
+    return taken
+
+
+def _where(frame):
+    """(menu ouvert, élément sélectionné, le menu a le clavier) ; None fermé."""
+    opened = frame.keys.open_menus()
+    if not opened:
+        return None
+    label, grab = _selected_and_grab(frame, opened[0])
+    return TITLES[opened[0]], label, grab
+
+
+@pytest.fixture
+def bar(demo, monkeypatch):
+    """La démonstration en mode barre (Alt seul) ; bips comptés ; touches
+    arrivées au clavier de la fenêtre (EVT_CHAR_HOOK) relevées."""
+    bells, hooked = [], []
+    monkeypatch.setattr(demo.keys, "bell", lambda: bells.append(1))
+
+    def spy(evt):
+        hooked.append(evt.GetKeyCode())
+        evt.Skip()
+    demo.Bind(wx.EVT_CHAR_HOOK, spy)
+    _alt_alone(gtk_menu.toplevel(demo.GetMenuBar()))
+    demo.bells, demo.hooked = bells, hooked
+    yield demo
+    demo.Unbind(wx.EVT_CHAR_HOOK, handler=spy)
+
+
+@pytest.mark.gui
+def test_alt_alone_opens_the_bar_mode(bar):
+    assert _where(bar) == ("Fichier", None, True)
+
+
+@pytest.mark.gui
+def test_f10_opens_the_bar_mode(demo):
+    assert demo.keys.handle_key(keys.key_event("F10"))
+    _pump()
+    assert _where(demo) == ("Fichier", None, True)
+
+
+@pytest.mark.gui
+def test_alt_letter_menu_closed_stays_on_the_title(demo):
+    assert demo.keys.handle_key(keys.key_event("Alt+E"))
+    _pump()
+    assert _where(demo) == ("Edition", None, True)
+
+
+@pytest.mark.gui
+@pytest.mark.parametrize("letter, state, title", [
+    (ord("e"), 0, "Edition"), (ord("E"), GDK_SHIFT_MASK, "Edition"),
+    (ord("o"), 0, "Outils"),
+    (ord("w"), 0, "Fenêtre"),                 # lettre absente du titre (letters)
+])
+def test_plain_letter_opens_its_menu_on_the_title(bar, letter, state, title):
+    assert _key(bar, letter, state)
+    assert _where(bar) == (title, None, True)
+    assert bar.bells == [] and bar.hooked == []
+
+
+@pytest.mark.gui
+def test_shared_plain_letter_alternates_in_bar_mode(bar):
+    seen = []
+    for _ in range(3):
+        _key(bar, ord("a"))
+        seen.append(_where(bar))
+    assert seen == [("Affichage", None, True), ("Aide", None, True), ("Affichage", None, True)]
+
+
+@pytest.mark.gui
+def test_alt_letter_in_bar_mode(bar):
+    assert _key(bar, ord("e"), GDK_MOD1_MASK)
+    assert _where(bar) == ("Edition", None, True)
+
+
+@pytest.mark.gui
+@pytest.mark.parametrize("keyval, state", [
+    (ord("q"), 0), (ord("z"), 0), (ord("1"), 0), (TAB, 0), (0xff50, 0),   # Origine
+    (ord("q"), GDK_MOD1_MASK),                # Alt+lettre sans menu
+    (ord("s"), GDK_CONTROL_MASK),             # Ctrl+S : raccourci non déclenché
+    (F4, 0),
+])
+def test_other_keys_beep_and_change_nothing(bar, keyval, state):
+    bar.SetStatusText("")
+    assert _key(bar, keyval, state)
+    assert bar.bells == [1]
+    assert _where(bar) == ("Fichier", None, True)
+    assert bar.hooked == []
+    assert not bar.GetStatusBar().GetStatusText()          # pas d'« Enregistrer (clavier) »
+
+
+@pytest.mark.gui
+@pytest.mark.parametrize("keyval", [SHIFT_L, 0xffe3, ALTGR, 0xff7f])   # Shift, Ctrl, AltGr, Verr. Num
+def test_lone_modifiers_do_not_beep(bar, keyval):
+    assert _key(bar, keyval)
+    assert bar.bells == []
+    assert _where(bar) == ("Fichier", None, True)
+
+
+@pytest.mark.gui
+def test_left_right_change_menu_in_bar_mode(bar):
+    seen = []
+    for keyval in (RIGHT, RIGHT, LEFT, LEFT, LEFT, KP_RIGHT, KP_LEFT):
+        assert _key(bar, keyval)
+        seen.append(_where(bar)[:2])
+    assert seen == [("Edition", None), ("Affichage", None), ("Edition", None),
+                    ("Fichier", None), ("Aide", None),        # en boucle
+                    ("Fichier", None), ("Aide", None)]
+    assert bar.hooked == []
+
+
+@pytest.mark.gui
+def test_left_right_after_a_letter(bar):
+    """Menu ouvert alors qu'un autre l'était : GTK passait ses touches à la
+    barre puis à la fenêtre (essai de 9b1 : les pads jouaient)."""
+    _key(bar, ord("e"))
+    _key(bar, RIGHT)
+    assert _where(bar) == ("Affichage", None, True)
+    _key(bar, DOWN)
+    assert _where(bar) == ("Affichage", "Grille", True)
+    assert bar.hooked == []
+
+
+@pytest.mark.gui
+@pytest.mark.parametrize("keyval", [DOWN, KP_DOWN, RETURN, KP_ENTER])
+def test_down_and_enter_select_the_first_item(bar, keyval):
+    _key(bar, ord("e"))
+    assert _key(bar, keyval)
+    assert _where(bar) == ("Edition", "Annuler", True)
+    _key(bar, DOWN)                                          # puis GTK
+    assert _where(bar) == ("Edition", "Refaire", True)
+    assert bar.hooked == []
+
+
+@pytest.mark.gui
+@pytest.mark.parametrize("keyval", [UP, KP_UP])
+def test_up_selects_the_last_item(bar, keyval):
+    assert _key(bar, keyval)
+    assert _where(bar) == ("Fichier", "Quitter", True)       # séparateur sauté
+    bar.keys.close()
+    _pump()
+    _alt_alone(gtk_menu.toplevel(bar.GetMenuBar()))
+    _key(bar, ord("e"))
+    _key(bar, keyval)                                         # « move-selected » plantait GTK
+    assert _where(bar) == ("Edition", "Refaire", True)
+
+
+@pytest.mark.gui
+def test_letters_are_the_items_once_inside(bar):
+    _key(bar, DOWN)
+    bar.SetStatusText("")
+    _key(bar, ord("e"))                                       # Enregistrer
+    assert _where(bar) is None
+    assert bar.GetStatusBar().GetStatusText() == "Enregistrer"
+    assert bar.bells == []
+
+
+@pytest.mark.gui
+def test_escape_goes_back_to_the_title_then_closes(bar):
+    _key(bar, ord("e"))
+    _key(bar, DOWN)
+    assert _key(bar, ESC)
+    assert _where(bar) == ("Edition", None, True)
+    assert _key(bar, ESC)
+    assert _where(bar) is None
+    assert bar.hooked == []                                   # Échap jamais à la fenêtre
+
+
+@pytest.mark.gui
+def test_f10_in_bar_mode_closes(bar):
+    _key(bar, RIGHT)
+    assert _key(bar, F10)
+    assert _where(bar) is None
+
+
+@pytest.mark.gui
+def test_alt_alone_in_bar_mode_closes(bar):
+    _key(bar, ord("e"))
+    _alt_alone(_menu_of(bar, TITLES.index("Edition")))
+    assert _where(bar) is None
+
+
+@pytest.mark.gui
+def test_select_last_skips_disabled_and_separators():
+    if not gtk_menu.available():
+        pytest.skip("GTK seulement")
+    frame = wx.Frame(None)
+    bar, menu = wx.MenuBar(), wx.Menu()
+    menu.Append(wx.ID_ANY, "&Un")
+    menu.Append(wx.ID_ANY, "&Deux")
+    menu.AppendSeparator()
+    menu.Append(wx.ID_ANY, "&Trois").Enable(False)
+    bar.Append(menu, "&Menu")
+    frame.SetMenuBar(bar)
+    try:
+        mk = menukeys.enable(frame)
+        frame.Show()
+        _pump(10)
+        mk.open_first()
+        _pump()
+        assert gtk_menu.selected(bar, 0) is None
+        assert gtk_menu._select_last(gtk_menu.submenu(gtk_menu.bar_items(bar)[0]))
+        assert gtk_menu.selected(bar, 0) == "Deux"
+        mk.close()
+    finally:
+        frame.Destroy()
+        _pump(5)
+
+
+# ----------------------------------------------------------------------
+# Mode barre sans GTK
+# ----------------------------------------------------------------------
+
+def test_is_modifier_key():
+    for keyval in (0xffe1, 0xffe2, 0xffe3, 0xffe5, 0xffe9, 0xffea, 0xffeb, 0xffee,
+                   0xfe03, 0xff7f):
+        assert gtk_menu.is_modifier_key(keyval)
+    for keyval in (ord("a"), ord("1"), TAB, ESC, RETURN, F10, LEFT, 0xffe0, 0xffef):
+        assert not gtk_menu.is_modifier_key(keyval)
+
+
+@pytest.mark.parametrize("keyval, letter", [
+    (ord("a"), "a"), (ord("Z"), "Z"), (0xe9, "é"), (ord("1"), None), (0x20, None),
+    (0xd7, None), (LEFT, None), (0x100, None)])
+def test_letter_of_keyval(keyval, letter):
+    assert gtk_menu._letter(keyval) == letter
+
+
+def test_enable_bell_default_and_given(no_gtk):
+    assert menukeys.enable(_Frame()).bell is wx.Bell
+    beep = lambda: None                                       # noqa: E731
+    assert menukeys.enable(_Frame(), bell=beep).bell is beep
+
+
+@pytest.fixture
+def opened(no_gtk, monkeypatch):
+    """MenuKeys sans GTK ; ouvertures (indice, sélection) relevées."""
+    mk = menukeys.enable(_Frame(), letters={3: "W"}, taken="E")
+    calls, bells, now = [], [], []
+    monkeypatch.setattr(gtk_menu, "open_item", lambda bar, i: calls.append(("open", i)) or True)
+    monkeypatch.setattr(gtk_menu, "deselect", lambda bar, i: calls.append(("deselect", i)) or True)
+    monkeypatch.setattr(mk, "open_menus", lambda: now)
+    mk.bell = lambda: bells.append(1)
+    return mk, calls, bells, now
+
+
+def test_open_menu_and_open_first_in_bar_mode(opened):
+    mk, calls, _bells, _now = opened
+    assert mk.open_first() and mk.open_menu("f")
+    assert calls == [("open", 0), ("deselect", 0), ("open", 0), ("deselect", 0)]
+    calls.clear()
+    assert mk.open_menu("w", select=True)
+    assert calls == [("open", 3)]
+
+
+def test_bar_letter(opened):
+    mk, calls, bells, _now = opened
+    assert mk.bar_letter("w") and calls == [("open", 3), ("deselect", 3)]
+    calls.clear()
+    for letter in ("q", "e"):                                 # sans menu, lettre prise
+        assert mk.bar_letter(letter)
+    assert calls == [] and bells == [1, 1]
+
+
+def test_bar_move_wraps(opened):
+    mk, calls, _bells, now = opened
+    for current, step in ((0, 1), (0, -1), (4, 1), (2, -1)):
+        now[:] = [current]
+        assert mk.bar_move(step)
+    assert [i for what, i in calls if what == "open"] == [1, 4, 0, 1]
+    assert [i for what, i in calls if what == "deselect"] == [1, 4, 0, 1]
+    now[:] = []
+    calls.clear()
+    assert mk.bar_move(1) is False and calls == []

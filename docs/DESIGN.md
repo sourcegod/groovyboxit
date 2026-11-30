@@ -18339,3 +18339,16 @@ Essais de l'utilisateur (Orca), trois tours :
 Un test rouge à ce commit, attendu : `test_alternating_menu_has_its_first_item_and_the_keyboard`
 (premier élément sélectionné par Alt+lettre, W5 d'avant) — corrigé en 9c1.
 Avancé : 5296 + 191 (1 rouge) + 28.
+
+**9c1 — tests (2026-11-30).** `test_menukeys.py` : le test rouge de 9b1
+devient `test_alternating_menu_stays_on_its_title_with_the_keyboard`
+(alternance : clavier pris, aucun élément sélectionné) ; l'Échap d'un
+sous-menu non entré vérifie le retour au titre d'Outils ; +47 tests du
+mode barre. Touches envoyées avec leur code matériel et le clavier du
+siège (`_real_send`), sinon GTK ignore ses raccourcis de menu ; fixture
+`bar` : démonstration en mode barre par Alt seul, bips comptés, touches
+arrivées au clavier de la fenêtre (EVT_CHAR_HOOK) relevées — toujours
+aucune. Aucun défaut trouvé. Mutations : 14 détectées sur 15 ; la
+survivante (Échap d'un sous-menu non entré laissé à GTK) est équivalente :
+GTK passe la touche au menu du dessus, dont le rappel revient au titre.
+Avancé : 5296 + 239 + 28, code 0.
