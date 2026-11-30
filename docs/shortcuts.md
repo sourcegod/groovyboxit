@@ -588,15 +588,23 @@ Note: les raccourcis de transport (PageUp/Down, w, b, Ctrl+G, Ctrl+Shift+G…)
 
 --- Aide ---
 F1               Afficher cette aide
-F10 / Alt seul   Ouvrir la barre de menus (menu Fichier) ; Alt seul (appuyé puis
-                 relâché sans autre touche, pas AltGr) la referme aussi ; Gauche / Droite : menu
-                 voisin, Haut / Bas : élément, Échap : remonter d'un sous-menu ou
-                 fermer la barre ; les raccourcis sont affichés dans les éléments
-Alt+lettre       Ouvrir un menu : F Fichier / Effets, E Edition, T Transport /
-                 Piste, G Aller à, I Insertion, P Pattern, A Affichage / Aide,
-                 R Traitement, M Mixer, O Outils, N Options, W Fenêtres ; une
-                 lettre partagée alterne, même menu ouvert ; les commandes
-                 Alt+lettre (Alt+X, Alt+L…) gardent la priorité
+F10 / Alt seul   Activer la barre de menus comme sous Windows : menu Fichier
+                 ouvert, sur son titre, sans élément sélectionné (Alt seul :
+                 appuyé puis relâché sans autre touche, pas AltGr). Sur un
+                 titre : une lettre seule ouvre son menu (lettres ci-dessous),
+                 Gauche / Droite : menu voisin, Bas / Entrée : premier élément,
+                 Haut : dernier élément, toute autre touche : bip ; une fois
+                 dans le menu, les lettres sont celles des éléments.
+                 Échap : d'un élément, retour au titre ; d'un sous-menu,
+                 remonter d'un niveau ; sur le titre, fermer la barre ;
+                 F10 ou Alt seul, barre active : la fermer ; les raccourcis
+                 sont affichés dans les éléments
+Alt+lettre       Ouvrir un menu, sur son titre : F Fichier / Effets, E Edition,
+                 T Transport / Piste, G Aller à, I Insertion, P Pattern,
+                 A Affichage / Aide, R Traitement, M Mixer, O Outils,
+                 N Options, W Fenêtres ; une lettre partagée alterne, même
+                 menu ouvert ; les commandes Alt+lettre (Alt+X, Alt+L…)
+                 gardent la priorité
                  Les éléments des menus Edition (Supprimer, Sélection), Piste
                  (précédente / suivante), Pattern et Mixer agissent sur la piste
                  ou le pattern courant quel que soit le focus

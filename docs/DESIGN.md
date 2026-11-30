@@ -18352,3 +18352,13 @@ aucune. Aucun défaut trouvé. Mutations : 14 détectées sur 15 ; la
 survivante (Échap d'un sous-menu non entré laissé à GTK) est équivalente :
 GTK passe la touche au menu du dessus, dont le rappel revient au titre.
 Avancé : 5296 + 239 + 28, code 0.
+
+**9d1 — aide F1 et SPECS (2026-11-30).** Pas de code : l'appli garde le
+bip système (essai de 9b1). `docs/shortcuts.md`, rubrique Aide : F10 /
+Alt seul activent la barre comme sous Windows (titre seul, lettre seule,
+Gauche / Droite, Bas / Entrée, Haut, bip, Échap au titre puis
+fermeture) ; Alt+lettre ouvre son menu sur son titre. SPECS : paragraphe
+« Mode barre » (avec la cause des pads joués), ligne Phase 9,
+arborescence de `menukeys`. Essai de l'utilisateur (aide F1 dans
+l'appli) : concluant. Tests de l'appli en 9e1 (vraie fenêtre principale :
+aucune touche du mode barre au clavier de la fenêtre).
