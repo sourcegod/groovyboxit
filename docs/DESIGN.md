@@ -18378,3 +18378,49 @@ mode barre, modificateurs passés à la fenêtre — détectée après l'ajout
 de Shift à la suite —, touche à bip passée à la fenêtre, F10, Alt+lettre
 sur le titre) ; survivante : Échap d'un sous-menu non entré (équivalente,
 § 9c1). Aucun défaut trouvé. Avancé : 5296 + 243 + 28, code 0.
+
+## Phase 9 étape 9f1 — Clôture : barre de menus comme sous Windows
+
+**Bilan.** La barre de menus a le « mode barre » de Windows, dans le
+paquet autonome `menukeys` (donc dans les trois fenêtres de l'appli) :
+F10, Alt seul et Alt+lettre ouvrent leur menu sur son titre, sans élément
+sélectionné (Orca : « Fichier, Menu 1/6 ») ; sur un titre, une lettre
+seule ouvre son menu, Gauche / Droite changent de menu, Bas / Entrée et
+Haut entrent dans le menu, toute autre touche fait un bip (système),
+Échap / F10 / Alt seul ferment ; dans un menu, Échap revient au titre.
+Toutes les touches du mode barre sont prises par menukeys : GTK passait
+celles d'un menu sans élément sélectionné à la barre, et wx au clavier de
+la fenêtre (les flèches jouaient les pads). Aide F1 et SPECS à jour.
+5296 + 243 + 28 tests verts.
+
+**Commits.**
+
+| Commit | Contenu |
+|---|---|
+| 9a (fdc192d) | Plan (essais sous Xvfb : menu ouvert sans élément sélectionné) |
+| 9b1 (68e66d1) | Mode barre dans `src/menukeys/`, démonstration ; trois tours d'essais |
+| 9c1 (9c61c0f) | Tests du paquet (`test_menukeys.py`, +47) |
+| 9d1 (0e7fa8a) | Aide F1, SPECS |
+| 9e1 (6ae8085) | Tests dans la vraie fenêtre principale, `tests/gtk_keys.py` |
+| 9f1 | Clôture |
+
+**Décisions.** W1 (F10 comme Alt seul), W3 (Échap au titre), W4 (bip)
+comme prévus ; révisés aux essais : W2 et W5 — lettre seule et
+Alt+lettre restent toujours sur le titre (jamais de premier élément
+d'office) ; W4 étendu à toute touche non traitée, sauf les modificateurs
+seuls ; l'appli garde le bip système (pas de `ui_beep`).
+
+**Trouvailles.** GTK 3 accepte un menu ouvert sans élément sélectionné,
+grab gardé ; mais un tel menu, ouvert alors qu'un autre l'était, passe
+ses touches à la barre (`GtkMenuShell`), et wx en fait un EVT_CHAR_HOOK
+de la fenêtre, objet `wx.MenuBar` — invisible dans la démonstration, qui
+laisse passer ses touches ; « move-selected » sans élément sélectionné
+fait planter GTK ; GTK ouvrait de lui-même le menu d'une lettre seule,
+mais au hasard de ses règles. Les touches de test doivent porter leur
+code matériel et le clavier du siège, sinon GTK ignore ses raccourcis de
+menu (les tests d'avant ne voyaient donc pas les flèches).
+
+**Suites.** Chantier de gestion des clips (sélectionner, fusionner,
+redimensionner, éditer) avec essais poussés du menu Traitement ;
+Supprimer les silences…, Supprimer le DC offset ; matrice de Gain de
+Sonar ; effets en temps réel ; SpeechAccess.

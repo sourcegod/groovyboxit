@@ -14,6 +14,40 @@ Rubriques :
 
 # Phase 9 — Interface
 
+## Phase 9 étape 9 — Barre de menus comme sous Windows
+
+2026-11-30 · tag `Phase_9_Etape_9_Menukeys_Barre_Windows_Complet` ·
+commits fdc192d … clôture 9f1
+
+### Ajouté
+- **Mode barre**, comme la barre de menus de Windows : F10 ou Alt seul
+  (appuyé puis relâché) ouvrent le menu Fichier **sur son titre**, sans
+  élément sélectionné (Orca : « Fichier, Menu 1/6 »). Sur un titre :
+  - une **lettre seule** ouvre son menu, toujours sur son titre (f
+    Fichier, e Edition, w Fenêtres… ; une lettre partagée alterne) ;
+  - Gauche / Droite : menu voisin, en boucle ;
+  - Bas ou Entrée : premier élément ; Haut : dernier ; une fois dans le
+    menu, les lettres sont celles des éléments ;
+  - toute autre touche (lettre sans menu, chiffre, Tab, Ctrl+…) : bip
+    système ; Échap, F10 ou Alt seul ferment la barre.
+
+### Modifié
+- Alt+lettre ouvre son menu sur son titre, menu fermé ou ouvert, au lieu
+  de sélectionner son premier élément.
+- Échap, un élément sélectionné, revient au titre du menu au lieu de
+  fermer toute la barre (d'un sous-menu où l'on est entré, il remonte
+  toujours d'un niveau).
+
+### Corrigé
+- Barre active, les flèches et Échap n'arrivent plus à la fenêtre : un
+  menu ouvert sans élément sélectionné les y laissait passer (les flèches
+  jouaient les pads).
+
+**Technique** : paquet `menukeys` (`bell`, `bar_letter`, `bar_move`,
+toutes les touches du mode barre prises par le paquet) ; tests avec le
+code matériel des touches (`tests/gtk_keys.py`), dans la démonstration et
+dans la vraie fenêtre principale. 5296 + 243 + 28 tests verts.
+
 ## Phase 9 étape 8 — Fichier changeLog
 
 2026-11-29 · tag `Phase_9_Etape_8_ChangeLog_Complet` ·
