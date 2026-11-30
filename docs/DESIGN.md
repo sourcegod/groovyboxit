@@ -18218,3 +18218,86 @@ pas de tag.
 redimensionner, éditer) avec essais poussés du menu Traitement ;
 Supprimer les silences…, Supprimer le DC offset ; matrice de Gain de
 Sonar ; effets en temps réel ; SpeechAccess.
+
+---
+
+## Phase 9 étape 9a — Barre de menus comme sous Windows : Alt seul, puis une lettre (plan)
+
+**Origine (utilisateur, 2026-11-30).** Sous Windows, Alt appuyé puis
+relâché active la barre de menus ; sans tenir Alt, une lettre ouvre alors
+son menu (f : Fichier, e : Edition…). Ici, Alt seul ouvre Fichier avec
+son premier élément déjà sélectionné (« Nouveau projet ») : une lettre
+agit sur les éléments de Fichier (e : Enregistrer), jamais sur la barre.
+
+**Constat en code (2026-11-30, 5296 + 192 + 28 tests verts).**
+`MenuKeys._alt_alone` → `open_first()` → `gtk_menu.open_item(bar, 0)`
+(`gtk_widget_mnemonic_activate` : menu ouvert, premier élément
+sélectionné, clavier pris par le menu) ; F10 passe par `handle_key` →
+`open_first()`. Alt+lettre, menu ouvert : `gtk_menu.on_menu_alt_letter`
+(« key-press-event » de chaque menu, avant GTK) → `open_menu(lettre)`,
+qui alterne entre les menus d'une lettre partagée ; Échap ne remonte que
+d'un sous-menu où l'on est entré, ailleurs GTK ferme la barre.
+
+**Essais sous Xvfb (2026-11-30, démonstration `python3 -m menukeys`).**
+Premier menu ouvert puis `gtk_menu_shell_deselect` sur son menu : menu
+ouvert, AUCUN élément sélectionné, titre « Fichier » sélectionné dans la
+barre, clavier toujours pris par le menu (grab). Touches envoyées avec
+leur code matériel et le clavier du siège (sans eux, GTK ignore ses
+raccourcis de menu : les tests actuels ne les donnent pas) :
+- Droite / Gauche : menu suivant / précédent (en boucle), toujours sans
+  élément sélectionné ;
+- Bas, Entrée : premier élément ; Haut : dernier ;
+- lettre seule : GTK ouvre de lui-même le menu de la lettre, mais au
+  hasard de ses règles : « e » → Edition avec Annuler sélectionné,
+  « o » → Outils avec Réglages (sous-menu) sélectionné, « a » → alterne
+  Affichage / Aide sans sélection ; « w » (lettre absente du titre,
+  Fenêtre) : rien ; « q » (Quitter, élément de Fichier) : rien ;
+- Échap : ferme la barre ;
+- avec un élément sélectionné (aujourd'hui) : « e » déclenche
+  Enregistrer.
+Reste inconnu : ce que lit Orca dans ce mode (« Fichier menu » attendu) —
+essai de l'utilisateur.
+
+### Décisions (réponses de l'utilisateur, 2026-11-30)
+
+- **W1 — Mode barre.** Alt seul **et F10** ouvrent le premier menu sans
+  élément sélectionné (le titre seul est sélectionné). Gauche / Droite
+  changent de menu en restant dans ce mode ; Bas, Entrée (premier
+  élément) et Haut (dernier) entrent dans le menu, comme sous Windows et
+  comme GTK le fait déjà. Alt seul referme, comme aujourd'hui.
+- **W2 — Lettre seule en mode barre**, prise par menukeys avant GTK (règles
+  du paquet, pas celles de GTK) : lettre d'un seul menu → ce menu, premier
+  élément sélectionné (comme Alt+lettre ; les lettres sont ensuite celles
+  des éléments) ; lettre partagée → alternance entre ses menus, en restant
+  en mode barre (une nouvelle frappe passe au suivant, comme sous
+  Windows ; Bas entre) ; les lettres absentes des titres (`letters` :
+  Fenêtres → W) comptent, les lettres prises (`taken`) non. Majuscule
+  comme minuscule ; Ctrl, Alt (déjà Alt+lettre) : non concernés.
+- **W3 — Échap revient au titre.** Dans un menu de la barre où un élément
+  est sélectionné, Échap désélectionne (retour au mode barre) au lieu de
+  fermer ; Échap en mode barre ferme la barre. Dans un sous-menu où l'on
+  est entré, Échap remonte d'un niveau (inchangé) ; sous-menu ouvert par
+  GTK sans y être entré (Réglages) : retour au titre.
+- **W4 — Bip pour une autre lettre.** En mode barre, une lettre qui n'ouvre
+  aucun menu (q, z…) fait un bip et ne change rien. Paquet autonome :
+  `enable(…, bell=None)`, `bell` appelé sans argument, `wx.Bell` par
+  défaut ; GroovyboxIt passe son bip d'alerte (`ui_beep.alert`,
+  wx.Bell() souvent muet sous Linux). Chiffres, ponctuation : laissés à
+  GTK.
+- **W5 — Inchangé** : Alt+lettre (menu fermé ou ouvert) ouvre son menu
+  premier élément sélectionné, avec l'alternance ; raccourcis affichés et
+  non déclenchés par GTK ; éléments « (Indisponible) » ; Alt seul dans un
+  menu ouvert referme.
+
+### Étapes
+
+| Étape | Contenu |
+|---|---|
+| 9a | ce plan |
+| 9b1 / 9c1 | `src/menukeys/` : mode barre (Alt seul, F10), lettre seule (W2), Échap (W3), `bell` (W4) ; démonstration et doc du paquet ; tests (touches avec code matériel) |
+| 9d1 / 9e1 | GroovyboxIt : bip d'alerte passé au paquet ; aide F1 (`docs/shortcuts.md`), SPECS ; tests |
+| 9f1 | clôture (`changeLog`, `check_changelog`, `check_specs_tests`, `git gc`) |
+
+Paires implémentation → tests ; essai de l'utilisateur avec Orca avant
+chaque commit d'implémentation (9b1 sur la démonstration, 9d1 dans
+l'appli) ; `9b2`… pour un commit imprévu.
