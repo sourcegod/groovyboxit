@@ -18765,3 +18765,11 @@ mélange 50 %), quatre effets en série 0,35 ms par bloc de 256 (budget
 5,8 ms), effet externe par `register` (fonctions lambda) traité dans la
 chaîne, ligne de commande (code 0, effet inconnu ou valeur hors bornes :
 code 1).
+
+**11c1 — tests (2026-12-02).** `tests/test_effects.py`, 126 tests, verts
+du premier coup (aucun défaut trouvé dans 11b1). Mutations : 17
+détectées sur 18 ; la lecture sans interpolation du Chorus survivait
+d'abord, d'où le test « lecture entre deux échantillons » (5 ms =
+220,5 échantillons : moitié sur chacun) ; la survivante (retirer
+`math.isfinite` de `check_value`) est équivalente, comme dans `process` :
+NaN et ±inf échouent déjà à la comparaison aux bornes.
