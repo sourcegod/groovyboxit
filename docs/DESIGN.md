@@ -18424,3 +18424,66 @@ menu (les tests d'avant ne voyaient donc pas les flèches).
 redimensionner, éditer) avec essais poussés du menu Traitement ;
 Supprimer les silences…, Supprimer le DC offset ; matrice de Gain de
 Sonar ; effets en temps réel ; SpeechAccess.
+
+---
+
+## Phase 9 étape 10a — changeLog sans numéro de commit (plan)
+
+**Origine (utilisateur, 2026-12-01).** La ligne de repères de l'entrée
+écrite à la clôture ne peut pas donner le dernier commit : « commits
+fdc192d … clôture 9f1 ». Un commit ne peut pas contenir son propre numéro,
+et il change encore si la clôture est refaite pour y écrire le tag
+(Phase 9 étapes 8j1 et 9f1, `git commit --amend`).
+
+**Pratique des projets open source (recherche du 2026-12-01).** Keep a
+Changelog : chaque version a sa date et un lien de comparaison entre deux
+tags, pas de numéro de commit. Le commit qui met le changeLog à jour est
+celui de la version, et c'est lui qui reçoit le tag (chaque version
+contient ses propres notes) : c'est notre commit de clôture. Les
+changeLogs générés (git-cliff, towncrier) citent parfois des commits, mais
+jamais celui qui écrit le changeLog. Commiter le changeLog à part, après
+la clôture, ne réglerait rien : ce commit ne pourrait pas non plus
+contenir son propre numéro.
+
+**Constat (2026-12-01).** 114 entrées ; la ligne de repères est « date ·
+tag `…` · commits a … b » (sur une ou deux lignes) ; trois entrées
+« sans tag · commits … » (Phase 2 étape 3, Phase 6 étapes 9 et 11) ; deux
+entrées dont le dernier commit est inconnu : Phase 9 étapes 9 et 8
+(« … clôture 9f1 », « … clôture 8j1 »). `tools/check_changelog.py`
+n'exige de la ligne de repères que la date.
+
+### Décisions (réponses de l'utilisateur, 2026-12-01)
+
+- **L1 — Entrées existantes : commits gardés**, ils sont justes ; sauf
+  les deux entrées dont le dernier commit manque (Phase 9 étapes 9 et 8) :
+  leurs commits sont retirés (« 2026-11-30 · tag `…` »).
+- **L2 — Nouvelles entrées sans commit** : ligne de repères
+  « AAAA-MM-JJ · tag \`Phase_N_Etape_M_…\` ». Le nom du tag est choisi et
+  écrit à la clôture (dans le message de clôture, je le donne) ;
+  l'utilisateur pose ce tag sur le commit de clôture : plus de clôture
+  refaite pour y écrire le tag.
+- **L3 — En-tête du changeLog** : une phrase pour retrouver les commits
+  d'une étape : `git log <tag de l'étape précédente>..<tag de l'étape>`.
+- **L4 — `tools/check_changelog.py`** vérifie aussi :
+  - qu'une entrée d'étape taguée nomme son tag dans sa ligne de repères
+    (l'un de ses tags, s'il y en a plusieurs) ;
+  - qu'un tag nommé existe, sauf pour l'entrée la plus récente (tag
+    écrit à la clôture, posé ensuite) : simple note « tag à poser :
+    … » sans échec ;
+  - qu'aucune ligne de repères ne dit « clôture » (dernier commit
+    inconnu, la forme d'avant L2).
+- **L5 — Règle de clôture mise à jour** (DESIGN, mémoire) : entrée de
+  l'étape avec son tag, sans commit ; `check_changelog` ; plus d'amend.
+
+### Étapes
+
+| Étape | Contenu |
+|---|---|
+| 10a | ce plan |
+| 10b1 | changeLog : commits retirés des entrées Phase 9 étapes 9 et 8, phrase `git log` dans l'en-tête (documentation seule) |
+| 10c1 / 10d1 | `tools/check_changelog.py` (L4) ; tests |
+| 10e1 | clôture (première entrée selon L2, `check_changelog`, `check_specs_tests`, `git gc`) |
+
+Paire implémentation → tests ; essai de l'utilisateur avant 10c1 (script
+en ligne de commande) ; pas de tests pour 10b1 (documentation seule),
+niveau Avancé à 10c1, 10d1 et à la clôture.
