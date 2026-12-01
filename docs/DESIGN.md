@@ -18487,3 +18487,10 @@ n'exige de la ligne de repères que la date.
 Paire implémentation → tests ; essai de l'utilisateur avant 10c1 (script
 en ligne de commande) ; pas de tests pour 10b1 (documentation seule),
 niveau Avancé à 10c1, 10d1 et à la clôture.
+
+**10b1 — changeLog (2026-12-01).** Entrées Phase 9 étapes 9 et 8 :
+ligne de repères « date · tag `…` », commits retirés (L1) ; en-tête :
+commits d'une étape par `git log <tag précédent>..<tag>`, les entrées
+anciennes les citent aussi, les nouvelles ne donnent que la date et le
+tag (L3). `check_changelog` : 114 entrées, 108 tags d'étape. Relu par
+l'utilisateur.
