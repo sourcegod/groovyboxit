@@ -96,6 +96,15 @@ groovyboxit/
 │   │   ├── __main__.py   # python3 -m menukeys : fenêtre de démonstration
 │   │   ├── gtk_menu.py   # Accès GTK par ctypes : raccourcis affichés sans être enregistrés, lettres, rappels des menus, Alt seul
 │   │   └── keys.py       # key_event, accel_of, gtk_accel (« Ctrl+Shift+S »)
+│   ├── effects/          # Paquet AUTONOME (numpy seul, portable C/C++) : effets en temps réel, chaîne en série par piste (Phase 9 étape 11b1)
+│   │   ├── __init__.py   # EffectType (open / process / set_param / reset / close), register (effets externes), registre, Chain (bypass, fondus)
+│   │   ├── __main__.py   # python3 -m effects entree.wav sortie.wav EFFET[:p=v,…] … (bloc par bloc, WAV float 32 bits), --list, --tail
+│   │   ├── _dsp.py       # dB, rampe de gain, passe-bas à un pôle (forme close par morceaux)
+│   │   ├── _params.py    # Vérification des paramètres (format de src/process/)
+│   │   ├── amplifier.py  # Amplifier : gain en dB (−60..+24), lissé
+│   │   ├── chorus.py     # Chorus : retard modulé par un LFO (90° entre canaux), interpolation linéaire
+│   │   ├── delay.py      # Simple Delay : ligne circulaire de 2 s, réinjection, mélange
+│   │   └── distortion.py # Distortion : saturation douce (tanh) / dure, tonalité, niveau, mélange
 │   ├── process/          # Paquet AUTONOME (numpy seul, portable C/C++) : traitements audio du menu Traitement > Audio (Phase 9 étape 6b1)
 │   │   ├── __init__.py   # Registre : names, get, label_of, params_of, defaults, check_params, run
 │   │   ├── __main__.py   # python3 -m process TRAITEMENT entree.wav sortie.wav --PARAM V (WAV float 32 bits), --list
@@ -1341,6 +1350,32 @@ volume général ne sont pas concernés.
   modifié. Un traitement = un point d'Undo (« Traitement : +3 dB ») ;
   Ctrl+Z remet l'ancien fichier dans chaque clip. Compte rendu : « +3 dB :
   2 clips traités » (et les fichiers introuvables).
+
+### Effets en temps réel : paquet `src/effects/` (Phase 9 étape 11b1)
+- Paquet autonome, portable en C/C++ (numpy seul) : chaque effet
+  (`amplifier`, `delay`, `distortion`, `chorus`) expose `NAME`, `LABEL`,
+  `KIND` (`audio` ; `midi` plus tard), `PARAMS` (même description que
+  `src/process/`) et cinq fonctions, comme une interface C : `open(sr,
+  canaux, params) -> état` (toute la mémoire), `process(état, inp, out)`
+  (blocs float32 (trames, canaux), sur place permis), `set_param(état,
+  nom, valeur)` (pris au bloc suivant, gains lissés), `reset(état)`,
+  `close(état)` ; signature C dans les docstrings.
+- `EffectType` regroupe ces fonctions ; `effects.register(EffectType(…))`
+  ajoute un effet externe (fonctions passées en paramètres : bibliothèque
+  C, LADSPA / LV2, VST plus tard) ; registre `names(kind)`, `get`,
+  `label_of`, `params_of`, `defaults`, `check_params`.
+- `Chain(sr, canaux)` : effets en série ; `insert` (fondu d'entrée de
+  10 ms), `remove`, `load` / `describe` (sauvegarde : nom, paramètres,
+  bypass), `set_param`, `set_effect_bypass` (un effet), `set_bypass` (toute
+  la chaîne), fondus de 10 ms, `reset`, `close`, `missing` (effets
+  inconnus gardés mais muets) ; `process(bloc)` sur place.
+- Amplifier : gain −60..+24 dB. Simple Delay : temps 1..2000 ms (350),
+  réinjection 0..95 % (35), mélange 0..100 % (30). Distortion : douce /
+  dure, gain d'entrée 0..40 dB (12), tonalité 500..20000 Hz (8000), niveau
+  −40..+6 dB (−6), mélange (100). Chorus : vitesse 0,05..5 Hz (0,8),
+  profondeur 0..10 ms (3), retard de base 5..30 ms (12), mélange (50).
+- Ligne de commande (depuis `src/`) : `python3 -m effects --list` ;
+  `python3 -m effects a.wav b.wav delay:time_ms=300 chorus --tail 1`.
 
 ### Boucle : fin exclue (Phase 9 étape 4b1)
 - **Fin de boucle EXCLUE**, comme dans Sonar : quatre mesures vont de

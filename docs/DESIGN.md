@@ -18741,3 +18741,27 @@ de l'utilisateur avant chaque commit d'implémentation.
 effets, « Appliquer les effets » qui grave le rendu dans les clips ;
 « Geler les pistes » ; effets MIDI ; Reverb ; effets externes (ctypes,
 LADSPA / LV2, VST) ; effets à l'export.
+
+**11b1 — `src/effects/` (2026-12-02).** Paquet autonome, numpy seul :
+`amplifier.py`, `delay.py`, `distortion.py`, `chorus.py` (`NAME`,
+`LABEL`, `KIND`, `PARAMS`, `open` / `process` / `set_param` / `reset` /
+`close`, signature C en docstring) ; `_params.py` (vérification recopiée
+de `process`, plus `check_value` et `find` pour un seul paramètre) ;
+`_dsp.py` (dB, rampe de gain, passe-bas à un pôle). Pas de scipy sur la
+machine : le passe-bas à un pôle de la Distortion est calculé en forme
+close par morceaux (exposant ≤ 30), écart à la boucle par échantillon
+≤ 3·10⁻⁷. Le Delay traite par morceaux d'au plus « temps » échantillons
+(ce qui est lu est déjà écrit) ; le Chorus écrit le bloc puis lit avec
+interpolation (retard de base + profondeur × (1 + sin) / 2, jamais sous
+5 ms). `__init__.py` : `EffectType` (genre vérifié ; `set_param` ou
+`reset` absents → effet rouvert), `register` / `unregister`, registre,
+`Chain` (liste remplacée en entier à chaque changement, fondu de 10 ms à
+l'ajout et aux bascules de bypass d'un effet ou de la chaîne, effet
+revenu d'un contournement complet repart de mémoires vides, effet
+inconnu gardé muet, tampons de travail alloués une fois). Ligne de
+commande `python3 -m effects` (chaîne chargée sans fondu, `--tail`).
+Essais : échos du Delay à 10 ms / 50 % justes (1, 0,5, 0,25, 0,125 au
+mélange 50 %), quatre effets en série 0,35 ms par bloc de 256 (budget
+5,8 ms), effet externe par `register` (fonctions lambda) traité dans la
+chaîne, ligne de commande (code 0, effet inconnu ou valeur hors bornes :
+code 1).
