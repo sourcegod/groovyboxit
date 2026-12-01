@@ -18565,3 +18565,179 @@ clôture (tag simple), sans amend.
 redimensionner, éditer) avec essais poussés du menu Traitement ;
 Supprimer les silences…, Supprimer le DC offset ; matrice de Gain de
 Sonar ; effets en temps réel ; SpeechAccess.
+
+## Phase 9 étape 11a — Effets en temps réel : chaîne par piste, entendue au monitoring (plan)
+
+**Origine (utilisateur, 2026-12-01).** Entendre sur une piste un ou
+plusieurs effets en série, en temps réel, sur l'entrée audio monitorée
+(F8). Nouveau paquet `src/effects/`, écrit comme `src/process/` pour un
+portage en C/C++, ouvert aux effets externes (bibliothèques, VST plus
+tard) par des fonctions passées en paramètres. Recenser les effets
+standard, en coder 3 ou 4 simples pour éprouver les bases. Menu Effets
+(sous-menus Audio et Midi), « Appliquer les effets », « Ajouter un
+effet… » (comme Reaper), « Paramètres des Effets… », F9 (Bypass) ; Undo.
+
+**Constat en code (2026-12-01, 5311 + 243 + 28 tests verts).**
+- Les voix (clips, kit, synthés) vont directement dans le mix du
+  `Mixer` : aucun bus par piste. Le monitoring (`audio/input_monitor.py`)
+  est une source de rendu à part (`Mixer.add_render_source`), qui lit un
+  tampon circulaire puis applique le gain de la piste : une chaîne
+  d'effets s'y insère avant ce gain.
+- Le menu Effets (lettre F, partagée avec Fichier) ne contient que
+  « Aucun effet pour l'instant » (`_menu_no_effect`).
+- Raccourcis vérifiés dans les trois fenêtres : F9, Ctrl+H, Shift+H et
+  Alt+Shift+F libres (Alt+Shift+lettre déjà en usage : P, E, W, I, Q, T) ;
+  Ctrl+F = Doubler le pattern, Shift+F = Diviser, Ctrl+Shift+F = Filtre
+  des événements (fenêtre principale et éditeur MIDI), H = Tap Tempo.
+- Les propriétés de piste sont des listes du pattern (`_track_audio_ins`,
+  `_track_names`…), dans `to_dict` / `from_dict` : sauvegarde `.gvp`,
+  état de l'Undo, duplication du pattern.
+
+### Recensement des effets standard
+
+| Famille | Effets audio |
+|---|---|
+| Utilitaires | Amplifier (gain), Pan, Mono, Inverser la phase, Échanger les canaux |
+| Dynamique | Compresseur, Limiteur, Gate, Expandeur, De-esser |
+| Filtres, égalisation | Égaliseur paramétrique, graphique, passe-haut / passe-bas, Wah |
+| Modulation | Chorus, Flanger, Phaser, Tremolo, Vibrato, Auto-pan, Ring modulator |
+| Temps | Simple Delay, Ping-pong Delay, Reverb (Freeverb, à convolution) |
+| Saturation | Overdrive, Distortion, Fuzz, Bitcrusher |
+| Hauteur | Pitch shifter, Harmoniseur |
+
+Effets MIDI courants : Transposer, Vélocité (échelle, décalage),
+Arpégiateur, Écho MIDI, Accords, Quantisation en direct, filtre de
+canal.
+
+### Décisions (réponses de l'utilisateur, 2026-12-01)
+
+- **E1 — Portée : le monitoring seul.** La chaîne de la piste courante
+  s'entend sur son entrée monitorée (F8). Chantier suivant : clips
+  audio et pistes de synthé (FluidSynth, sfizz), avec des sorties de
+  synthé séparées par piste (un bus par piste). Plus tard : « Geler les
+  pistes » (rendu des effets des pistes audio, synthé, sfizz dans de
+  nouvelles pistes audio). L'export n'entend pas les effets dans ce
+  chantier.
+- **E2 — `src/effects/`, autonome et portable.** Paquet sans import de
+  l'appli ni de wx, numpy seul, un fichier par effet. Chaque effet :
+  - `NAME`, `LABEL`, `KIND` (`"audio"` ; `"midi"` plus tard), `PARAMS`
+    décrits comme dans `src/process/` (même format, même construction
+    des dialogues) ;
+  - interface de type C, en fonctions : `open(samplerate, channels,
+    params) -> state` (toute la mémoire allouée ici : lignes à retard…),
+    `process(state, inp, out)` (blocs float32 (trames, canaux), `out`
+    peut être `inp` : traitement sur place ; aucune allocation par bloc
+    en C), `set_param(state, name, value)` (pris au bloc suivant, gains
+    lissés sur le bloc pour éviter les clics), `reset(state)` (vide les
+    mémoires), `close(state)` ; signature C équivalente en docstring
+    (`struct EffectType` de pointeurs de fonctions) ;
+  - registre (`__init__.py`) : `names(kind)`, `get`, `label_of`,
+    `params_of`, `defaults`, `check_params` (repris de `process`) ;
+  - **effets externes** : `register(EffectType(name, label, kind, params,
+    open, process, set_param, reset, close))`, les fonctions passées en
+    paramètres ; les effets internes passent par le même type. Une
+    bibliothèque C (ctypes), un hôte LADSPA / LV2 ou VST s'y branchera
+    sans toucher à la chaîne ;
+  - `Chain` : liste ordonnée d'instances (effet, paramètres, bypass
+    propre), bypass de la chaîne ; `process(block)` ; changements faits
+    hors du thread audio par remplacement de la liste entière (lecture
+    sans verrou dans le callback), bascule de bypass par un fondu court
+    (10 ms) ;
+  - ligne de commande `python3 -m effects` : une chaîne appliquée à un
+    fichier WAV bloc par bloc (même chemin qu'en temps réel), `--list`.
+- **E3 — Quatre effets d'essai.**
+  - **Amplifier** : gain −60 à +24 dB, au pas de 0,1, défaut 0 ;
+  - **Simple Delay** : temps 1 à 2000 ms (défaut 350), réinjection 0 à
+    95 % (35), mélange 0 à 100 % (30) ; ligne de 2 s allouée à
+    l'ouverture ;
+  - **Distortion** : type saturation douce (tanh) / dure, gain d'entrée
+    0 à 40 dB (12), tonalité (passe-bas à un pôle) 500 à 20000 Hz
+    (8000), niveau −40 à +6 dB (−6), mélange 0 à 100 % (100) ;
+  - **Chorus** : vitesse 0,05 à 5 Hz (0,8), profondeur 0 à 10 ms (3),
+    retard de base 5 à 30 ms (12), mélange 0 à 100 % (50) ; LFO
+    déphasé de 90° entre gauche et droite, interpolation linéaire.
+  Reverb (Freeverb) plus tard.
+- **E4 — Une chaîne par piste du pattern.** Liste du pattern
+  (`track_effects`) : pour chaque piste, effets (nom, paramètres, bypass
+  propre), chaîne active ou retirée, bypass de la chaîne ; dans
+  `to_dict` / `from_dict` (`.gvp`, Undo, duplication) ; nom d'effet
+  inconnu au chargement gardé mais muet, signalé dans la barre d'état.
+  Une piste MIDI ou synthé peut déjà recevoir une chaîne, sauvegardée ;
+  barre d'état : « Effets ajoutés, entendus seulement sur l'entrée
+  monitorée pour l'instant ».
+- **E5 — Monitoring.** `InputMonitor` reçoit la chaîne de la piste
+  monitorée (`set_chain`), appliquée avant le gain de la piste (insert).
+  La chaîne suit le changement de piste courante et de pattern. Les
+  queues (Delay, Chorus) continuent quand l'entrée se tait : la chaîne
+  est traitée à chaque bloc, entrée vide ou non ; elle est vidée
+  (`reset`) quand la piste monitorée change.
+- **E6 — Menu Effets** (fenêtre principale) :
+  - **Audio** (sous-menu) : Amplifier, Simple Delay, Distortion, Chorus ;
+    en choisir un l'ajoute à la fin de la chaîne de la piste courante,
+    avec un Undo (« Effet ajouté : Simple Delay, piste 2 ») ;
+  - **Midi** (sous-menu) : « (Indisponible) » ; effets MIDI dans un
+    chantier à part ;
+  - **Ajouter un effet…** (Ctrl+Shift+F) ;
+  - **Paramètres des Effets…** (Ctrl+F) ;
+  - **Appliquer les effets** : active / retire la chaîne des pistes
+    sélectionnées, sinon de la piste courante, avec Undo ; au chantier
+    suivant, l'élément gravera le rendu dans les clips audio ;
+  - **Bypass des effets** (F9) : pistes sélectionnées, sinon piste
+    courante ; annoncé (« Effets piste 2 : bypass ») ; sauvegardé dans le
+    `.gvp`, sans Undo (réglage d'écoute). Un effet s'entend si la chaîne
+    est active, sans bypass, et l'effet sans bypass propre.
+  « Aucun effet pour l'instant » disparaît.
+- **E7 — Dialogue « Ajouter un effet… »** (provisoire, comme Reaper) :
+  liste des effets disponibles, bouton Ajouter, liste des effets de la
+  piste, Supprimer, Paramètres…, Annuler, Ok. Chaque ajout ou
+  suppression s'entend tout de suite. Ok : un point d'Undo par ajout ou
+  suppression, dans l'ordre ; Annuler : chaîne remise comme à
+  l'ouverture, sans Undo. Paramètres… ouvre « Paramètres des Effets… »
+  sur l'effet choisi. Libellés créés avant leur champ (Orca), Entrée
+  protégée comme dans les autres dialogues.
+- **E8 — Dialogue « Paramètres des Effets… ».** Liste des effets de la
+  piste courante, liste des noms de paramètres, SpinCtrl du paramètre
+  choisi (au pas de la description), champ d'édition qui reprend sa
+  valeur (saisie + Entrée la renvoie au SpinCtrl) ; chaque changement
+  s'entend tout de suite. Raccourcis communs aux Traitements :
+  - Ctrl+P (et F2) : bouton Préécouter / Arrêter mis en place dès
+    maintenant ; dans ce chantier, il lance / arrête la lecture du
+    pattern pour jouer par-dessus ; au chantier suivant, les pistes
+    s'entendront avec leurs effets ;
+  - Ctrl+B : Bypass de l'effet choisi seulement ; F9 : Bypass de toute
+    la chaîne ;
+  - Ctrl+L, F3, F4, F5 : boucle, pistes muettes, solo, réinitialisation,
+    comme dans les Traitements ;
+  - Ok : un seul point d'Undo (« Paramètres des effets, piste 2 ») ;
+    Annuler : paramètres et bypass remis comme à l'ouverture.
+- **E9 — Raccourcis déplacés.** Filtre des événements : Ctrl+Shift+F →
+  Alt+Shift+F (fenêtre principale et éditeur MIDI) ; Doubler le
+  pattern : Ctrl+F → Ctrl+H ; Diviser : Shift+F → Shift+H (H seul reste
+  Tap Tempo) ; Shift+F reste libre. Menus, aide F1 (`docs/shortcuts.md`),
+  SPECS et tests suivent.
+- **E10 — Clôture : tag posé dans la foulée** (règle nouvelle, à partir
+  de ce chantier). Après l'entrée du `changeLog` et le commit de
+  clôture, le tag de l'étape est posé aussitôt sur ce commit
+  (`git tag Phase_9_Etape_11_<Intitulé>_Complet`, tag simple), sans
+  attendre la demande ; `check_changelog.py` le trouve alors (plus de
+  note « tag à poser » après la pose).
+
+### Étapes
+
+| Étape | Contenu |
+|---|---|
+| 11a | ce plan |
+| 11b1 / 11c1 | `src/effects/` : type d'effet, registre, effets externes, `Chain`, 4 effets, ligne de commande ; tests |
+| 11d1 / 11e1 | raccourcis déplacés (E9) ; données (`track_effects`, `.gvp`, Undo, duplication) ; chaîne au monitoring ; menu Effets (sous-menus, Appliquer, F9) ; aide F1 ; tests |
+| 11f1 / 11g1 | dialogue « Ajouter un effet… » ; tests |
+| 11h1 / 11i1 | dialogue « Paramètres des Effets… » ; tests |
+| 11j1 | clôture : `changeLog`, `check_changelog`, `check_specs_tests`, commit, `git tag …` (E10), `git gc` |
+
+Paires implémentation → tests ; `11b2`… pour un commit imprévu ; essai
+de l'utilisateur avant chaque commit d'implémentation.
+
+**Suites notées.** Effets sur les clips audio et les pistes de synthé
+(bus par piste, sorties de synthé séparées), Préécoute Ctrl+P avec les
+effets, « Appliquer les effets » qui grave le rendu dans les clips ;
+« Geler les pistes » ; effets MIDI ; Reverb ; effets externes (ctypes,
+LADSPA / LV2, VST) ; effets à l'export.
