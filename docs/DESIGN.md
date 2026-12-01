@@ -18494,3 +18494,18 @@ commits d'une étape par `git log <tag précédent>..<tag>`, les entrées
 anciennes les citent aussi, les nouvelles ne donnent que la date et le
 tag (L3). `check_changelog` : 114 entrées, 108 tags d'étape. Relu par
 l'utilisateur.
+
+**10c1 — `tools/check_changelog.py` (2026-12-01).** Repères entiers
+(`Entry.marks_text` : de la ligne de date à la ligne vide, réunis ; ils
+tiennent parfois sur deux lignes), `Entry.named_tags()` (noms entre
+accents graves). `check` signale aussi : « clôture » dans les repères ;
+une étape taguée qui ne nomme pas son tag ; un tag nommé d'une autre
+étape ; un tag nommé inexistant, sauf un tag de l'étape dans l'entrée la
+plus récente. `notes(text, tags)` : « tag à poser : … » pour celle-ci,
+affichée par `main` après « à jour » (code 0). Sans aucun tag : rien
+d'exigé des tags. Sur le dépôt : 114 entrées, 108 tags d'étape, code 0.
+Essai sur une copie : entrée Phase 9 étape 10 ajoutée → note « tag à
+poser », code 0 ; « clôture », tag retiré, tag d'une autre étape, faute
+de frappe → 7 problèmes, code 1. Essai de l'utilisateur concluant.
+8 tests rouges à ce commit, attendus (faux changeLog des tests : « tag
+`x` » inexistant) — corrigés en 10d1.
