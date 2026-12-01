@@ -18521,3 +18521,47 @@ inexistant d'une entrée ancienne ; entrée la plus récente : tag à poser
 étape signalés ; sans aucun tag rien d'exigé ; main affiche la note
 (code 0) ; le vrai changeLog n'a plus « clôture ». Aucun défaut trouvé.
 Mutations : 12 détectées sur 12. Avancé : 5311 + 243 + 28, code 0.
+
+## Phase 9 étape 10e1 — Clôture : changeLog sans numéro de commit
+
+**Bilan.** Les entrées du `changeLog` n'ont plus de numéro de commit :
+ligne de repères « AAAA-MM-JJ · tag `…` », comme Keep a Changelog (date
+et tag ; le commit de version porte le tag). Les entrées anciennes
+gardent leurs commits, sauf Phase 9 étapes 9 et 8 (dernier commit
+inconnu) ; l'en-tête donne `git log <tag précédent>..<tag>`.
+`tools/check_changelog.py` vérifie qu'une étape taguée nomme son tag,
+qu'un tag nommé existe et est celui de l'étape (« tag à poser » pour
+l'entrée la plus récente, code 0), et refuse « clôture » dans les
+repères. Cette entrée est la première selon la nouvelle règle : tag
+écrit à la clôture, posé ensuite sur ce commit, sans le refaire.
+5311 + 243 + 28 tests verts.
+
+**Commits.**
+
+| Commit | Contenu |
+|---|---|
+| 10a (c56836f) | Plan (pratique des projets open source) |
+| 10b1 (8a03d4d) | changeLog : commits retirés des étapes 9 et 8, en-tête |
+| 10c1 (8b5026a) | `tools/check_changelog.py` : tags des repères |
+| 10d1 (e427307) | Tests du script (+15) |
+| 10e1 | Clôture |
+
+**Décisions.** L1 à L5 comme prévues : commits gardés dans les entrées
+anciennes (justes), retirés des deux entrées fausses ; plus de commits
+dans les nouvelles ; tag écrit à la clôture ; contrôle du script.
+
+**Trouvailles.** Commiter le changeLog à part ne réglait rien (aucun
+commit ne peut contenir son propre numéro) ; quelques lignes de repères
+tiennent sur deux lignes (deux tags, un numéro de commit entre
+parenthèses) : le script les lit jusqu'à la ligne vide.
+
+**Règle désormais.** À chaque clôture : entrée de l'étape en tête du
+`changeLog`, ligne de repères ``AAAA-MM-JJ · tag `Phase_N_Etape_M_…` ``
+sans commits ; `check_changelog.py` (note « tag à poser » attendue) et
+`check_specs_tests.py` ; le tag est posé ensuite sur le commit de
+clôture (tag simple), sans amend.
+
+**Suites.** Chantier de gestion des clips (sélectionner, fusionner,
+redimensionner, éditer) avec essais poussés du menu Traitement ;
+Supprimer les silences…, Supprimer le DC offset ; matrice de Gain de
+Sonar ; effets en temps réel ; SpeechAccess.
