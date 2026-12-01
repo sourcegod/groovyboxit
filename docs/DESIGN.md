@@ -18509,3 +18509,15 @@ poser », code 0 ; « clôture », tag retiré, tag d'une autre étape, faute
 de frappe → 7 problèmes, code 1. Essai de l'utilisateur concluant.
 8 tests rouges à ce commit, attendus (faux changeLog des tests : « tag
 `x` » inexistant) — corrigés en 10d1.
+
+**10d1 — tests (2026-12-01).** `test_check_changelog.py` (36 tests,
++15) : le faux changeLog nomme de vrais tags (`TAG_OF`, « sans tag »
+ailleurs) — les 8 tests rouges de 10c1 repassent ; repères sur deux
+lignes (deux tags), corps jamais lu comme repères ; « clôture » refusé,
+aussi sur la 2e ligne ; repères sans commits admis ; étape taguée qui ne
+nomme pas son tag, l'un de deux tags suffit, tag d'une autre étape, tag
+inexistant d'une entrée ancienne ; entrée la plus récente : tag à poser
+(note, plus rien une fois posé), faute de frappe ou tag d'une autre
+étape signalés ; sans aucun tag rien d'exigé ; main affiche la note
+(code 0) ; le vrai changeLog n'a plus « clôture ». Aucun défaut trouvé.
+Mutations : 12 détectées sur 12. Avancé : 5311 + 243 + 28, code 0.

@@ -8,6 +8,10 @@
     entrée, doublon, ordre, mauvaise phase, repères absents), étape sans
     tag permise ; main sur un faux dépôt git (--root), codes de sortie ; le
     vrai changeLog du dépôt.
+    Phase 9 étape 10d1 (tests de 10c1, § 10a L4) : repères sur deux lignes,
+    « clôture » refusé, étape taguée qui nomme son tag (l'un d'eux), tag
+    d'une autre étape, tag inexistant, entrée la plus récente et son tag à
+    poser (note, main), sans aucun tag rien d'exigé.
     Date: Sun, 29/11/2026
     Author: Coolbrother
 """
@@ -28,11 +32,20 @@ ROOT = os.path.join(os.path.dirname(__file__), "..")
 # Faux changeLog
 # ---------------------------------------------------------------------------
 
-def _entry(phase, step=None, title="Titre", marks=True):
+TAG_OF = {(3, 2): "Phase_3_Etape_2_X_Complet", (3, 1): "Phase_3_Etape_1_Complet",
+          (2, 2): "v1.0_Phase_2_Etape_2_Complet", (2, 1): "v0.9_Phase_2_Etape_1_Complet"}
+
+
+def _entry(phase, step=None, title="Titre", marks=True, tag=None):
+    """Entrée ; tag : celui de TAG_OF par défaut (« sans tag » s'il n'y en
+    a pas), "" pour aucun nom dans les repères."""
     head = f"## Phase {phase}" + (f" étape {step}" if step else "") + f" — {title}"
     lines = [head, ""]
+    if tag is None:
+        tag = TAG_OF.get((phase, step))
     if marks:
-        lines.append("2026-11-29 · tag `x` · commits a … b")
+        lines.append(f"2026-11-29 · tag `{tag}` · commits a … b" if tag
+                     else "2026-11-29 · sans tag · commits a … b")
     lines += ["", "### Ajouté", "- Quelque chose.", ""]
     return "\n".join(lines)
 
@@ -151,6 +164,109 @@ def test_marks_line_required():
 
 
 # ---------------------------------------------------------------------------
+# Tags des repères (Phase 9 étape 10d1, tests de 10c1, § 10a L4)
+# ---------------------------------------------------------------------------
+
+def _first(text):
+    return cc.entries(text)[0]
+
+
+def test_marks_on_two_lines_are_read_whole():
+    text = ("# Phase 8 — Nom\n\n## Phase 8 étape 14 — Titre\n\n"
+            "2026-11-16 · tags `Phase_8_Etape_14_A_Complet`,\n"
+            "`Phase_8_Etape_14_B_Complet` · commits a … b\n\n### Ajouté\n- `pas_un_tag`\n")
+    e = _first(text)
+    assert e.marks == "2026-11-16 · tags `Phase_8_Etape_14_A_Complet`,"
+    assert e.marks_text.endswith("`Phase_8_Etape_14_B_Complet` · commits a … b")
+    assert e.named_tags() == ["Phase_8_Etape_14_A_Complet", "Phase_8_Etape_14_B_Complet"]
+    assert cc.check(text, ["Phase_8_Etape_14_A_Complet", "Phase_8_Etape_14_B_Complet"]) == []
+
+
+def test_without_marks_line_the_body_is_not_read_as_marks():
+    text = "# Phase 2 — Nom\n\n## Phase 2 étape 1 — T\n\n### Ajouté\n- `v0.9_Phase_2_Etape_1_Complet`\n"
+    e = _first(text)
+    assert e.marks == "### Ajouté" and e.named_tags() == []
+
+
+def test_closure_word_is_refused_in_the_marks():
+    text = GOOD.replace("tag `Phase_3_Etape_1_Complet` · commits a … b",
+                        "tag `Phase_3_Etape_1_Complet` · commits a … clôture 1j1", 1)
+    p = cc.check(text, TAGS)
+    assert len(p) == 1 and "Phase 3 étape 1 : « clôture » dans les repères" in p[0]
+    two = GOOD.replace("tag `Phase_3_Etape_1_Complet` · commits a … b",
+                       "tag `Phase_3_Etape_1_Complet` ·\ncommits a … clôture 1j1", 1)
+    assert len(cc.check(two, TAGS)) == 1                     # aussi sur la 2e ligne
+
+
+def test_new_marks_without_commits_are_fine():
+    text = GOOD.replace("tag `Phase_3_Etape_2_X_Complet` · commits a … b",
+                        "tag `Phase_3_Etape_2_X_Complet`", 1)
+    assert cc.check(text, TAGS) == []
+
+
+def test_tagged_step_must_name_its_tag():
+    text = _log((3, [2, 1]), (2, [2, 1]))
+    text = text.replace("tag `Phase_3_Etape_1_Complet`", "sans tag", 1)
+    p = cc.check(text, TAGS)
+    assert p == ["ligne %d : Phase 3 étape 1 ne nomme pas son tag (Phase_3_Etape_1_Complet)"
+                 % cc.entries(text)[1].line]
+
+
+def test_one_of_several_tags_is_enough():
+    text = "# Phase 8 — N\n\n" + _entry(8, 14, tag="Phase_8_Etape_14_B_Complet")
+    assert cc.check(text, ["Phase_8_Etape_14_A_Complet", "Phase_8_Etape_14_B_Complet"]) == []
+
+
+def test_tag_of_another_step():
+    text = GOOD.replace("tag `Phase_3_Etape_1_Complet`", "tag `Phase_3_Etape_2_X_Complet`", 1)
+    p = cc.check(text, TAGS)
+    assert any("Phase 3 étape 1 nomme le tag Phase_3_Etape_2_X_Complet d'une autre étape" in x
+               for x in p)
+    assert any("Phase 3 étape 1 ne nomme pas son tag" in x for x in p) and len(p) == 2
+
+
+@pytest.mark.parametrize("old, new", [
+    ("tag `Phase_3_Etape_1_Complet`", "tag `Phase_3_Etape_1_Complet` · `Phase_3_Etape_1_Bis`"),
+    ("tag `Phase_3_Etape_1_Complet`", "tag `Phase_3_Etape_1_Complet` · `v0.9_Foo`"),
+])
+def test_older_entry_naming_a_missing_tag(old, new):
+    p = cc.check(GOOD.replace(old, new, 1), TAGS)
+    assert len(p) == 1 and "qui n'existe pas" in p[0] and "Phase 3 étape 1" in p[0]
+
+
+def _newest(tag):
+    """GOOD avec une entrée Phase 3 étape 3 en tête, qui nomme tag."""
+    return GOOD.replace("# Phase 3 — Nom\n\n", "# Phase 3 — Nom\n\n" + _entry(3, 3, tag=tag), 1)
+
+
+def test_newest_entry_may_name_its_tag_not_yet_set():
+    text = _newest("Phase_3_Etape_3_Nouveau_Complet")
+    assert cc.check(text, TAGS) == []
+    assert cc.notes(text, TAGS) == ["Phase 3 étape 3 : tag à poser : Phase_3_Etape_3_Nouveau_Complet"]
+    assert cc.notes(text, TAGS + ["Phase_3_Etape_3_Nouveau_Complet"]) == []     # posé
+
+
+@pytest.mark.parametrize("tag, why", [
+    ("faute_de_frappe", "qui n'existe pas"),                 # pas un tag d'étape
+    ("Phase_3_Etape_4_Complet", "d'une autre étape"),
+])
+def test_newest_entry_naming_a_wrong_tag(tag, why):
+    text = _newest(tag)
+    p = cc.check(text, TAGS)
+    assert len(p) == 1 and why in p[0] and "Phase 3 étape 3" in p[0]
+    assert cc.notes(text, TAGS) == []
+
+
+def test_without_any_tag_nothing_is_required_of_the_tags():
+    text = _newest("Phase_3_Etape_3_X").replace("tag `Phase_3_Etape_1_Complet`", "tag `x`", 1)
+    assert cc.check(text, []) == [] and cc.notes(text, []) == []
+
+
+def test_notes_without_entries():
+    assert cc.notes("# changeLog\n", TAGS) == []
+
+
+# ---------------------------------------------------------------------------
 # main sur un faux dépôt git
 # ---------------------------------------------------------------------------
 
@@ -189,6 +305,14 @@ def test_main_reports_problems(repo, capsys):
     assert "  - Phase 4 étape 1 : pas d'entrée (tag Phase_4_Etape_1_Nouveau)" in out
 
 
+def test_main_prints_the_tag_to_set(repo, capsys):
+    (repo / "changeLog").write_text(_newest("Phase_3_Etape_3_Nouveau_Complet"), encoding="utf-8")
+    assert cc.main(["--root", str(repo)]) == 0
+    assert capsys.readouterr().out == (
+        "changeLog à jour : 9 entrées, 4 tags d'étape.\n"
+        "  note : Phase 3 étape 3 : tag à poser : Phase_3_Etape_3_Nouveau_Complet\n")
+
+
 def test_main_without_changelog(tmp_path, capsys):
     assert cc.main(["--root", str(tmp_path)]) == 1
     assert "changeLog introuvable" in capsys.readouterr().err
@@ -211,3 +335,4 @@ def test_real_changelog_is_up_to_date():
     found = cc.entries(text)
     assert len(found) >= 112 and found[0].phase >= 9
     assert (found[-1].phase, found[-1].step) == (1, None)
+    assert not any("clôture" in e.marks_text for e in found)    # Phase 9 étape 10b1

@@ -169,7 +169,7 @@ groovyboxit/
 ├── pytest.ini            # Configuration de pytest : testpaths, marques slow / audio / gui (Phase 8 étape 17b1)
 ├── tools/
 │   ├── bench_latency.py      # Comparaison latence PygameDriver vs SoundDeviceDriver
-│   ├── check_changelog.py    # Vérifie que changeLog a une entrée par tag d'étape, dans l'ordre (Phase 9 étape 8h1)
+│   ├── check_changelog.py    # Vérifie que changeLog a une entrée par tag d'étape, dans l'ordre, qui nomme son tag (Phase 9 étapes 8h1, 10c1)
 │   ├── check_specs_tests.py  # Vérifie que SPECS.md liste tous les tests/test_*.py
 │   ├── tests.sh              # Tests en trois niveaux : -b, -i, -a (--basic, --intermediate, --advanced) (Phase 8 étape 17b1, options 20e2)
 │   ├── diag_loop.py          # Diagnostic points de bouclage
@@ -2994,7 +2994,7 @@ Cette table et l'arborescence plus haut doivent lister chaque `tests/test_*.py` 
 | `test_bank_slot.py` | Slot Banque, modèle « orchestre » : Rack et .gvp (slot = emplacement), instrument par canal, Program Change et Bank Select (canal de l'événement, la piste suit), poursuite, le canal impose son instrument, canal 10 = batterie, rejeu, jeu direct, poursuite par le player, export (Bank Select avant le programme, canal courant) ; pédale au canal de la piste, Zero Controllers à l'arrêt, poursuite de la pédale, du Pitch Bend et de la modulation, rappel de fin de lecture |
 | `test_bend_log.py` | bend_log partagé : drapeau, format des lignes, chemin par défaut |
 | `test_cc_event_edit_dialog.py` | _CcEventEditDialog : bend/mod/CC générique/Program Change, champ Canal + dispatch d'édition, piste Banque suivie (19 tests) |
-| `test_check_changelog.py` | tools/check_changelog.py (Phase 9 étape 8i1) : lecture des entrées (avec ou sans numéro d'étape, phase du titre, ligne de repères), tags d'étape (Phase_N_Etape_M, vX.Y_Phase_N_Etape_M, deux tags pour une étape), tag sans entrée, doublon, ordre (phases, étapes, entrées sans numéro après celles de leur phase), mauvaise phase, repères absents, étape sans tag permise ; main sur un faux dépôt git, sans changeLog, sans git ; le vrai changeLog du dépôt à jour (21 tests) |
+| `test_check_changelog.py` | tools/check_changelog.py (Phase 9 étape 8i1) : lecture des entrées (avec ou sans numéro d'étape, phase du titre, ligne de repères), tags d'étape (Phase_N_Etape_M, vX.Y_Phase_N_Etape_M, deux tags pour une étape), tag sans entrée, doublon, ordre (phases, étapes, entrées sans numéro après celles de leur phase), mauvaise phase, repères absents, étape sans tag permise ; main sur un faux dépôt git, sans changeLog, sans git ; le vrai changeLog du dépôt à jour ; tags des repères (Phase 9 étape 10d1) : repères sur deux lignes, « clôture » refusé, étape taguée qui nomme son tag (l'un d'eux), tag d'une autre étape, tag inexistant, entrée la plus récente et son tag à poser (note, main), sans aucun tag rien d'exigé (36 tests) |
 | `test_check_specs_tests.py` | tools/check_specs_tests.py sur un faux dépôt : absents, disparus, ligne proposée, code de sortie |
 | `test_engine_options.py` | Moteurs optionnels (Phase 8 étape 7c1) : --no-fluidsynth / --no-sfizz de main.py, création des moteurs FluidSynth et sfizz selon l'option, la clé de config.json et la bibliothèque, messages de démarrage, vraie fenêtre principale sans les deux moteurs (12 tests) |
 | `test_event_filter_dialog.py` | EventFilterDialog : critères, types (dont CC/Program Change) et "à venir", Tab order, on_action (51 tests) |
@@ -3123,11 +3123,19 @@ Vérifie `./changeLog` (Phase 9 étape 8) : chaque tag git d'étape
 `## Phase N étape M — …`, sans doublon ; les entrées vont de la plus
 récente à la plus ancienne (entrées sans numéro d'étape, `## Phase N —
 …`, après les étapes de leur phase), chacune sous le titre de sa phase
-(`# Phase N — …`) et avec sa ligne de repères (`AAAA-MM-JJ · tag … ·
-commits …`). Une étape sans tag peut avoir son entrée. Code de sortie 0
-si tout va bien, 1 sinon (problèmes listés). **À chaque clôture de
-chantier** : ajouter l'entrée de l'étape au `changeLog` dans le commit de
-clôture, puis lancer ce script, avec `check_specs_tests.py`.
+(`# Phase N — …`) et avec sa ligne de repères. Une étape sans tag peut
+avoir son entrée. Tags des repères (Phase 9 étape 10) : une étape taguée
+nomme son tag (`` `Phase_N_Etape_M_…` ``, l'un d'eux s'il y en a
+plusieurs) ; un tag nommé existe et est celui de l'étape — l'entrée la
+plus récente peut nommer un tag pas encore posé : note « tag à poser »,
+code 0 ; « clôture » est refusé dans les repères. Sans aucun tag (pas de
+git), rien n'est exigé des tags. Code de sortie 0 si tout va bien, 1
+sinon (problèmes listés). **À chaque clôture de chantier** : ajouter
+l'entrée de l'étape au `changeLog` dans le commit de clôture, ligne de
+repères ``AAAA-MM-JJ · tag `Phase_N_Etape_M_…` `` sans commits (les
+commits d'une étape : `git log <tag précédent>..<tag>`), puis lancer ce
+script, avec `check_specs_tests.py` ; l'utilisateur pose ensuite ce tag
+sur le commit de clôture.
 
 ### `tools/check_specs_tests.py`
 
