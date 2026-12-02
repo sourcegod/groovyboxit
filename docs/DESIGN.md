@@ -18811,3 +18811,15 @@ NaN et ±inf échouent déjà à la comparaison aux bornes.
   élément d'attente annoncé. Essai : impulsion dans le monitoring avec un
   Delay 20 ms / 50 % : échos à 882, 1764… échantillons, qui continuent
   après la fin de l'entrée.
+
+**11e1 — tests (2026-12-02).** `tests/test_track_effects.py`, 63 tests
+(dont une vraie fenêtre principale, marque gui : ajout par le menu, F9
+au clavier, Undo, duplication du pattern, enregistrement et
+réouverture). Aucun défaut trouvé dans 11d1 ; deux tests corrigés à
+l'écriture (reste de 88 échantillons dans le tampon, `Submenu` sans
+`accel`). Mutations : 21 détectées sur 21 (insertion et retrait sans
+rouvrir, bypass d'un effet et de la chaîne, `heard`, copies profondes,
+booléens stricts, clé du `.gvp`, pistes ajoutées, recopie routeur ↔
+pattern, chaîne et silence dans `render`, F9 sans Undo, annonce de piste
+MIDI, chaîne neuve par piste, rafraîchissement et fermeture du
+monitoring, F9 au clavier, Shift+H).
