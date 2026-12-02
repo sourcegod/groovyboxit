@@ -18845,3 +18845,15 @@ changement : chaîne de l'ouverture, « rien de changé » ; compte rendu
 seulement sur l'entrée monitorée pour l'instant »). Le test de 11e1 qui
 appelait Ctrl+Shift+F (« dialogue à venir ») ne garde que Ctrl+F : il
 aurait ouvert le vrai dialogue modal. Aide F1.
+
+**11g1 — tests (2026-12-02).** `tests/test_track_effects.py` : 94 tests
+(+ 31). Aucun défaut trouvé dans 11f1 ; à l'écriture, l'ordre de Tab
+relevé est Annuler puis OK (le `StdDialogButtonSizer` de GTK range ainsi
+les boutons, comme dans les autres dialogues), et le vrai dialogue
+demande un vrai cadre pour parent. Mutations : 18 détectées sur 18
+(copie de la description, Entrée / double-clic des deux listes, `apply`,
+sélection après suppression, lignes retirées, Suppr seulement sur la
+liste de la piste et sans modificateur, note de Paramètres…, copies de
+l'historique, libellé d'effet inconnu, chaîne d'avant chaque point
+d'Undo, Ok sans changement, chaîne rétablie à l'Annuler, message de
+piste MIDI, dialogue détruit, pluriel).

@@ -695,3 +695,464 @@ def test_real_main_window_effects(isolated_preferences, tmp_path, monkeypatch):
             win._close_midi_devices()
             win._audio_driver.close()
             win.Destroy()
+
+
+# ----------------------------------------------------------------------
+# Dialogue « Ajouter un effet… » (Phase 9 étape 11g1, tests de 11f1)
+# ----------------------------------------------------------------------
+
+from ui.dialogs_effects import AddEffectDialog, effect_label     # noqa: E402
+
+
+@pytest.fixture
+def frame():
+    app = wx.GetApp() or wx.App(False)          # wx.App de la session (17b1)
+    f = wx.Frame(None)
+    yield f
+    f.Destroy()
+
+
+def _dlg(frame, fx=None, track=1, **kw):
+    seen = []
+    d = AddEffectDialog(frame, track, fx if fx is not None else tfx.default(),
+                        apply=kw.pop("apply", seen.append), **kw)
+    return d, seen
+
+
+def _used(d):
+    return [d._used.GetString(i) for i in range(d._used.GetCount())]
+
+
+def _button(d, label):
+    for w in d.GetChildren():
+        if isinstance(w, wx.Button) and w.GetLabel() == label:
+            return w
+    raise KeyError(label)
+
+
+def _click(button):
+    evt = wx.CommandEvent(wx.wxEVT_BUTTON, button.GetId())
+    evt.SetEventObject(button)
+    button.GetEventHandler().ProcessEvent(evt)
+
+
+def _dclick(listbox):
+    evt = wx.CommandEvent(wx.wxEVT_LISTBOX_DCLICK, listbox.GetId())
+    evt.SetEventObject(listbox)
+    listbox.GetEventHandler().ProcessEvent(evt)
+
+
+def _char_hook(d, key, **mods):
+    evt = wx.KeyEvent(wx.wxEVT_CHAR_HOOK)
+    evt.SetKeyCode(key)
+    evt.SetControlDown(mods.get("ctrl", False))
+    evt.SetShiftDown(mods.get("shift", False))
+    evt.SetAltDown(mods.get("alt", False))
+    d._on_char_hook(evt)
+    return evt
+
+
+def test_effect_label():
+    assert effect_label("delay") == "Simple Delay"
+    assert effect_label("reverb") == "reverb (inconnu)"
+
+
+def test_dialog_title_lists_and_start(frame):
+    d, seen = _dlg(frame, _fx("delay"), track=1)
+    try:
+        assert d.GetTitle() == "Ajouter un effet — piste 2"
+        assert [d._avail.GetString(i) for i in range(d._avail.GetCount())] == \
+            ["Amplifier", "Simple Delay", "Distortion", "Chorus"]
+        assert d._avail.GetSelection() == 0
+        assert _used(d) == ["Simple Delay"] and d._used.GetSelection() == 0
+        assert d._used.GetName() == "Effets de la piste 2"
+        assert d.note() == "aucune" and d.history() == [] and seen == []
+    finally:
+        d.Destroy()
+
+
+def test_dialog_empty_track_has_no_selection(frame):
+    d, _seen = _dlg(frame)
+    try:
+        assert _used(d) == [] and d.selected_effect() is None
+    finally:
+        d.Destroy()
+
+
+def test_dialog_labels_created_before_their_fields_and_tab_order(frame):
+    """Libellé avant son champ (Orca) ; l'ordre de création fait celui de Tab."""
+    d, _seen = _dlg(frame)
+    try:
+        names = []
+        for w in d.GetChildren():
+            if isinstance(w, wx.StaticText):
+                names.append("lbl:" + w.GetLabel().replace("&", ""))
+            elif isinstance(w, wx.ListBox):
+                names.append("list:" + w.GetName())
+            elif isinstance(w, wx.Button):
+                names.append("btn:" + w.GetLabel().replace("&", ""))
+            elif isinstance(w, wx.TextCtrl):
+                names.append("text:" + w.GetName())
+        assert names == ["lbl:Effets disponibles :", "list:Effets disponibles", "btn:Ajouter",
+                         "lbl:Effets de la piste 2 :", "list:Effets de la piste 2",
+                         "btn:Supprimer", "btn:Paramètres…", "lbl:Dernière action :",
+                         "text:Dernière action", "btn:Annuler", "btn:OK"]   # ordre GTK
+        ok = d.FindWindow(wx.ID_OK)
+        assert ok.IsThisEnabled() and d.GetDefaultItem() is ok
+    finally:
+        d.Destroy()
+
+
+def test_dialog_mnemonics(frame):
+    d, _seen = _dlg(frame)
+    try:
+        labels = [w.GetLabel() for w in d.GetChildren()
+                  if isinstance(w, (wx.Button, wx.StaticText))]
+        for text in ("Effets &disponibles :", "&Ajouter", "Effets de la &piste 2 :",
+                     "&Supprimer", "Pa&ramètres…"):
+            assert text in labels, text
+    finally:
+        d.Destroy()
+
+
+def test_add_by_button_enter_and_double_click(frame):
+    d, seen = _dlg(frame)
+    try:
+        _click(_button(d, "&Ajouter"))                        # Amplifier (sélection 0)
+        d._avail.SetSelection(1)
+        _dclick(d._avail)                                     # Entrée ou double-clic
+        assert _used(d) == ["Amplifier", "Simple Delay"]
+        assert d._used.GetSelection() == 1
+        assert d.note() == "Ajouté : Simple Delay, position 2"
+        assert [[e["name"] for e in fx["effects"]] for fx in seen] == \
+            [["amplifier"], ["amplifier", "delay"]]
+        assert seen[-1]["effects"][1] == tfx.new_effect("delay")
+    finally:
+        d.Destroy()
+
+
+def test_add_appends_at_the_end_whatever_the_selection(frame):
+    d, _seen = _dlg(frame, _fx("delay", "chorus"))
+    try:
+        d._used.SetSelection(0)
+        assert d.add("amplifier") == 2
+        assert _used(d) == ["Simple Delay", "Chorus", "Amplifier"]
+    finally:
+        d.Destroy()
+
+
+def test_add_selected_without_selection(frame):
+    d, seen = _dlg(frame)
+    try:
+        d._avail.SetSelection(wx.NOT_FOUND)
+        assert d.add_selected() is None and seen == [] and d.history() == []
+    finally:
+        d.Destroy()
+
+
+def test_remove_by_button_and_delete_key(frame, monkeypatch):
+    d, seen = _dlg(frame, _fx("delay", "chorus", "amplifier"))
+    try:
+        d._used.SetSelection(1)
+        _click(_button(d, "&Supprimer"))
+        assert _used(d) == ["Simple Delay", "Amplifier"]
+        assert d.note() == "Supprimé : Chorus" and d._used.GetSelection() == 1
+        monkeypatch.setattr(wx.Window, "FindFocus", staticmethod(lambda: d._used))
+        evt = _char_hook(d, wx.WXK_DELETE)
+        assert not evt.GetSkipped()
+        assert _used(d) == ["Simple Delay"] and d._used.GetSelection() == 0
+        assert [[e["name"] for e in fx["effects"]] for fx in seen] == \
+            [["delay", "amplifier"], ["delay"]]
+    finally:
+        d.Destroy()
+
+
+def test_remove_last_effect_and_nothing_to_remove(frame):
+    d, seen = _dlg(frame, _fx("delay"))
+    try:
+        assert d.remove_selected() == "delay"
+        assert _used(d) == [] and d.selected_effect() is None
+        assert d.remove_selected() is None
+        assert d.note() == "Aucun effet à supprimer" and len(seen) == 1
+    finally:
+        d.Destroy()
+
+
+def test_delete_key_elsewhere_or_with_modifiers_follows_its_way(frame, monkeypatch):
+    d, seen = _dlg(frame, _fx("delay"))
+    try:
+        monkeypatch.setattr(wx.Window, "FindFocus", staticmethod(lambda: d._avail))
+        assert _char_hook(d, wx.WXK_DELETE).GetSkipped()
+        monkeypatch.setattr(wx.Window, "FindFocus", staticmethod(lambda: d._used))
+        assert _char_hook(d, wx.WXK_DELETE, shift=True).GetSkipped()
+        assert _char_hook(d, wx.WXK_RETURN).GetSkipped()
+        assert _used(d) == ["Simple Delay"] and seen == []
+        assert not _char_hook(d, wx.WXK_NUMPAD_DELETE).GetSkipped()
+        assert _used(d) == []
+    finally:
+        d.Destroy()
+
+
+def test_unknown_effect_shown_and_removable(frame):
+    fx = tfx.default()
+    fx["effects"].append({"name": "reverb", "params": {"size": 2}, "bypass": False})
+    d, seen = _dlg(frame, fx)
+    try:
+        assert _used(d) == ["reverb (inconnu)"]
+        d.remove_selected()
+        assert d.note() == "Supprimé : reverb (inconnu)"
+        assert d.history()[0][0] == "Effet supprimé : reverb (inconnu), piste 2"
+    finally:
+        d.Destroy()
+
+
+def test_params_by_button_and_enter(frame):
+    asked = []
+    d, _seen = _dlg(frame, _fx("delay", "chorus"),
+                    on_params=lambda i: asked.append(i) or f"paramètres de {i}")
+    try:
+        d._used.SetSelection(1)
+        _click(_button(d, "Pa&ramètres…"))
+        d._used.SetSelection(0)
+        _dclick(d._used)
+        assert asked == [1, 0] and d.note() == "paramètres de 0"
+        assert d.history() == []
+    finally:
+        d.Destroy()
+
+
+def test_params_without_effect_or_message(frame):
+    asked = []
+    d, _seen = _dlg(frame, on_params=asked.append)
+    try:
+        d.open_params()
+        assert asked == [] and d.note() == "Aucun effet choisi"
+        d.add("delay")
+        d.open_params()                                        # rien à écrire : note gardée
+        assert asked == [0] and d.note() == "Ajouté : Simple Delay, position 1"
+    finally:
+        d.Destroy()
+
+
+def test_history_titles_and_states_in_order(frame):
+    d, _seen = _dlg(frame, _fx("chorus"), track=3)
+    try:
+        d.add("delay")
+        d._used.SetSelection(0)
+        d.remove_selected()
+        hist = d.history()
+        assert [t for t, _fx in hist] == ["Effet ajouté : Simple Delay, piste 4",
+                                          "Effet supprimé : Chorus, piste 4"]
+        assert [[e["name"] for e in f["effects"]] for _t, f in hist] == \
+            [["chorus", "delay"], ["delay"]]
+    finally:
+        d.Destroy()
+
+
+def test_dialog_never_touches_the_given_description(frame):
+    fx = _fx("delay")
+    d, _seen = _dlg(frame, fx)
+    try:
+        d.add("chorus")
+        d.remove_selected()
+        assert fx == _fx("delay")
+        d.fx()["effects"].clear()
+        assert len(d.fx()["effects"]) == 1
+    finally:
+        d.Destroy()
+
+
+def test_dialog_keeps_active_and_bypass(frame):
+    d, seen = _dlg(frame, _fx("delay", active=False, bypass=True))
+    try:
+        d.add("chorus")
+        assert seen[-1]["active"] is False and seen[-1]["bypass"] is True
+    finally:
+        d.Destroy()
+
+
+def test_dialog_without_apply(frame):
+    d = AddEffectDialog(frame, 0, tfx.default())
+    try:
+        d.add("delay")
+        assert len(d.history()) == 1
+    finally:
+        d.Destroy()
+
+
+# -- Fenêtre : Ctrl+Shift+F ----------------------------------------------------
+
+class FakeAddDialog:
+    """Remplace AddEffectDialog : joue ops (« +nom », « -position ») puis
+    rend result."""
+    last = None
+
+    def __init__(self, parent, track, fx, apply=None, on_params=None):
+        FakeAddDialog.last = self
+        self.track, self.start, self.apply, self.on_params = track, fx, apply, on_params
+        self.fx_ = tfx.normalize(fx)
+        self.hist = []
+        self.destroyed = False
+
+    def play(self, ops):
+        for op in ops:
+            if op.startswith("+"):
+                self.fx_["effects"].append(tfx.new_effect(op[1:]))
+                title = "ajout " + op[1:]
+            else:
+                e = self.fx_["effects"].pop(int(op[1:]))
+                title = "retrait " + e["name"]
+            self.hist.append((title, tfx.normalize(self.fx_)))
+            self.apply(tfx.normalize(self.fx_))
+
+    def ShowModal(self):
+        self.play(self.ops)
+        return self.result
+
+    def history(self):
+        return list(self.hist)
+
+    def Destroy(self):
+        self.destroyed = True
+
+
+def _run_add(win, ops, result=wx.ID_OK, during=None):
+    class D(FakeAddDialog):
+        pass
+    D.ops, D.result = ops, result
+    if during is not None:
+        def show(self, _orig=D.ShowModal):
+            r = _orig(self)
+            during(self)
+            return r
+        D.ShowModal = show
+    win._add_effect_dialog_class = D
+    win._add_effect_dialog()
+    return FakeAddDialog.last
+
+
+def _names(win, t=0):
+    return [e["name"] for e in win._router._track_effects[t]["effects"]]
+
+
+@pytest.fixture
+def undo_win(win):
+    """Chaîne de la piste 0 relevée à chaque point d'Undo."""
+    win.undo_chains = []
+
+    def add_undo(title):
+        win.undos.append(title)
+        win.undo_chains.append(_names(win))
+    win._add_undo = add_undo
+    return win
+
+
+def test_dialog_opened_on_the_current_track(undo_win):
+    undo_win._router._track_effects[0] = _fx("chorus")
+    d = _run_add(undo_win, [], wx.ID_CANCEL)
+    assert d.track == 0 and [e["name"] for e in d.start["effects"]] == ["chorus"]
+    assert d.destroyed
+
+
+def test_each_change_heard_at_once(undo_win):
+    _on(undo_win)
+    heard = []
+    _run_add(undo_win, ["+delay", "+chorus"],
+             during=lambda d: heard.append(undo_win._fx_chain.names()))
+    assert heard == [["delay", "chorus"]]
+    assert undo_win._monitor.chain is undo_win._fx_chain
+
+
+def test_ok_posts_one_undo_per_operation_with_the_chain_before_it(undo_win):
+    undo_win._router._track_effects[0] = _fx("amplifier")
+    _run_add(undo_win, ["+delay", "+chorus", "-0"])
+    assert undo_win.undos == ["ajout delay", "ajout chorus", "retrait amplifier"]
+    assert undo_win.undo_chains == [["amplifier"], ["amplifier", "delay"],
+                                    ["amplifier", "delay", "chorus"]]
+    assert _names(undo_win) == ["delay", "chorus"]
+    assert undo_win.statuses[-1] == "Effets de la piste 1 : 3 changements"
+
+
+def test_ok_one_change_singular(undo_win):
+    _run_add(undo_win, ["+delay"])
+    assert undo_win.statuses[-1] == "Effets de la piste 1 : 1 changement"
+
+
+def test_ok_final_chain_heard(undo_win):
+    _on(undo_win)
+    _run_add(undo_win, ["+delay", "+chorus", "-1"])
+    assert undo_win._fx_chain.names() == ["delay"]
+
+
+def test_cancel_restores_the_chain_without_undo(undo_win):
+    _on(undo_win)
+    undo_win._router._track_effects[0] = _fx("amplifier")
+    _run_add(undo_win, ["+delay", "-0"], wx.ID_CANCEL)
+    assert _names(undo_win) == ["amplifier"] and undo_win.undos == []
+    assert undo_win._fx_chain.names() == ["amplifier"]
+    assert undo_win.statuses[-1] == "Effets de la piste 1 : rien de changé"
+
+
+def test_ok_without_change_posts_nothing(undo_win):
+    _run_add(undo_win, [])
+    assert undo_win.undos == []
+    assert undo_win.statuses[-1] == "Effets de la piste 1 : rien de changé"
+
+
+def test_ok_on_a_midi_track_says_only_the_monitor(undo_win):
+    undo_win._player._cur_track = 4
+    _run_add(undo_win, ["+chorus"])
+    assert undo_win.statuses[-1] == ("Effets de la piste 5 : 1 changement — entendus "
+                                     "seulement sur l'entrée monitorée pour l'instant")
+
+
+def test_ok_on_a_midi_track_left_empty_says_nothing_more(undo_win):
+    undo_win._player._cur_track = 4
+    undo_win._router._track_effects[4] = _fx("chorus")
+    _run_add(undo_win, ["-0"])
+    assert undo_win.statuses[-1] == "Effets de la piste 5 : 1 changement"
+
+
+def test_params_button_announces_the_coming_dialog(undo_win):
+    d = _run_add(undo_win, [], wx.ID_CANCEL)
+    assert "Paramètres… : dialogue à venir" in d.on_params(0)
+
+
+def test_dialog_destroyed_even_on_error(undo_win):
+    class Boom(FakeAddDialog):
+        def ShowModal(self):
+            raise RuntimeError("boum")
+    undo_win._add_effect_dialog_class = Boom
+    with pytest.raises(RuntimeError):
+        undo_win._add_effect_dialog()
+    assert FakeAddDialog.last.destroyed
+
+
+def test_real_dialog_in_the_window(undo_win, frame):
+    """Le vrai AddEffectDialog (parent : un vrai cadre), ShowModal remplacé
+    par des gestes."""
+    class Real(AddEffectDialog):
+        def __init__(self, parent, *args, **kw):
+            super().__init__(frame, *args, **kw)
+
+        def ShowModal(self):
+            self._avail.SetSelection(1)
+            self.add_selected()                                 # Simple Delay
+            self.add("chorus")
+            self._used.SetSelection(0)
+            self.remove_selected()
+            return wx.ID_OK
+    undo_win._add_effect_dialog_class = Real
+    undo_win._add_effect_dialog()
+    assert undo_win.undos == ["Effet ajouté : Simple Delay, piste 1",
+                              "Effet ajouté : Chorus, piste 1",
+                              "Effet supprimé : Simple Delay, piste 1"]
+    assert undo_win.undo_chains == [[], ["delay"], ["delay", "chorus"]]
+    assert _names(undo_win) == ["chorus"]
+
+
+def test_ctrl_shift_f_help_describes_the_dialog():
+    doc = open(os.path.join(os.path.dirname(__file__), "..", "docs", "shortcuts.md"),
+               encoding="utf-8").read()
+    assert "Ctrl+Shift+F     Ajouter un effet… : liste des effets disponibles" in doc
+    assert "dialogue à venir)" not in doc.split("Ctrl+Shift+F     Ajouter un effet")[1][:80]
