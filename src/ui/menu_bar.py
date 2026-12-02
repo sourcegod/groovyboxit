@@ -212,15 +212,15 @@ MENUS = [
         Item("&Dupliquer le pattern…", "Ctrl+Shift+W", windows=P),
         SEP,
         Submenu("&Redimensionner", [
-            Item("&Doubler", "Ctrl+F", windows=P),
-            Item("D&iviser", "Shift+F", windows=P),
+            Item("&Doubler", "Ctrl+H", windows=P),             # Ctrl+F avant 11d1
+            Item("D&iviser", "Shift+H", windows=P),            # Shift+F avant 11d1
             Item("&Vider le pattern", "Shift+Suppr", call="_menu_reset_pattern", windows=P),
             Item("&Redimensionner le pattern…", call="_menu_resize_pattern", windows=P),
         ]),
     ]),
     ("Affichage", "A", [
         Item("&Grille…", "Ctrl+Shift+G"),
-        Item("&Filtre des événements…", "Ctrl+Shift+F", windows=PM),
+        Item("&Filtre des événements…", "Alt+Shift+F", windows=PM),   # 11d1, E9
         SEP,
         Item("&Notes", "Ctrl+1", windows=(MIDI,)),
         Item("&Liste des événements", "Ctrl+2", windows=(MIDI,)),
@@ -260,8 +260,24 @@ MENUS = [
             ]),
         ]),
     ]),
+    # Effets (Phase 9 étape 11d1, § 11a E6) : fenêtre principale ; chaîne
+    # de la piste, entendue au monitoring de l'entrée
     ("Effets", "F", [
-        Item("&Aucun effet pour l'instant", call="_menu_no_effect"),
+        Submenu("&Audio", [
+            Item("&Amplifier", call="_menu_add_effect", args=("amplifier",), windows=P),
+            Item("&Simple Delay", call="_menu_add_effect", args=("delay",), windows=P),
+            Item("&Distortion", call="_menu_add_effect", args=("distortion",), windows=P),
+            Item("&Chorus", call="_menu_add_effect", args=("chorus",), windows=P),
+        ]),
+        Submenu("&Midi", [
+            Item("&Aucun effet MIDI pour l'instant", windows=()),
+        ]),
+        SEP,
+        Item("A&jouter un effet…", "Ctrl+Shift+F", windows=P),
+        Item("&Paramètres des effets…", "Ctrl+F", windows=P),
+        SEP,
+        Item("Appli&quer les effets", call="_menu_apply_effects", windows=P),
+        Item("&Bypass des effets", "F9", windows=P),
     ]),
     # Mixer (Phase 9 étape 3b1, § 3a E6) : Alt+M ; pas des raccourcis ;
     # piste courante par méthode, quel que soit le focus
@@ -530,9 +546,6 @@ class MenuBarMixin:
         main = self._menu_main()
         main.Close()
         _back_to(self, main)            # Annuler : retour à la fenêtre d'origine
-
-    def _menu_no_effect(self):
-        _status(self, "Aucun effet pour l'instant")
 
     def _menu_delete(self):
         """Edition > Supprimer : la touche Suppr de la fenêtre (éditeur MIDI) ;

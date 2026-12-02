@@ -24,6 +24,7 @@ from song import Song, SongSegment, frozen_pattern, song_segments, song_secs
 from player.drum_player import DrumPlayer
 from ui.mw_songs import SongMixin
 from ui.mw_patterns import PatternMixin
+import track_effects
 
 
 # ---------------------------------------------------------------------------
@@ -236,7 +237,8 @@ class FakeWindow(SongMixin):
             _track_volumes=[100] * n, _track_pans=[0] * n,
             _track_channels=[Pattern.default_channel(t) for t in range(n)],
             _track_midi_ins=[""] * n, _track_midi_outs=[""] * n,    # 12b1
-            _track_kinds=["midi"] * n, _track_audio_ins=[""] * n)  # 14b1
+            _track_kinds=["midi"] * n, _track_audio_ins=[""] * n,  # 14b1
+            _track_effects=track_effects.normalize_list(None, n))  # Phase 9 étape 11d1
 
 
 class TestStoreCurrentPattern:

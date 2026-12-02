@@ -62,6 +62,7 @@ groovyboxit/
 │   ├── song.py           # Données Song : séquence ordonnée de patterns ; segments figés pour l'export (Phase 8 étape 2b1)
 │   ├── tempo_map.py      # TempoMap : carte de tempo, pas ↔ secondes (Phase 7 étape 19)
 │   ├── track_editor.py   # TrackEditor : sélection multi-pistes, limiteurs, clipboard
+│   ├── track_effects.py  # Chaîne d'effets d'une piste (données) : défaut, normalize, sync_chain vers effects.Chain (Phase 9 étape 11d1)
 │   ├── track_router.py   # Routage piste→slot→SynthEngine, dispatch audio
 │   ├── undo_manager.py   # UndoManager : historique annulations/rétablissements
 │   ├── voice_manager.py  # Volume, pan, mute, solo, durée par pad
@@ -156,6 +157,7 @@ groovyboxit/
 │       ├── midi_handler_window.py # Logique MIDI (séparée de MainWindow)
 │       ├── mw_devices.py       # Mixin MainWindow : périphériques MIDI (démarrage, F12, tests), HardwareAccess
 │       ├── mw_audio_monitor.py # Mixin MainWindow : monitoring de l'entrée audio, F8 (Phase 8 étape 20d1)
+│       ├── mw_effects.py # Mixin MainWindow : menu Effets (Audio, Appliquer les effets, F9 bypass), chaîne de la piste monitorée (Phase 9 étape 11d1)
 │       ├── mw_audio_process.py # Mixin MainWindow : menu Traitement > Audio (pistes visées, limiteurs, Undo ; éléments directs 6d1, dialogues et préécoute AudioPreview 6f1)
 │       ├── mw_audio_rec.py     # Mixin MainWindow : enregistrement d'une prise audio sur la piste audio courante (Phase 8 étape 14f1)
 │       ├── mw_record_options.py # Mixin MainWindow : Options de l'enregistrement, Ctrl+Shift+R (Phase 8 étape 16b1)
@@ -1377,6 +1379,25 @@ volume général ne sont pas concernés.
   profondeur 0..10 ms (3), retard de base 5..30 ms (12), mélange (50).
 - Ligne de commande (depuis `src/`) : `python3 -m effects --list` ;
   `python3 -m effects a.wav b.wav delay:time_ms=300 chorus --tail 1`.
+- **Dans l'appli** (Phase 9 étape 11d1) : une chaîne par piste du pattern
+  (`track_effects.py` : `{"effects": [{name, params, bypass}…], "active",
+  "bypass"}`), clé `track_effects` du `.gvp` (absente : pistes sans effet),
+  en direct dans `TrackRouter._track_effects`, recopiée dans le pattern
+  comme les autres réglages de piste (Undo, duplication). La chaîne de la
+  piste courante s'entend au monitoring de l'entrée (F8) : `InputMonitor.
+  set_chain`, avant le gain de la piste, traitée à chaque bloc (queues
+  quand l'entrée se tait) ; `track_effects.sync_chain` la met au niveau
+  sans rouvrir les effets restés en place ; autre piste : chaîne neuve.
+- **Menu Effets** (fenêtre principale) : Audio > Amplifier, Simple Delay,
+  Distortion, Chorus (ajout à la fin de la chaîne de la piste courante,
+  Undo ; piste non audio : « entendu seulement sur l'entrée monitorée pour
+  l'instant ») ; Midi > « Aucun effet MIDI pour l'instant » (indisponible) ;
+  Ajouter un effet… (Ctrl+Shift+F) et Paramètres des effets… (Ctrl+F) :
+  dialogues à venir ; Appliquer les effets (chaîne appliquée / retirée des
+  pistes sélectionnées, sinon de la courante, Undo) ; Bypass des effets
+  (F9 : mêmes pistes, annoncé, sauvegardé, sans point d'Undo). Raccourcis
+  déplacés : filtre des événements Alt+Shift+F, Doubler Ctrl+H, Diviser
+  Shift+H.
 
 ### Boucle : fin exclue (Phase 9 étape 4b1)
 - **Fin de boucle EXCLUE**, comme dans Sonar : quatre mesures vont de
@@ -2510,7 +2531,7 @@ Fenêtre d'édition liste des événements MIDI du pattern courant.
   sélectionné sans déplacer le curseur, avant que les pressions suivantes
   n'étendent la sélection événement par événement — sinon le tout premier
   événement visité n'est jamais inclus dans la sélection (bug corrigé).
-- Ctrl+Shift+F : EventFilterDialog — filtre = mécanisme de sélection (pas un affichage
+- Alt+Shift+F (Ctrl+Shift+F avant la Phase 9 étape 11d1) : EventFilterDialog — filtre = mécanisme de sélection (pas un affichage
   séparé) ; type (Notes/Pitch Bend/Mod Wheel/CC générique/Program Change ; Poly AT/
   Channel Pressure/SysEx toujours reportés), note/vélocité/pitch bend/numéro et valeur
   de CC/numéro de program/position ; Ok/Appliquer remplacent la sélection,
@@ -2790,7 +2811,7 @@ comportement qui diffère volontairement du pas-à-pas natif.
 | `GridDialog` | dialogs_properties | Ctrl+Shift+G | Résolution de grille (4 mes. à 1/128) |
 | `GotoDialog` | dialogs_temporal | Ctrl+G | Aller à une position (bar:beat:tick) |
 | `LoopSelectDialog` | dialogs_temporal | Ctrl+Shift+L | Points de boucle (début, fin, répétitions) |
-| `EventFilterDialog` | dialogs_temporal | Ctrl+Shift+F | Filtre/sélection d'événements MIDI par type (dont Tempo, Phase 7 étape 19f1), note, vélocité, pitch bend, position |
+| `EventFilterDialog` | dialogs_temporal | Alt+Shift+F | Filtre/sélection d'événements MIDI par type (dont Tempo, Phase 7 étape 19f1), note, vélocité, pitch bend, position |
 | `SavePatternDialog` | dialogs_simple | (interne) | Sauvegarder le pattern sous un nouveau nom |
 | `RenameDialog` | dialogs_simple | F2 | Renommer piste, pattern ou song |
 | `TrackPropertiesDialog` | dialogs_properties | Alt+Entrée (ou Ctrl+Maj+T) sur piste | Propriétés de la piste (slot, canal, programme, transposition et gain GM du slot, volume, pan, mute, solo ; sur une banque : programme du canal, banque MSB / LSB, en direct ; en mode Rack, le slot est le canal, Phase 8 étape 5d1) ; liste sélectionnée par le code = curseur clavier placé aussi (5d2) |
@@ -2877,7 +2898,8 @@ Liste complète dans `docs/shortcuts.md`.
 
 Catégories principales :
 - Projet (Ctrl+N/O/S/Shift+S)
-- Pattern (Ctrl+W/D/F, Shift+F, Ctrl+Shift+W)
+- Pattern (Ctrl+W/D/H, Shift+H, Ctrl+Shift+W)
+- Effets en temps réel (Ctrl+Shift+F, Ctrl+F, F9, menu Effets)
 - Quantisation (Ctrl+E/Q, Shift+E/Q, Ctrl+Shift+Q, Ctrl+Shift+G)
 - Lecture (Espace, P, V, Ctrl+Space, g, Shift+G, l, U)
 - Transport (PageUp/Down, Ctrl+PageUp/Down, Shift+PageUp/Down, w, b, Ctrl+G)

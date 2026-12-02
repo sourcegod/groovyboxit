@@ -993,7 +993,8 @@ def test_apply_filter_result_always_calls_refresh_and_sync():
 
 
 # ---------------------------------------------------------------------------
-# Filtre d'événements MIDI — Ctrl+Shift+F dans _on_key
+# Filtre d'événements MIDI — Alt+Shift+F dans _on_key (Ctrl+Shift+F avant
+# la Phase 9 étape 11d1, § 11a E9)
 # ---------------------------------------------------------------------------
 
 class _FakeFilterKeyEvent:
@@ -1038,17 +1039,26 @@ class _FakeKeyWindow:
         self.filter_dialog_calls += 1
 
 
-def test_on_key_ctrl_shift_f_opens_filter_dialog():
+def test_on_key_alt_shift_f_opens_filter_dialog():
     win = _FakeKeyWindow()
-    evt = _FakeFilterKeyEvent(key=ord('F'), ctrl=True, shift=True)
+    evt = _FakeFilterKeyEvent(key=ord('F'), alt=True, shift=True)
     win._on_key(evt)
     assert win.filter_dialog_calls == 1
     assert evt.skipped is False
 
 
+def test_on_key_ctrl_shift_f_no_longer_opens_filter_dialog():
+    """Ctrl+Shift+F = Ajouter un effet… dans la fenêtre principale (11d1)."""
+    win = _FakeKeyWindow()
+    evt = _FakeFilterKeyEvent(key=ord('F'), ctrl=True, shift=True)
+    win._on_key(evt)
+    assert win.filter_dialog_calls == 0
+    assert evt.skipped is True
+
+
 def test_on_key_ctrl_f_without_shift_does_not_open_filter_dialog():
-    """Ctrl+F (sans Shift) est un raccourci distinct (Doubler pattern, côté
-    fenêtre principale) ; l'éditeur MIDI ne doit pas réagir à Ctrl+F seul."""
+    """Ctrl+F (sans Shift) est un raccourci distinct (Paramètres des Effets,
+    côté fenêtre principale) ; l'éditeur MIDI ne doit pas réagir à Ctrl+F."""
     win = _FakeKeyWindow()
     evt = _FakeFilterKeyEvent(key=ord('F'), ctrl=True, shift=False)
     win._on_key(evt)

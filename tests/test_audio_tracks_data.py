@@ -39,6 +39,7 @@ from ui.dialogs_properties import TrackPropertiesDialog
 from ui.mw_patterns import PatternMixin
 from ui.mw_project import ProjectMixin, _ProjectFolderHook
 from test_rack_mode_ui import _RackWin, _env   # noqa: F401  (App, Timer, SynthEngine factices)
+import track_effects
 
 
 def _clip(rel="Audios/a.wav", time=0, gain=1.0):
@@ -133,7 +134,8 @@ def test_router_keeps_the_kinds_of_the_live_pattern():
                              _track_pans=[0] * 16, _track_channels=[0] * 16,
                              _track_midi_outs=[""] * 16, _track_midi_ins=[""] * 16,
                              _track_kinds=list(p._track_kinds),
-                             _track_audio_ins=list(p._track_audio_ins))
+                             _track_audio_ins=list(p._track_audio_ins),
+                             _track_effects=track_effects.normalize_list(None, 16))
     win = SimpleNamespace(_router=router, _player=SimpleNamespace(_pattern=Pattern(), bpm=120))
     out = Pattern()
     PatternMixin._flush_pattern_to_store(win, out)

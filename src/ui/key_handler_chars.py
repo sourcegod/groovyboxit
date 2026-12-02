@@ -152,8 +152,8 @@ class CharHandler:
             win._show_status(f"Piste {tidx + 1}: effacée")
             return True
 
-        # Shift+F : diviser le pattern
-        if not ctrl and shift and not alt and key == ord('F'):
+        # Shift+H : diviser le pattern (Shift+F avant la Phase 9 étape 11d1, E9)
+        if not ctrl and shift and not alt and key == ord('H'):
             win._add_undo("Diviser pattern")
             if win._player.halve_pattern():
                 win._refresh_grid()

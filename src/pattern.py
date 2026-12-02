@@ -2,6 +2,7 @@ import random
 import threading
 
 from tempo_map import TempoMap, normalize_changes
+import track_effects
 
 # Événement enregistré dans _tape (liste plate par piste, position = time).
 # etype: ETYPE_GRID = grille (pad de la séquence), ETYPE_KIT = kit (note MIDI brute),
@@ -258,6 +259,9 @@ class Pattern:
         # Nom de chaque piste, réglé par F2 (Phase 8 étape 14f1, essai) : à
         # part du nom des pads (voice_manager) ; "" = libellé habituel
         self._track_names     = [""] * self._num_tracks
+        # Chaîne d'effets de chaque piste (Phase 9 étape 11d1, § 11a E4) :
+        # recopiée du routeur, qui fait foi en direct (track_effects.py)
+        self._track_effects   = track_effects.normalize_list(None, self._num_tracks)
         # Pistes sur un kit : canal 10, posé par apply_kit_channels (le
         # Pattern ne connaît pas le Rack), Phase 8 étape 3b1
         # Mode Rack 16 canaux : le canal N joue le slot N (Phase 8 étape
@@ -748,6 +752,7 @@ class Pattern:
             "track_kinds":     self._track_kinds,              # 14b1, A2
             "track_audio_ins": self._track_audio_ins,
             "track_names":     list(self._track_names),        # 14f1 (copie : état de l'Undo)
+            "track_effects":   track_effects.copy_list(self._track_effects),   # 11d1, E4
             "rack_mode":     self._rack_mode,                  # 5b1, M13
             "voices":        self._voices,
             "kb_scale":      self._kb_scale,
@@ -858,6 +863,9 @@ class Pattern:
         self._track_kinds     = [k or TRACK_MIDI for k in kinds]
         self._track_audio_ins = self._port_names(d.get("track_audio_ins"))
         self._track_names     = self._port_names(d.get("track_names"))   # 14f1
+        # Clé absente (projets d'avant 11d1) : pistes sans effet
+        self._track_effects   = track_effects.normalize_list(d.get("track_effects"),
+                                                             self._num_tracks)
         if "voices"        in d: self._voices        = d["voices"]
         # Clé absente (projets d'avant 5b1) : mode normal (M13)
         self._rack_mode    = d.get("rack_mode") is True
@@ -910,6 +918,7 @@ class Pattern:
         self._track_kinds     = pad(self._track_kinds, TRACK_MIDI)   # 14b1
         self._track_audio_ins = pad(self._track_audio_ins, "")
         self._track_names     = pad(self._track_names, "")           # 14f1
+        self._track_effects   = track_effects.normalize_list(self._track_effects, nt)  # 11d1
 
     def is_audio_track(self, track):
         """Vrai si la piste est une piste audio (Phase 8 étape 14b1)."""

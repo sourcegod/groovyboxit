@@ -128,7 +128,7 @@ def test_pattern_menu_and_file_without_pattern_items():
         ("Enregistrer le pattern", "Ctrl+W", None, ()),
         ("Dupliquer le pattern…", "Ctrl+Shift+W", None, ())]
     assert _row(_sub(pat, "Redimensionner").items) == [
-        ("Doubler", "Ctrl+F", None, ()), ("Diviser", "Shift+F", None, ()),
+        ("Doubler", "Ctrl+H", None, ()), ("Diviser", "Shift+H", None, ()),   # 11d1
         ("Vider le pattern", "Shift+Suppr", "_menu_reset_pattern", ()),
         ("Redimensionner le pattern…", None, "_menu_resize_pattern", ())]
     assert all("pattern" not in it.text() for it in _flat(_menu("Fichier")))

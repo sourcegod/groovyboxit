@@ -73,6 +73,10 @@ class KeyManager(AltHandler, TransportHandler, CtrlHandler,
         if key == wx.WXK_F8 and not (ctx.ctrl or ctx.alt or ctx.shift):
             win._toggle_monitor()
             return
+        # F9 : bypass des effets des pistes visées (Phase 9 étape 11d1, E6)
+        if key == wx.WXK_F9 and not (ctx.ctrl or ctx.alt or ctx.shift):
+            win._toggle_effects_bypass()
+            return
         # Raccourcis MIDI regroupés sur F12 (Phase 8 étape 11d1, demande de
         # l'utilisateur) : Ctrl+F12 = Panic (key_handler_ctrl), Shift+F12 =
         # connecter / déconnecter les entrées, Ctrl+Shift+F12 = réinitialiser

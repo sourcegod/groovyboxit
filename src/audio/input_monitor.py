@@ -13,7 +13,11 @@
       les plus anciens sont jetés (la latence ne grandit pas) ; tampon vide :
       silence jusqu'au retour de PRIME échantillons (pas de grésillement) ;
     - gain (volume, pan) par la loi et la rampe de 10 ms des voix du Mixer
-      (pan_gains, étape 18) ; mono → les deux côtés.
+      (pan_gains, étape 18) ; mono → les deux côtés ;
+    - chaîne d'effets de la piste (Phase 9 étape 11d1, § 11a E5) : set_chain
+      (effects.Chain stéréo), appliquée avant le gain (insert) ; traitée à
+      chaque bloc, entrée vide ou non, pour que les queues (Delay, Chorus)
+      continuent quand l'entrée se tait.
     Sans wx. Prototype Python, cible C/C++ : tampon alloué au départ, aucune
     allocation dans le callback de la carte en C/C++ (ici, une copie par
     bloc, comme l'enregistreur).
@@ -61,6 +65,8 @@ class InputMonitor:
         self._write   = 0
         self._starved = True
         self._gain    = _Gain()
+        self._chain   = None        # effects.Chain de la piste (11d1)
+        self._work    = np.zeros((Mixer.BLOCKSIZE, 2), dtype=np.float32)
         self.errors   = []          # anomalies du flux (débordements…)
         self.dropped  = 0           # échantillons jetés (dérive, débordement)
 
@@ -170,31 +176,62 @@ class InputMonitor:
         """(gauche, droite) visés."""
         return self._gain.tgt_l, self._gain.tgt_r
 
+    # -- effets -------------------------------------------------------------
+
+    def set_chain(self, chain):
+        """Chaîne d'effets (effects.Chain à 2 canaux, au taux du monitoring)
+        ou None ; prise au bloc suivant."""
+        self._chain = chain
+
+    @property
+    def chain(self):
+        return self._chain
+
+    def _through_chain(self, chain, chunk, n, frames):
+        """Bloc de frames échantillons : ce qui est en attente (n), puis du
+        silence, passé dans la chaîne."""
+        if len(self._work) < frames:
+            self._work = np.zeros((frames, 2), dtype=np.float32)
+        block = self._work[:frames]
+        if n:
+            block[:n] = chunk
+        block[n:] = 0.0
+        chain.process(block)
+        return block
+
     # -- rendu ----------------------------------------------------------------
 
     def render(self, mix):
         """Source de rendu du Mixer : ajoute à mix (frames, 2) ce qui est en
         attente, au gain courant ; silence (et rien de consommé) tant que le
-        tampon n'a pas retrouvé PRIME échantillons après un vide."""
+        tampon n'a pas retrouvé PRIME échantillons après un vide. Avec une
+        chaîne d'effets audible, le bloc entier (attente puis silence) passe
+        dans la chaîne avant le gain : les queues continuent (11d1)."""
         frames = len(mix)
+        chain = self._chain
+        if chain is not None and chain.silent():
+            chain = None
         with self._lock:
             avail = self._write - self._read
-            if self._starved:
-                if avail < self.PRIME:
-                    _block_gains(self._gain, frames)            # la rampe avance
-                    return
+            n = 0
+            if self._starved and avail < self.PRIME:
+                gl, gr = _block_gains(self._gain, frames)       # la rampe avance
+            else:
                 self._starved = False
-            n = min(frames, avail)
-            pos = self._read % self.CAPACITY
-            first = min(n, self.CAPACITY - pos)
-            chunk = np.empty((n, 2), dtype=np.float32)
-            chunk[:first] = self._buf[pos:pos + first]
-            if first < n:
-                chunk[first:] = self._buf[:n - first]
-            self._read += n
-            if n < frames:
-                self._starved = True
-            gl, gr = _block_gains(self._gain, frames)
+                n = min(frames, avail)
+                pos = self._read % self.CAPACITY
+                first = min(n, self.CAPACITY - pos)
+                chunk = np.empty((n, 2), dtype=np.float32)
+                chunk[:first] = self._buf[pos:pos + first]
+                if first < n:
+                    chunk[first:] = self._buf[:n - first]
+                self._read += n
+                if n < frames:
+                    self._starved = True
+                gl, gr = _block_gains(self._gain, frames)
+        if chain is not None:
+            chunk = self._through_chain(chain, chunk if n else None, n, frames)
+            n = frames
         if n == 0:
             return
         gl = gl[:n] if isinstance(gl, np.ndarray) else gl

@@ -36,6 +36,7 @@ from midi.track_midi_out import (NOTE_ON, NOTE_OFF, CC, PGM, BEND,
 from midi.midi_export import volume_to_cc7, pan_to_cc10
 from ui.mw_devices import DevicesMixin
 from test_bank_slot import FakeBankEngine, FakeSoundManager, FakeTimer, FakeSynthEngine
+import track_effects
 
 KIT, PIANO, BANK, EMPTY = 0, 1, 2, 5
 PORT = "Synth USB 24:0"
@@ -420,7 +421,8 @@ def test_copy_to_router_and_back(tmp_path):
                              _track_solos=[False] * 16, _track_volumes=[100] * 16,
                              _track_pans=[0] * 16, _track_channels=[0] * 16,
                              _track_midi_outs=[""] * 16, _track_midi_ins=[""] * 16,
-                             _track_kinds=["midi"] * 16, _track_audio_ins=[""] * 16)
+                             _track_kinds=["midi"] * 16, _track_audio_ins=[""] * 16,
+                             _track_effects=track_effects.normalize_list(None, 16))
     win = SimpleNamespace(_router=router,
                           _player=SimpleNamespace(_pattern=Pattern(), bpm=120))
     router._track_midi_outs[:] = p._track_midi_outs

@@ -535,12 +535,13 @@ def test_ctrl_p_and_shift_p_are_free():
     assert win._player.playing
     teardown(app)
 
-def test_ctrl_f_doubles_pattern():
+def test_ctrl_h_doubles_pattern():
+    """Ctrl+H (Ctrl+F avant la Phase 9 étape 11d1, § 11a E9)."""
     app, win, km = make_km()
-    km.handle(FakeEvent(key=ord('F'), ctrl=True))
+    km.handle(FakeEvent(key=ord('H'), ctrl=True))
     assert 'double_pattern' in win._player.calls
     teardown(app)
-    print("  Ctrl+F → double_pattern() : OK")
+    print("  Ctrl+H → double_pattern() : OK")
 
 def test_ctrl_e_applies_quant():
     app, win, km = make_km()
@@ -863,12 +864,13 @@ def test_shift_s_unsolos_all_pads():
     teardown(app)
     print("  Shift+S → voice_manager.set_solo_all(False) : OK")
 
-def test_shift_f_halves_pattern():
+def test_shift_h_halves_pattern():
+    """Shift+H (Shift+F avant la Phase 9 étape 11d1, § 11a E9)."""
     app, win, km = make_km()
-    km.handle(FakeEvent(key=ord('F'), shift=True))
+    km.handle(FakeEvent(key=ord('H'), shift=True))
     assert 'halve_pattern' in win._player.calls
     teardown(app)
-    print("  Shift+F → halve_pattern() : OK")
+    print("  Shift+H → halve_pattern() : OK")
 
 def test_ctrl_q_quantizes_from_grid():
     app, win, km = make_km()

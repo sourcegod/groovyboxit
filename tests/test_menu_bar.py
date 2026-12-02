@@ -101,9 +101,11 @@ def test_no_menu_starts_or_ends_with_a_separator_nor_doubles_one():
 
 
 def test_every_item_has_an_action():
+    """Sauf un élément d'attente indisponible partout (windows vide :
+    Effets > Midi, Phase 9 étape 11d1)."""
     for _t, _l, items in MENUS:
         for it in _all_items(items):
-            assert it.call or it.accel, it.label
+            assert it.call or it.accel or it.windows == (), it.label
 
 
 def test_called_methods_exist_on_the_main_window():
@@ -117,7 +119,8 @@ def test_called_methods_exist_on_the_main_window():
 def test_windows_are_known():
     for _t, _l, items in MENUS:
         for it in _all_items(items):
-            assert it.windows and set(it.windows) <= set(menu_bar.ALL), it.label
+            assert set(it.windows) <= set(menu_bar.ALL), it.label
+            assert it.windows or not (it.call or it.accel), it.label     # attente (11d1)
 
 
 def test_submenu_active_where_one_of_its_items_is():
@@ -323,10 +326,10 @@ def test_mixin_actions():
             pass
     m = _M()
     m._menu_quit()
-    m._menu_no_effect()
     m._menu_main_window()
     assert m.closed == 1 and m.raised == 1
-    assert m.status == ["Aucun effet pour l'instant", "Fenêtre principale"]
+    assert m.status == ["Fenêtre principale"]
+    assert not hasattr(m, "_menu_no_effect")                 # 11d1 : élément retiré
     assert not hasattr(m, "_menu_no_audio_process")          # 6d1 : élément retiré
 
 
@@ -940,16 +943,20 @@ def test_unavailable_item_is_announced_and_not_run():
     assert win.keys == [] and win.calls == []
 
 
-def test_no_effect_is_announced_in_a_child_status_bar():
+def test_waiting_item_is_announced_in_a_child_status_bar():
+    """Effets > Midi > « Aucun effet MIDI pour l'instant » (11d1) :
+    indisponible partout, annoncé sans rien faire."""
     class _C(menu_bar.MenuBarMixin):
+        _menu_kind = menu_bar.MIDI
+
         def __init__(self):
             self.msgs = []
 
         def _set_status(self, msg):                    # éditeur MIDI, Songs
             self.msgs.append(msg)
     c = _C()
-    c._menu_no_effect()
-    assert c.msgs == ["Aucun effet pour l'instant"]
+    menu_bar.run(c, _find("Aucun effet MIDI pour l'instant"))
+    assert c.msgs == ["Aucun effet MIDI pour l'instant : indisponible dans cette fenêtre"]
     assert not hasattr(menu_bar, "NOTHING_HERE")       # retiré en 3f3
 
 
@@ -990,9 +997,11 @@ def _all_wx_items(menu):
 
 @pytest.mark.parametrize("kind, whole", [
     (menu_bar.MAIN, set()),
-    (menu_bar.MIDI, {"Piste", "Pattern", "Mixer", "Outils"}),
+    # Effets : fenêtre principale seule (Phase 9 étape 11d1)
+    (menu_bar.MIDI, {"Piste", "Pattern", "Effets", "Mixer", "Outils"}),
     # Traitement : Audio (fenêtre principale, 6d1) et Midi indisponibles dans Songs
-    (menu_bar.SONGS, {"Insertion", "Piste", "Pattern", "Mixer", "Outils", "Traitement"}),
+    (menu_bar.SONGS, {"Insertion", "Piste", "Pattern", "Effets", "Mixer", "Outils",
+                      "Traitement"}),
 ])
 def test_every_item_enabled_unavailable_ones_say_so(kind, whole):
     """3f3 : aucun élément désactivé (GTK les saute, et un menu tout grisé
@@ -1022,7 +1031,8 @@ def test_greyed_items_of_each_window():
                         "Insérer une note avec dialogue…", "Insérer une note entre deux",
                         "Dupliquer l'événement", "Dupliquer sans avancer", "Rafraîchir",
                         "Raccourcir", "Rallonger", "Reculer", "Avancer", "Vélocité −",
-                        "Vélocité +", "Demi-ton −", "Demi-ton +", "Octave −", "Octave +"},
+                        "Vélocité +", "Demi-ton −", "Demi-ton +", "Octave −", "Octave +",
+                        "Aucun effet MIDI pour l'instant"},           # 11d1
     }
     frames = []
     try:
@@ -1037,8 +1047,9 @@ def test_greyed_items_of_each_window():
         # 18 éléments de l'éditeur indisponibles dans Songs ; 3g4 : Sélection
         # des limiteurs (principale et éditeur) ; 4c6 : premier et dernier pattern
         # 6d1 : + 3 (+3 dB, −3 dB, Inverser : fenêtre principale seule) ;
-        # 6f1 : + 3 (Gain…, Normaliser…, Fondu / Enveloppe…)
-        assert len(greyed[menu_bar.MIDI]) == 73 and len(greyed[menu_bar.SONGS]) == 111
+        # 6f1 : + 3 (Gain…, Normaliser…, Fondu / Enveloppe…) ; 11d1 : + 9 (menu
+        # Effets de la fenêtre principale)
+        assert len(greyed[menu_bar.MIDI]) == 82 and len(greyed[menu_bar.SONGS]) == 120
         # Fichier, Fenêtres, Aide jamais grisés
         for kind in menu_bar.ALL:
             for text in ("Nouveau projet", "Ouvrir un projet…", "Enregistrer sous…",

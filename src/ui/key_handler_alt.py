@@ -94,6 +94,12 @@ class AltHandler:
         if not ctrl and shift and (ukey in (ord('t'), ord('T')) or key == ord('T')):
             win._tempo_dialog()         # Alt+Shift+T : tempos (Phase 7 étape 19f1)
             return True
+        if not ctrl and shift and (ukey in (ord('f'), ord('F')) or key == ord('F')):
+            # Alt+Shift+F : filtre d'événements MIDI (Ctrl+Shift+F avant la
+            # Phase 9 étape 11d1, § 11a E9)
+            win._open_midi_editor_window()
+            win._midi_editor_window._filter_dialog()
+            return True
         if not ctrl and not shift and (ukey == ord('4') or key == ord('4')):
             win._open_midi_editor_window()
             return True

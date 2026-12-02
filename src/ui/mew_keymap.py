@@ -372,9 +372,9 @@ class KeymapMixin:
             self._goto_dialog()
             return
 
-        # Ctrl+Shift+F : boite de filtre d'événements (même raccourci que la
-        # fenêtre principale)
-        if ctrl and shift and (ukey == ord('f') or ukey == ord('F')):
+        # Alt+Shift+F : boite de filtre d'événements (même raccourci que la
+        # fenêtre principale ; Ctrl+Shift+F avant la Phase 9 étape 11d1)
+        if not ctrl and shift and alt and (ukey in (ord('f'), ord('F')) or key == ord('F')):
             self._filter_dialog()
             return
 

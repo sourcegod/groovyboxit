@@ -44,6 +44,7 @@ from ui.mw_devices     import DevicesMixin
 from ui.mw_audio_rec   import AudioRecMixin
 from ui.mw_audio_monitor import AudioMonitorMixin
 from ui.mw_audio_process import AudioProcessMixin
+from ui.mw_effects import EffectsMixin
 from ui.mw_record_options import RecordOptionsMixin
 from ui import menu_bar
 from ui.menu_bar import MenuBarMixin
@@ -80,7 +81,7 @@ class _LoadingDialog(wx.Dialog):
 
 class MainWindow(PatternMixin, SongMixin, ProjectMixin, TrackMixin, PadMixin,
                  MidiEditorMixin, TempoMixin, DevicesMixin, AudioRecMixin,
-                 AudioMonitorMixin, AudioProcessMixin, RecordOptionsMixin, LimitersMixin, MainMenuActions, MenuBarMixin,
+                 AudioMonitorMixin, AudioProcessMixin, EffectsMixin, RecordOptionsMixin, LimitersMixin, MainMenuActions, MenuBarMixin,
                  wx.Frame):
     ROWS = 16
     COLS = 16
@@ -308,6 +309,7 @@ class MainWindow(PatternMixin, SongMixin, ProjectMixin, TrackMixin, PadMixin,
         )
         self._player._on_count_in_done_cb = lambda: wx.CallAfter(self._on_count_in_done)
         self._init_audio_rec()                        # prise audio (Phase 8 étape 14f1)
+        self._init_effects()                          # effets en temps réel (Phase 9 étape 11d1)
         self._init_audio_monitor()                    # monitoring de l'entrée (20d1)
         self._player._on_mpc_overdub_cb = lambda: wx.CallAfter(self._on_mpc_overdub)   # 16d1
 

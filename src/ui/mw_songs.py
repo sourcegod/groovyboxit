@@ -1,5 +1,6 @@
 import wx
 from song import song_segments
+import track_effects
 from .dialogs import SaveSongDialog
 
 
@@ -165,6 +166,7 @@ class SongMixin:
         self._router._track_midi_ins[:]  = new._track_midi_ins
         self._router._track_kinds[:]     = new._track_kinds          # 14b1
         self._router._track_audio_ins[:] = new._track_audio_ins
+        self._router._track_effects[:]   = track_effects.copy_list(new._track_effects)  # 11d1
         self._router.rack_mode = new._rack_mode        # Phase 8 étape 5b1, M13
         self._router.set_playback_kb(new._kb_scale, new._kb_root_midi)
         self._set_kb_play_root(new._kb_root_midi)       # Phase 8 étape 9b2

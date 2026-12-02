@@ -18773,3 +18773,41 @@ d'abord, d'où le test « lecture entre deux échantillons » (5 ms =
 220,5 échantillons : moitié sur chacun) ; la survivante (retirer
 `math.isfinite` de `check_value`) est équivalente, comme dans `process` :
 NaN et ±inf échouent déjà à la comparaison aux bornes.
+
+**11d1 — effets dans l'appli (2026-12-02).**
+- `src/track_effects.py` (sans wx) : description d'une piste (`effects`,
+  `active`, `bypass`), `normalize` (fichier abîmé ou ancien projet →
+  défaut), `sync_chain` (un effet ajouté ou retiré seul : `insert` /
+  `remove`, les autres gardent leurs mémoires ; sinon `load` ; puis
+  paramètres, bypass des effets, bypass de la chaîne = retirée ou F9).
+- Données : `Pattern._track_effects` (clé `track_effects`, copie profonde
+  dans `to_dict` : état de l'Undo), `TrackRouter._track_effects` en
+  direct, recopiés par `_flush_pattern_to_store`,
+  `_apply_pattern_from_store`, la lecture du song et `render_copy`. Choix :
+  le routeur, comme les autres réglages de piste, plutôt que le pattern du
+  store comme les noms de piste (F2) ; ainsi la duplication du pattern
+  (Ctrl+Shift+W) copie les effets d'elle-même.
+- `InputMonitor.set_chain` : chaîne avant le gain ; `render` réécrit (même
+  comportement sans chaîne) : avec une chaîne audible, tout le bloc
+  (attente, puis silence) y passe, les queues continuent.
+- `src/ui/mw_effects.py` (`EffectsMixin`) : `_menu_add_effect`,
+  `_menu_apply_effects`, `_toggle_effects_bypass` (F9, `_mark_modified`
+  sans point d'Undo), `_sync_effects_chain` (appelée après chaque
+  changement et à chaque rafraîchissement du monitoring, 100 ms : suit
+  l'Undo, le changement de piste ou de pattern ; clé (piste, taux,
+  monitoring) : autre piste → chaîne neuve) ; Ctrl+Shift+F et Ctrl+F
+  annoncent les dialogues à venir (11f1, 11h1).
+- Raccourcis (E9) : `key_handler_ctrl` (Ctrl+F, Ctrl+H, Ctrl+Shift+F),
+  `key_handler_alt` (Alt+Shift+F), `key_handler_chars` (Shift+H),
+  `mew_keymap` (Alt+Shift+F dans l'éditeur MIDI), F9 dans `KeyManager`.
+- Menu Effets comme prévu ; « Aucun effet MIDI pour l'instant » est un
+  élément d'attente sans action, indisponible partout (`windows=()`) :
+  deux tests de `test_menu_bar.py` l'admettent désormais. Aide F1 :
+  rubrique « Effets en temps réel », F9 dans la rubrique Aide.
+- Tests existants mis à jour dans ce commit (conséquences directes) :
+  faux routeurs (`_track_effects`), Ctrl+H / Shift+H, Alt+Shift+F de
+  l'éditeur MIDI, menu Pattern, menus grisés (+ 9 éléments dans l'éditeur
+  et Songs, menu Effets entier indisponible hors fenêtre principale),
+  élément d'attente annoncé. Essai : impulsion dans le monitoring avec un
+  Delay 20 ms / 50 % : échos à 882, 1764… échantillons, qui continuent
+  après la fin de l'entrée.

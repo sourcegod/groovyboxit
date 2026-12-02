@@ -142,7 +142,12 @@ class CtrlHandler:
                 f"{', '.join(str(i + 1) for i in tracks)}"
             )
             return True
-        if not shift and key == ord('F'):
+        # Ctrl+F : Paramètres des Effets… ; Ctrl+H : Doubler le pattern
+        # (Ctrl+F avant la Phase 9 étape 11d1, § 11a E9)
+        if not shift and not alt and key == ord('F'):
+            win._effect_params_dialog()
+            return True
+        if not shift and not alt and key == ord('H'):
             win._add_undo("Doubler pattern")
             if win._player.double_pattern():
                 win._refresh_grid()
@@ -239,9 +244,8 @@ class CtrlHandler:
         if shift and not alt and key == ord('L'):         # Ctrl+Shift+L : dialog loop points
             win._loop_select_dialog()
             return True
-        if shift and not alt and key == ord('F'):         # Ctrl+Shift+F : filtre d'événements MIDI
-            win._open_midi_editor_window()
-            win._midi_editor_window._filter_dialog()
+        if shift and not alt and key == ord('F'):         # Ctrl+Shift+F : Ajouter un effet… (11d1, E9)
+            win._add_effect_dialog()
             return True
         if not shift and not alt and key == ord('L'):     # Ctrl+L : loop start à la position courante
             p   = win._player

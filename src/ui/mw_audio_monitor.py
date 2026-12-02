@@ -112,6 +112,7 @@ class AudioMonitorMixin:
         détaché."""
         mon, self._monitor = self._monitor, None
         self._monitor_key = None
+        self._fx_chain = self._fx_chain_key = None  # effets (11d1) : chaîne neuve au retour
         rec = getattr(self, "_audio_rec", None)
         if rec is not None:
             rec["recorder"].on_block = None
@@ -143,6 +144,9 @@ class AudioMonitorMixin:
             return ""
         mon = self._monitor_get()
         mon.set_gain(*self._monitor_gain(t))
+        sync = getattr(self, "_sync_effects_chain", None)
+        if sync is not None:                        # effets de la piste (11d1, E5)
+            sync()
         rec = getattr(self, "_audio_rec", None)
         if rec is not None and rec["track"] == t:
             if self._monitor_key != ("rec", t):

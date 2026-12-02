@@ -8,6 +8,7 @@
 
 import os
 import threading
+import track_effects
 from audio.synth_engine import SynthEngine, scale_midi_notes, midi_to_note_name
 from rack import InstrumentType
 from pattern import Pattern, ETYPE_CC, ETYPE_PGM, ETYPE_BEND
@@ -187,6 +188,9 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
         # Type de piste et entrée audio (Phase 8 étape 14b1, § 14a A2, A8)
         self._track_kinds     = ["midi"] * self.NUM_TRACKS
         self._track_audio_ins = [""] * self.NUM_TRACKS
+        # Chaîne d'effets de chaque piste (Phase 9 étape 11d1, § 11a E4) :
+        # entendue au monitoring de l'entrée (fenêtre principale)
+        self._track_effects   = track_effects.normalize_list(None, self.NUM_TRACKS)
         self._init_audio_clips()          # lecture des clips audio (14d1)
         self._init_live_mix()             # volume et pan en temps réel (18b1)
 
@@ -229,6 +233,7 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
         r.rack_mode           = self.rack_mode
         r._track_kinds        = list(self._track_kinds)       # clips audio (14d1)
         r._track_audio_ins    = list(self._track_audio_ins)
+        r._track_effects      = track_effects.copy_list(self._track_effects)   # 11d1
         r.audio_resolver      = self.audio_resolver
         r._clip_cache         = self._clip_cache              # fichiers déjà lus
         copies = {}                     # un même moteur partagé par deux slots : une copie

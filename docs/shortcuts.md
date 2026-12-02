@@ -60,8 +60,9 @@ Alt+Shift+T      Tempos du pattern : insérer, modifier, supprimer, Tap Tempo, C
                  bip si l'on est déjà au premier / au dernier
 Ctrl+< / Ctrl+>  Premier pattern / dernier pattern utilisé (non vide) ; bip si l'on
                  y est déjà (aussi Pattern > Changer de pattern)
-Ctrl+F           Doubler le pattern (duplique les mesures existantes)
-Shift+F          Diviser le pattern par deux (garde la première moitié)
+Ctrl+H           Doubler le pattern (duplique les mesures existantes)
+Shift+H          Diviser le pattern par deux (garde la première moitié)
+                 (Ctrl+F et Shift+F avant les effets en temps réel)
 
 --- Quantisation ---
 Ctrl+E           Appliquer la quant à la ligne courante
@@ -103,7 +104,8 @@ Shift+L          Poser le point de fin de boucle à la position courante du play
 Ctrl+Shift+L     Ouvrir le dialog de points de boucle (début, fin exclue — « Fin du
                  pattern » = la mesure suivante —, répétitions)
 Alt+L            Réinitialiser les points de boucle (début et fin) à la longueur du pattern
-Ctrl+Shift+F     Ouvrir l'éditeur MIDI (si besoin) puis le dialog de filtre d'événements
+Alt+Shift+F      Ouvrir l'éditeur MIDI (si besoin) puis le dialog de filtre d'événements
+                 (Ctrl+Shift+F avant les effets en temps réel)
 PageDown         Transport : +1 mesure
 PageUp           Transport : −1 mesure
 Ctrl+PageDown    Transport : +1 battement
@@ -436,6 +438,22 @@ Shift+Retour arrière  Volume de la piste à 100 et Pan à 0 (depuis la liste de
   Shift+Suppr      Réinitialiser (vider) le pattern entier (annulable)
   Suppr            Effacer piste(s) sélectionnée(s) sans presse-papier (annulable)
 
+--- Effets en temps réel (menu Effets, fenêtre principale) ---
+                 Chaque piste du pattern a sa chaîne d'effets en série
+                 (sauvegardée dans le projet) ; pour l'instant, elle s'entend
+                 sur l'entrée monitorée de la piste courante (F8). Effets :
+                 Amplifier, Simple Delay, Distortion, Chorus.
+Effets > Audio   Ajouter l'effet choisi à la fin de la chaîne de la piste
+                 courante (Ctrl+Z l'annule) ; Effets > Midi : à venir
+Ctrl+Shift+F     Ajouter un effet… (dialogue à venir)
+Ctrl+F           Paramètres des effets… (dialogue à venir)
+Effets > Appliquer les effets
+                 Appliquer / retirer la chaîne des pistes sélectionnées, sinon
+                 de la piste courante (Ctrl+Z l'annule)
+F9               Bypass des effets des pistes sélectionnées, sinon de la piste
+                 courante : « Effets piste 2 : bypass » / « : actifs » ;
+                 gardé dans le projet, sans point d'Undo
+
 --- MIDI ---
 Shift+F12        Connecter / déconnecter les entrées MIDI cochées dans les Préférences
                  (Alt+Shift+P, onglet Matériel) ; toutes les fenêtres
@@ -475,7 +493,7 @@ Alt+Shift+T      Dialogue Tempo, comme la fenêtre principale
   Shift+←        Sélectionner/désélectionner le groupe et aller au précédent (joue le groupe)
   Shift+→        Sélectionner/désélectionner le groupe et aller au suivant (joue le groupe)
   Shift+↑/↓      Sélectionner / désélectionner la note individuelle dans l'accord
-  Ctrl+Shift+F   Ouvrir le dialog de filtre d'événements (type, note, vélocité, pitch
+  Alt+Shift+F    Ouvrir le dialog de filtre d'événements (type, note, vélocité, pitch
                  bend, position ; Ok/Appliquer/Ajouter/Supprimer/Réinitialiser la
                  sélection/Effacer le filtre — le dernier état est mémorisé en session)
 
@@ -628,6 +646,7 @@ Alt+lettre       Ouvrir un menu, sur son titre : F Fichier / Effets, E Edition,
 F3 / F4          Mute exclusif / Solo exclusif (voir « Pistes »)
 F5               Réinitialiser tous les Mute et Solo de piste
 F8               Monitoring de l'entrée audio On / Off
+F9               Bypass des effets des pistes visées (voir « Effets en temps réel »)
 F2               Renommer l'élément courant :
                    focus liste des pistes  → renommer la piste
                    focus ailleurs          → renommer le pattern courant
