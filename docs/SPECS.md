@@ -136,6 +136,7 @@ groovyboxit/
 │       ├── dialogs_sfz.py      # SfzSlotDialog (source et gain d'un slot Synth SFZ), SfzBankDialog (composer une banque SFZ)
 │       ├── dialogs_properties.py # Boîtes de propriétés (Pad, Track, Pattern, GridDialog)
 │       ├── dialogs_audio_process.py # Dialogue d'un traitement audio : champs tirés de la description, Ctrl+P préécoute, Ctrl+B Bypass, F3 / F4 (Phase 9 étape 6f1)
+│       ├── dialogs_effects.py # AddEffectDialog : « Ajouter un effet… » (Ctrl+Shift+F), effets disponibles / de la piste, Ajouter, Supprimer, Paramètres…, entendu tout de suite, history() pour l'Undo (Phase 9 étape 11f1)
 │       ├── dialogs_menu.py     # Dialogues des menus : Régler…, Choisir un pattern, Redimensionner, Régler le tempo (Phase 9 étape 3d1)
 │       ├── dialogs_preferences.py # PreferencesDialog : Préférences à onglets (Alt+Shift+P)
 │       ├── prefs_hardware.py   # HardwarePage : onglet Matériel (pilote, entrées et sorties audio / MIDI)
@@ -1393,8 +1394,12 @@ volume général ne sont pas concernés.
   Distortion, Chorus (ajout à la fin de la chaîne de la piste courante,
   Undo ; piste non audio : « entendu seulement sur l'entrée monitorée pour
   l'instant ») ; Midi > « Aucun effet MIDI pour l'instant » (indisponible) ;
-  Ajouter un effet… (Ctrl+Shift+F) et Paramètres des effets… (Ctrl+F) :
-  dialogues à venir ; Appliquer les effets (chaîne appliquée / retirée des
+  Ajouter un effet… (Ctrl+Shift+F, Phase 9 étape 11f1 : `AddEffectDialog`,
+  effets disponibles et Ajouter — bouton, Entrée, double-clic —, effets de
+  la piste, Supprimer — bouton, Suppr —, Paramètres… — bouton, Entrée —,
+  « Dernière action » ; chaque ajout ou suppression entendu tout de suite ;
+  Ok : un point d'Undo par opération dans l'ordre, Annuler : chaîne de
+  l'ouverture) ; Paramètres des effets… (Ctrl+F) : dialogue à venir ; Appliquer les effets (chaîne appliquée / retirée des
   pistes sélectionnées, sinon de la courante, Undo) ; Bypass des effets
   (F9 : mêmes pistes, annoncé, sauvegardé, sans point d'Undo). Raccourcis
   déplacés : filtre des événements Alt+Shift+F, Doubler Ctrl+H, Diviser

@@ -536,9 +536,9 @@ def test_damaged_chain_announced_and_emptied(win):
     assert any(s.startswith("Effets de la piste 1 : delay : mix hors de") for s in win.statuses)
 
 
-def test_dialog_shortcuts_announce_what_is_coming(win):
-    win._add_effect_dialog()
-    assert win.statuses[-1].startswith("Ajouter un effet… : dialogue à venir")
+def test_params_shortcut_announces_what_is_coming(win):
+    """Ctrl+F : dialogue de la Phase 9 étape 11h1 ; Ctrl+Shift+F ouvre le
+    dialogue « Ajouter un effet… » depuis 11f1 (tests de 11g1)."""
     win._router._track_effects[0] = _fx("delay", "chorus")
     win._router._track_effects[0]["effects"].append({"name": "reverb", "params": {},
                                                      "bypass": False})

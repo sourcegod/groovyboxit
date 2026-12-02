@@ -445,7 +445,12 @@ Shift+Retour arrière  Volume de la piste à 100 et Pan à 0 (depuis la liste de
                  Amplifier, Simple Delay, Distortion, Chorus.
 Effets > Audio   Ajouter l'effet choisi à la fin de la chaîne de la piste
                  courante (Ctrl+Z l'annule) ; Effets > Midi : à venir
-Ctrl+Shift+F     Ajouter un effet… (dialogue à venir)
+Ctrl+Shift+F     Ajouter un effet… : liste des effets disponibles (Ajouter : bouton,
+                 Entrée ou double-clic), liste des effets de la piste (Supprimer :
+                 bouton ou Suppr ; Paramètres… : bouton ou Entrée) ; chaque
+                 ajout ou suppression s'entend tout de suite, « Dernière action »
+                 le dit ; Ok garde (un Ctrl+Z par opération), Annuler ou Échap
+                 remet la chaîne de l'ouverture
 Ctrl+F           Paramètres des effets… (dialogue à venir)
 Effets > Appliquer les effets
                  Appliquer / retirer la chaîne des pistes sélectionnées, sinon

@@ -9,8 +9,10 @@
       sélectionnées, sinon de la piste courante (Undo) ;
     - F9 : bypass des effets des mêmes pistes, annoncé, sauvegardé, sans
       Undo propre (réglage d'écoute) ;
-    - Ctrl+Shift+F (Ajouter un effet…) et Ctrl+F (Paramètres des Effets…) :
-      dialogues des Phase 9 étapes 11f1 et 11h1.
+    - Ctrl+Shift+F : dialogue « Ajouter un effet… » (Phase 9 étape 11f1,
+      E7) : chaque ajout ou suppression s'entend tout de suite ; Ok pose un
+      point d'Undo par opération, dans l'ordre ; Annuler remet la chaîne ;
+    - Ctrl+F (Paramètres des Effets…) : dialogue de la Phase 9 étape 11h1.
     La chaîne de chaque piste vit dans le routeur (TrackRouter._track_effects,
     recopiée dans le pattern) ; celle de la piste monitorée est jouée par
     l'InputMonitor (E5) : _sync_effects_chain la remet au niveau à chaque
@@ -18,9 +20,12 @@
     Date: Wed, 02/12/2026
     Author: Coolbrother
 """
+import wx
+
 import effects
 import track_effects
 from pattern import TRACK_AUDIO
+from .dialogs_effects import AddEffectDialog
 
 ONLY_MONITOR = "entendu seulement sur l'entrée monitorée pour l'instant"
 
@@ -131,10 +136,43 @@ class EffectsMixin:
         state = "bypass" if on else "actifs"
         self._show_status(f"Effets {tracks_text(tracks)} : {state}")
 
+    _add_effect_dialog_class = AddEffectDialog       # remplacé en test
+
     def _add_effect_dialog(self):
-        """Ctrl+Shift+F : dialogue « Ajouter un effet… » (Phase 9 étape 11f1)."""
-        self._show_status("Ajouter un effet… : dialogue à venir ; "
-                          "Effets > Audio ajoute un effet à la piste courante")
+        """Ctrl+Shift+F : dialogue « Ajouter un effet… » sur la piste
+        courante (E7). Chaque changement est entendu tout de suite ; Ok :
+        un point d'Undo par opération ; Annuler : chaîne de l'ouverture."""
+        t = self._player._cur_track
+        orig = track_effects.normalize(self._track_fx(t))
+        dlg = self._add_effect_dialog_class(
+            self, t, orig, apply=lambda fx: self._set_track_fx(t, fx),
+            on_params=lambda i: "Paramètres… : dialogue à venir (Paramètres des effets, Ctrl+F)")
+        try:
+            ok = dlg.ShowModal() == wx.ID_OK
+            history = dlg.history()
+        finally:
+            dlg.Destroy()
+        if not ok or not history:
+            self._set_track_fx(t, orig)
+            self._show_status(f"Effets de la piste {t + 1} : rien de changé")
+            return
+        self._commit_fx_history(t, orig, history)
+        n = len(history)
+        msg = f"Effets de la piste {t + 1} : {n} changement{'s' if n > 1 else ''}"
+        if not self._is_audio_track(t) and self._track_fx(t)["effects"]:
+            msg += " — " + ONLY_MONITOR.replace("entendu", "entendus")
+        self._show_status(msg)
+
+    def _commit_fx_history(self, t, orig, history):
+        """Un point d'Undo par opération du dialogue, dans l'ordre : chaque
+        point garde la chaîne d'avant son opération ; la dernière description
+        reste en place."""
+        before = orig
+        for title, after in history:
+            self._router._track_effects[t] = before
+            self._add_undo(title)
+            before = after
+        self._set_track_fx(t, before)
 
     def _effect_params_dialog(self):
         """Ctrl+F : dialogue « Paramètres des Effets… » (Phase 9 étape 11h1)."""

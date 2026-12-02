@@ -18823,3 +18823,25 @@ booléens stricts, clé du `.gvp`, pistes ajoutées, recopie routeur ↔
 pattern, chaîne et silence dans `render`, F9 sans Undo, annonce de piste
 MIDI, chaîne neuve par piste, rafraîchissement et fermeture du
 monitoring, F9 au clavier, Shift+H).
+
+**11f1 — dialogue « Ajouter un effet… » (2026-12-02).**
+`src/ui/dialogs_effects.py` (`AddEffectDialog`), sur le modèle du
+dialogue de banque SFZ (deux listes, ligne de compte rendu) :
+- « Effets disponibles » (registre, genre audio) ; Ajouter par le bouton,
+  Entrée ou double-clic : à la fin de la chaîne ;
+- « Effets de la piste N » ; Supprimer par le bouton ou Suppr ;
+  Paramètres… par le bouton, Entrée ou double-clic (en attendant 11h1 :
+  « dialogue à venir ») ; effet inconnu affiché « nom (inconnu) » ;
+- « Dernière action » (champ en lecture seule) : « Ajouté : Chorus,
+  position 3 », « Supprimé : … », « Aucun effet à supprimer » ; le focus
+  reste sur la liste des disponibles ;
+- `apply(fx)` à chaque changement (`_set_track_fx` : entendu tout de
+  suite) ; `history()` : [(titre d'Undo, description après)].
+Fenêtre (`_add_effect_dialog`) : Ok → `_commit_fx_history` pose un point
+d'Undo par opération (le routeur reprend la chaîne d'avant chaque
+opération le temps du `_add_undo`, puis la dernière) ; Annuler ou aucun
+changement : chaîne de l'ouverture, « rien de changé » ; compte rendu
+« Effets de la piste N : 2 changements » (piste non audio : « entendus
+seulement sur l'entrée monitorée pour l'instant »). Le test de 11e1 qui
+appelait Ctrl+Shift+F (« dialogue à venir ») ne garde que Ctrl+F : il
+aurait ouvert le vrai dialogue modal. Aide F1.
