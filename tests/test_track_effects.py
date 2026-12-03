@@ -396,6 +396,15 @@ class FxWin(EffectsMixin, MonitorWin):
         self._track_editor.get_effective_tracks = \
             lambda cur: sorted(self._track_editor.sel) or [cur]
         self.modified = 0
+        from undo_manager import UndoManager
+        self._undo = UndoManager()          # repère des dialogues d'effets (11h1)
+        self._mix_undo_last = None
+        self._player.playing = False
+        self.toggled = 0
+
+    def _play_toggle(self):
+        self.toggled += 1
+        self._player.playing = not self._player.playing
 
     def _mark_modified(self):
         self.modified += 1
@@ -536,18 +545,11 @@ def test_damaged_chain_announced_and_emptied(win):
     assert any(s.startswith("Effets de la piste 1 : delay : mix hors de") for s in win.statuses)
 
 
-def test_params_shortcut_announces_what_is_coming(win):
-    """Ctrl+F : dialogue de la Phase 9 étape 11h1 ; Ctrl+Shift+F ouvre le
-    dialogue « Ajouter un effet… » depuis 11f1 (tests de 11g1)."""
-    win._router._track_effects[0] = _fx("delay", "chorus")
-    win._router._track_effects[0]["effects"].append({"name": "reverb", "params": {},
-                                                     "bypass": False})
+def test_params_shortcut_without_effect(win):
+    """Ctrl+F sur une piste sans effet : rien d'ouvert (le dialogue lui-même :
+    tests de 11i1)."""
     win._effect_params_dialog()
-    assert win.statuses[-1] == ("Paramètres des Effets… : dialogue à venir ; effets de la "
-                                "piste 1 : Simple Delay, Chorus, reverb")
-    win._router._track_effects[0] = tfx.default()
-    win._effect_params_dialog()
-    assert win.statuses[-1].endswith("effets de la piste 1 : aucun")
+    assert win.statuses[-1] == "Aucun effet sur la piste 1 (Ctrl+Shift+F pour en ajouter)"
 
 
 # ----------------------------------------------------------------------
@@ -907,29 +909,28 @@ def test_unknown_effect_shown_and_removable(frame):
 
 
 def test_params_by_button_and_enter(frame):
+    """Paramètres… (11h1 : on_params(position, description) → None si rien
+    de gardé)."""
     asked = []
     d, _seen = _dlg(frame, _fx("delay", "chorus"),
-                    on_params=lambda i: asked.append(i) or f"paramètres de {i}")
+                    on_params=lambda i, fx: asked.append((i, len(fx["effects"]))))
     try:
         d._used.SetSelection(1)
         _click(_button(d, "Pa&ramètres…"))
         d._used.SetSelection(0)
         _dclick(d._used)
-        assert asked == [1, 0] and d.note() == "paramètres de 0"
+        assert asked == [(1, 2), (0, 2)] and d.note() == "Paramètres inchangés"
         assert d.history() == []
     finally:
         d.Destroy()
 
 
-def test_params_without_effect_or_message(frame):
+def test_params_without_effect(frame):
     asked = []
-    d, _seen = _dlg(frame, on_params=asked.append)
+    d, _seen = _dlg(frame, on_params=lambda i, fx: asked.append(i))
     try:
         d.open_params()
         assert asked == [] and d.note() == "Aucun effet choisi"
-        d.add("delay")
-        d.open_params()                                        # rien à écrire : note gardée
-        assert asked == [0] and d.note() == "Ajouté : Simple Delay, position 1"
     finally:
         d.Destroy()
 
@@ -1111,11 +1112,6 @@ def test_ok_on_a_midi_track_left_empty_says_nothing_more(undo_win):
     undo_win._router._track_effects[4] = _fx("chorus")
     _run_add(undo_win, ["-0"])
     assert undo_win.statuses[-1] == "Effets de la piste 5 : 1 changement"
-
-
-def test_params_button_announces_the_coming_dialog(undo_win):
-    d = _run_add(undo_win, [], wx.ID_CANCEL)
-    assert "Paramètres… : dialogue à venir" in d.on_params(0)
 
 
 def test_dialog_destroyed_even_on_error(undo_win):

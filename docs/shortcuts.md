@@ -447,11 +447,23 @@ Effets > Audio   Ajouter l'effet choisi à la fin de la chaîne de la piste
                  courante (Ctrl+Z l'annule) ; Effets > Midi : à venir
 Ctrl+Shift+F     Ajouter un effet… : liste des effets disponibles (Ajouter : bouton,
                  Entrée ou double-clic), liste des effets de la piste (Supprimer :
-                 bouton ou Suppr ; Paramètres… : bouton ou Entrée) ; chaque
+                 bouton ou Suppr ; Paramètres… : bouton ou Entrée, ouvre
+                 Paramètres des effets sur l'effet choisi) ; chaque
                  ajout ou suppression s'entend tout de suite, « Dernière action »
                  le dit ; Ok garde (un Ctrl+Z par opération), Annuler ou Échap
                  remet la chaîne de l'ouverture
-Ctrl+F           Paramètres des effets… (dialogue à venir)
+Ctrl+F           Paramètres des effets… : liste des effets de la piste, liste
+                 des paramètres de l'effet choisi (« Temps : 350 ms »), Valeur
+                 (champ à flèches, aux bornes et au pas du paramètre ; type de
+                 Distortion : liste déroulante), Valeur en texte (saisie +
+                 Entrée) ; chaque changement s'entend tout de suite. Dans le
+                 dialogue : Ctrl+B Bypass de l'effet choisi, F9 Bypass de toute
+                 la chaîne, Ctrl+P ou F2 lecture / arrêt du pattern (pour jouer
+                 par-dessus), Ctrl+L case Boucle du pattern, F3 / F4 Mute / Solo
+                 exclusifs, F5 Mute et Solo réinitialisés ; « État » donne le
+                 résultat. Ok garde (un seul Ctrl+Z), Annuler ou Échap rétablit
+                 tout comme à l'ouverture : paramètres, Bypass de l'effet et de
+                 la chaîne, boucle, Mute / Solo et lecture
 Effets > Appliquer les effets
                  Appliquer / retirer la chaîne des pistes sélectionnées, sinon
                  de la piste courante (Ctrl+Z l'annule)

@@ -18857,3 +18857,55 @@ liste de la piste et sans modificateur, note de Paramètres…, copies de
 l'historique, libellé d'effet inconnu, chaîne d'avant chaque point
 d'Undo, Ok sans changement, chaîne rétablie à l'Annuler, message de
 piste MIDI, dialogue détruit, pluriel).
+
+**11h1 — dialogue « Paramètres des Effets… » (2026-12-02).**
+`EffectParamsDialog` (`src/ui/dialogs_effects.py`) :
+- « Effets de la piste N » (« (bypass) » après un effet contourné),
+  « Paramètres » (« Temps : 350 ms », nombres à la française), « Valeur »
+  (SpinCtrlDouble reconfiguré à chaque paramètre : bornes, pas, chiffres,
+  nom lu par Orca « Temps, en ms (1 à 2000) » ; pour un choix — type de
+  Distortion — une liste déroulante prend sa place), « Valeur en texte »
+  (virgule ou point, Entrée ; arrondie au pas affiché — trouvé à l'essai
+  sous écran virtuel : 120,5 gardé alors que le champ montrait 120 — ;
+  hors bornes : bip et « Valeur refusée : de 1 à 2000 ») ; Entrée dans la
+  liste des paramètres va à « Valeur », Entrée dans « Valeur » valide ;
+- cases « Bypass de l'effet (Ctrl+B) », « Bypass de la chaîne (F9) » et
+  « Boucle du pattern (Ctrl+L) », bouton « Lecture / Arrêt (Ctrl+P ou
+  F2) », F3 / F4 / F5 au clavier ; « État » donne chaque résultat. Essai
+  de l'utilisateur : la boucle était un bouton « Boucle On / Off » ; une
+  case montre son état, comme les bypass (`actions["looping"]`) ; la même
+  case viendra dans les dialogues des Traitements (avenant demandé) ;
+- effet inconnu : « paramètres figés », aucun paramètre ; piste sans
+  effet : Ctrl+F l'annonce sans ouvrir (« Ctrl+Shift+F pour en ajouter »).
+Fenêtre : `_run_params_dialog` (entendu tout de suite par `apply`, Ok
+sans changement = Annuler) ; Ctrl+F → un seul point d'Undo
+(`_commit_fx_history` avec une opération) ; `_fx_dialog_actions` :
+lecture (`_play_toggle`), boucle (`KeyManager.toggle_loop`), Mute / Solo
+exclusifs, F5 — pendant l'action, la piste reprend la chaîne d'avant le
+dialogue, pour que leurs points d'Undo ne gardent pas des réglages non
+validés (un Ctrl+Z ne les ramènera jamais après un Annuler).
+Paramètres… du dialogue d'ajout : `on_params(i, fx)` rend la description
+gardée ou None ; gardée, elle compte pour une opération (« Paramètres des
+effets, piste N ») ; Annuler : le dialogue d'ajout refait entendre sa
+propre chaîne. `effects.check_value(nom, paramètre, valeur)` ajouté au
+registre. Tests existants adaptés (nouvelle forme d'`on_params`, Ctrl+F
+qui ouvrirait le vrai dialogue modal). Aide F1, SPECS.
+Second retour de l'essai (11h1) : Annuler ne doit garder aucun état
+changé depuis le dialogue — boucle, Bypass de l'effet et de la chaîne,
+Mute / Solo, lecture. Les Bypass font partie de la description de la
+chaîne : Annuler les rétablissait déjà (vérifié : chaîne gardée et chaîne
+entendue). Pour le reste, `_fx_actions_mark` (à l'ouverture : dernière
+entrée d'Undo, lecture en cours ; regroupement des Undo de mixage coupé)
+et `_fx_actions_revert` (à l'Annuler : entrées posées par les actions
+retirées, état d'avant la première rétabli par `_restore_state`, lecture
+remise comme à l'ouverture), pour le dialogue des paramètres et pour le
+dialogue d'ajout (actions d'un dialogue des paramètres ouvert par
+Paramètres… puis validé). Ok garde tout. Essai en vraie fenêtre sous
+écran virtuel : boucle, Mute exclusif, lecture et historique rétablis à
+l'Annuler ; à l'Ok, trois points d'Undo (boucle, Mute, paramètres).
+Essai de l'utilisateur de ce second retour : concluant (Bypass, boucle,
+Mute / Solo, lecture rétablis à l'Annuler, aussi depuis le dialogue
+d'ajout). Amélioration demandée, notée pour un avenant : à l'Annuler, la
+lecture s'arrête si elle jouait (aujourd'hui elle revient à son état de
+l'ouverture : une lecture déjà lancée avant le dialogue continue). Avenant
+demandé aussi : la case « Boucle » dans les dialogues des Traitements.

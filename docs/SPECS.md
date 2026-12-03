@@ -136,7 +136,7 @@ groovyboxit/
 │       ├── dialogs_sfz.py      # SfzSlotDialog (source et gain d'un slot Synth SFZ), SfzBankDialog (composer une banque SFZ)
 │       ├── dialogs_properties.py # Boîtes de propriétés (Pad, Track, Pattern, GridDialog)
 │       ├── dialogs_audio_process.py # Dialogue d'un traitement audio : champs tirés de la description, Ctrl+P préécoute, Ctrl+B Bypass, F3 / F4 (Phase 9 étape 6f1)
-│       ├── dialogs_effects.py # AddEffectDialog : « Ajouter un effet… » (Ctrl+Shift+F), effets disponibles / de la piste, Ajouter, Supprimer, Paramètres…, entendu tout de suite, history() pour l'Undo (Phase 9 étape 11f1)
+│       ├── dialogs_effects.py # AddEffectDialog : « Ajouter un effet… » (Ctrl+Shift+F), effets disponibles / de la piste, Ajouter, Supprimer, Paramètres…, history() pour l'Undo (Phase 9 étape 11f1) ; EffectParamsDialog : « Paramètres des effets… » (Ctrl+F), valeur, bypass, lecture, boucle, Mute / Solo (11h1)
 │       ├── dialogs_menu.py     # Dialogues des menus : Régler…, Choisir un pattern, Redimensionner, Régler le tempo (Phase 9 étape 3d1)
 │       ├── dialogs_preferences.py # PreferencesDialog : Préférences à onglets (Alt+Shift+P)
 │       ├── prefs_hardware.py   # HardwarePage : onglet Matériel (pilote, entrées et sorties audio / MIDI)
@@ -1399,7 +1399,18 @@ volume général ne sont pas concernés.
   la piste, Supprimer — bouton, Suppr —, Paramètres… — bouton, Entrée —,
   « Dernière action » ; chaque ajout ou suppression entendu tout de suite ;
   Ok : un point d'Undo par opération dans l'ordre, Annuler : chaîne de
-  l'ouverture) ; Paramètres des effets… (Ctrl+F) : dialogue à venir ; Appliquer les effets (chaîne appliquée / retirée des
+  l'ouverture ; Paramètres… ouvre le dialogue des paramètres, son Ok compte
+  pour une opération) ; Paramètres des effets… (Ctrl+F, Phase 9 étape 11h1 :
+  `EffectParamsDialog`, effets de la piste, paramètres « Temps : 350 ms »,
+  Valeur — SpinCtrlDouble aux bornes, au pas et au nom du paramètre, liste
+  déroulante pour un choix —, Valeur en texte — Entrée, arrondie au pas,
+  refusée hors bornes avec un bip —, entendu tout de suite ; Ctrl+B bypass
+  de l'effet, F9 de la chaîne, Ctrl+P / F2 lecture du pattern, Ctrl+L
+  case « Boucle du pattern » (état de la boucle), F3 / F4 Mute / Solo exclusifs, F5 réinitialisés, « État » ; Ok :
+  un seul point d'Undo, Annuler : ouverture rétablie — paramètres, Bypass
+  de l'effet et de la chaîne, boucle, Mute / Solo et lecture (points d'Undo
+  des actions retirés) ; les points d'Undo des
+  actions gardent la chaîne d'avant le dialogue ; `effects.check_value`) ; Appliquer les effets (chaîne appliquée / retirée des
   pistes sélectionnées, sinon de la courante, Undo) ; Bypass des effets
   (F9 : mêmes pistes, annoncé, sauvegardé, sans point d'Undo). Raccourcis
   déplacés : filtre des événements Alt+Shift+F, Doubler Ctrl+H, Diviser

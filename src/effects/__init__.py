@@ -60,7 +60,8 @@ from ._params import check_value as _check_value
 from ._params import find as _find
 
 __all__ = ["EffectType", "register", "unregister", "names", "get", "label_of",
-           "params_of", "defaults", "check_params", "Chain", "FADE_MS", "KINDS"]
+           "params_of", "defaults", "check_params", "check_value", "Chain", "FADE_MS",
+           "KINDS"]
 
 KINDS = ("audio", "midi")
 FADE_MS = 10.0                  # fondu des bascules de bypass et de l'ajout
@@ -148,6 +149,14 @@ def check_params(name, params=None):
     """Paramètres complets et vérifiés de l'effet name (défauts pour les
     absents) ; ValueError pour un nom inconnu ou une valeur refusée."""
     return _check_params(name, get(name).params, params)
+
+
+def check_value(name, param, value):
+    """Valeur vérifiée du paramètre param de l'effet name (dialogue
+    « Paramètres des Effets… », Phase 9 étape 11h1) ; ValueError si le
+    paramètre est inconnu ou la valeur refusée."""
+    desc = get(name).params
+    return _check_value(name, _find(name, desc, param), value)
 
 
 # ----------------------------------------------------------------------

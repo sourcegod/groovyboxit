@@ -12,7 +12,9 @@
     - Ctrl+Shift+F : dialogue « Ajouter un effet… » (Phase 9 étape 11f1,
       E7) : chaque ajout ou suppression s'entend tout de suite ; Ok pose un
       point d'Undo par opération, dans l'ordre ; Annuler remet la chaîne ;
-    - Ctrl+F (Paramètres des Effets…) : dialogue de la Phase 9 étape 11h1.
+    - Ctrl+F : dialogue « Paramètres des Effets… » (Phase 9 étape 11h1,
+      E8) : entendu tout de suite, un seul point d'Undo à l'Ok ; aussi
+      ouvert par Paramètres… du dialogue d'ajout (une opération de plus).
     La chaîne de chaque piste vit dans le routeur (TrackRouter._track_effects,
     recopiée dans le pattern) ; celle de la piste monitorée est jouée par
     l'InputMonitor (E5) : _sync_effects_chain la remet au niveau à chaque
@@ -25,7 +27,7 @@ import wx
 import effects
 import track_effects
 from pattern import TRACK_AUDIO
-from .dialogs_effects import AddEffectDialog
+from .dialogs_effects import AddEffectDialog, EffectParamsDialog
 
 ONLY_MONITOR = "entendu seulement sur l'entrée monitorée pour l'instant"
 
@@ -144,14 +146,17 @@ class EffectsMixin:
         un point d'Undo par opération ; Annuler : chaîne de l'ouverture."""
         t = self._player._cur_track
         orig = track_effects.normalize(self._track_fx(t))
+        mark = self._fx_actions_mark()
         dlg = self._add_effect_dialog_class(
             self, t, orig, apply=lambda fx: self._set_track_fx(t, fx),
-            on_params=lambda i: "Paramètres… : dialogue à venir (Paramètres des effets, Ctrl+F)")
+            on_params=lambda i, fx: self._run_params_dialog(dlg, t, fx, i, orig))
         try:
             ok = dlg.ShowModal() == wx.ID_OK
             history = dlg.history()
         finally:
             dlg.Destroy()
+        if not ok:
+            self._fx_actions_revert(mark)           # actions d'un dialogue des paramètres
         if not ok or not history:
             self._set_track_fx(t, orig)
             self._show_status(f"Effets de la piste {t + 1} : rien de changé")
@@ -174,11 +179,95 @@ class EffectsMixin:
             before = after
         self._set_track_fx(t, before)
 
+    _params_dialog_class = EffectParamsDialog        # remplacé en test
+
     def _effect_params_dialog(self):
-        """Ctrl+F : dialogue « Paramètres des Effets… » (Phase 9 étape 11h1)."""
+        """Ctrl+F : dialogue « Paramètres des Effets… » sur la piste courante
+        (E8) : chaque changement est entendu tout de suite ; Ok : un seul
+        point d'Undo ; Annuler : paramètres et bypass de l'ouverture."""
         t = self._player._cur_track
-        fx = self._track_fx(t)
-        names = ", ".join(effects.label_of(e["name"]) if e["name"] in effects.names()
-                          else e["name"] for e in fx["effects"]) or "aucun"
-        self._show_status(f"Paramètres des Effets… : dialogue à venir ; "
-                          f"effets de la piste {t + 1} : {names}")
+        orig = track_effects.normalize(self._track_fx(t))
+        if not orig["effects"]:
+            self._show_status(f"Aucun effet sur la piste {t + 1} (Ctrl+Shift+F pour en ajouter)")
+            return
+        new = self._run_params_dialog(self, t, orig, 0, orig)
+        if new is None:
+            self._show_status(f"Paramètres des effets de la piste {t + 1} : rien de changé")
+            return
+        self._commit_fx_history(t, orig, [(f"Paramètres des effets, piste {t + 1}", new)])
+        self._show_status(f"Paramètres des effets de la piste {t + 1} : gardés")
+
+    def _run_params_dialog(self, parent, t, fx, index, undo_fx):
+        """Dialogue des paramètres sur fx, effet index : rend la description
+        gardée par Ok si elle a changé, sinon None (fx rétabli, entendu).
+        undo_fx : chaîne de la piste dans les points d'Undo que posent les
+        actions du dialogue (boucle, Mute / Solo), pour qu'un Ctrl+Z ne
+        ramène jamais des paramètres non gardés."""
+        mark = self._fx_actions_mark()
+        dlg = self._params_dialog_class(
+            parent, t, fx, index, apply=lambda new: self._set_track_fx(t, new),
+            actions=self._fx_dialog_actions(t, undo_fx))
+        try:
+            ok = dlg.ShowModal() == wx.ID_OK
+            new = dlg.fx()
+        finally:
+            dlg.Destroy()
+        if not ok:
+            self._fx_actions_revert(mark)           # boucle, Mute / Solo, lecture
+        if not ok or new == track_effects.normalize(fx):
+            self._set_track_fx(t, fx)
+            return None
+        return new
+
+    def _fx_actions_mark(self):
+        """Repère pris à l'ouverture d'un dialogue d'effets : dernière entrée
+        d'Undo et lecture en cours. Le regroupement des Undo de mixage est
+        coupé : une action du dialogue pose toujours sa propre entrée."""
+        self._mix_undo_last = None
+        return self._undo.last_entry(), self._player.playing
+
+    def _fx_actions_revert(self, mark):
+        """Annuler d'un dialogue d'effets (essai de 11h1) : les actions faites
+        dans le dialogue (boucle, Mute / Solo exclusifs, F5) sont défaites —
+        leurs points d'Undo retirés, l'état d'avant la première rétabli —, et
+        la lecture remise comme à l'ouverture."""
+        top, playing = mark
+        oldest = None
+        while self._undo.last_entry() is not None and self._undo.last_entry() is not top:
+            oldest = self._undo.last_entry()
+            self._undo.pop_last()
+        if oldest is not None:
+            self._restore_state(oldest.state)
+            self._update_title()
+        if self._player.playing != playing:
+            self._play_toggle()
+
+    def _fx_dialog_actions(self, t, undo_fx):
+        """Actions du dialogue des paramètres, comme dans la fenêtre :
+        lecture / arrêt (Ctrl+P, F2), boucle (Ctrl+L), Mute / Solo exclusifs
+        (F3 / F4), Mute et Solo réinitialisés (F5) ; chacune rend son
+        message. Pendant l'action, la piste reprend undo_fx (points d'Undo
+        sans les réglages en cours), puis les réglages en cours."""
+        def run(fn, text):
+            def action():
+                live = self._router._track_effects[t]
+                self._router._track_effects[t] = undo_fx
+                try:
+                    fn()
+                finally:
+                    self._router._track_effects[t] = live
+                return text()
+            return action
+        p = self._player
+        on = lambda flag: "activé" if flag else "désactivé"
+        return {
+            "play": run(lambda: self._play_toggle(), lambda: "Lecture" if p.playing else "Arrêt"),
+            "loop": run(lambda: self._key_manager.toggle_loop(),
+                        lambda: f"Boucle : {'On' if p._pattern._looping else 'Off'}"),
+            "mute": run(lambda: self._toggle_exclusive("mute"),
+                        lambda: f"Mute exclusif {on(self._exclusive == 'mute')}"),
+            "solo": run(lambda: self._toggle_exclusive("solo"),
+                        lambda: f"Solo exclusif {on(self._exclusive == 'solo')}"),
+            "reset": run(lambda: self._reset_mute_solo(), lambda: "Mute et Solo des pistes réinitialisés"),
+            "looping": lambda: p._pattern._looping,          # case Boucle (essai de 11h1)
+        }
