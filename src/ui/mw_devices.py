@@ -284,6 +284,7 @@ class HardwareAccess:
         """La 440 Hz d'une seconde : par le pilote de l'appli si c'est sa
         sortie (périphérique déjà ouvert), sinon directement."""
         from audio.sound_device_driver import SdSound
+        from audio.mixer_buses import play_on_master
         idx = audio_device.find_device(name, hostapi, audio_device.OUTPUT)
         if idx is None:
             return f"Sortie audio {name} : introuvable"
@@ -291,7 +292,7 @@ class HardwareAccess:
         try:
             if driver is not None and idx == getattr(driver, "device", "?"):
                 sr = driver.samplerate
-                driver.play(SdSound(audio_device.tone(sr), sr))
+                play_on_master(driver, SdSound(audio_device.tone(sr), sr))      # sans effets (12d1)
             else:
                 audio_device.play_tone(idx)
         except Exception as e:                      # AudioDeviceError, PortAudioError
@@ -336,6 +337,7 @@ class HardwareAccess:
         crête, puis réécoute de ce qui a été capté sur la sortie principale
         si un signal est présent (essai de 11f1 : la crête seule ne disait
         rien) ; done(message) dans le fil de l'interface."""
+        from audio.mixer_buses import play_on_master
         from audio.sound_device_driver import SdSound
         driver = getattr(self._win, "_audio_driver", None)
         sr = driver.samplerate if driver is not None else 44100
@@ -358,7 +360,7 @@ class HardwareAccess:
                     msg = f"Entrée audio {name} : " + audio_device.describe_input(verdict, rms, peak)
                     msg += self._input_latency_text(idx, driver, sr)
                     if verdict == audio_device.PRESENT and driver is not None:
-                        driver.play(SdSound(audio_device.to_stereo(data), sr))
+                        play_on_master(driver, SdSound(audio_device.to_stereo(data), sr))
                         msg += " ; réécoute des 3 secondes captées"
             wx.CallAfter(done, msg)
         thread = threading.Thread(target=run, daemon=True)

@@ -6,6 +6,7 @@
     Author: Coolbrother
 """
 
+import contextlib
 import os
 import threading
 import track_effects
@@ -522,6 +523,25 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
     # banque (FluidSynth) et le Synth SFZ (sfizz) jouent sur le canal de la
     # piste, par un moteur BankEngine ; le canal est l'instrument.
     CHAN_TYPES = (InstrumentType.BANK, InstrumentType.SFZ)
+
+    @staticmethod
+    def _on_bus(mixer, track_idx):
+        """Les voix lancées dans le bloc vont au bus de la piste (Phase 9
+        étape 12d1, § 12a B1 : Mixer.voice_bus) ; sans bus au Mixer, rien."""
+        voice_bus = getattr(mixer, "voice_bus", None)
+        return voice_bus(track_idx) if voice_bus is not None else contextlib.nullcontext()
+
+    def channel_tracks(self, channel):
+        """Pistes de banque (Banque, Synth SFZ) qui jouent le canal MIDI
+        channel en ce moment, dans l'ordre (Phase 9 étape 12d1, B2)."""
+        return [t for t, c in enumerate(self._track_cur_channels)
+                if c == channel and self._chan_slot_of(t) is not None]
+
+    def channel_owner(self, channel):
+        """Piste dont le bus reçoit le canal MIDI channel des moteurs de
+        banque : la première qui le joue (B2), ou None."""
+        tracks = self.channel_tracks(channel)
+        return tracks[0] if tracks else None
 
     def _chan_slot_of(self, track_idx):
         """Slot Banque ou Synth SFZ de la piste (slot effectif), ou None."""
@@ -1264,12 +1284,14 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
             if engine and engine.is_loaded() and pad_idx < len(self._kb_notes_play):
                 midi = self._kb_notes_play[pad_idx]
                 dur  = duration_ms if duration_ms > 0 else 500
-                voice = engine.play(midi, vol_factor, pan, dur)
+                with self._on_bus(getattr(engine, "_driver", None), track_idx):
+                    voice = engine.play(midi, vol_factor, pan, dur)
                 self._track_voice(track_idx, getattr(engine, "_driver", None), voice,
                                   base_vol, base_pan, master_ref=self.master_pan)
                 self._schedule(dur, engine.stop, midi)
         else:
-            voice = self._snd.play_sound(pad_idx, vol_factor, pan)
+            with self._on_bus(getattr(self._snd, "_driver", None), track_idx):
+                voice = self._snd.play_sound(pad_idx, vol_factor, pan)
             self._track_voice(track_idx, getattr(self._snd, "_driver", None), voice,
                               base_vol, base_pan, master_ref=self.master_pan)
 
@@ -1295,7 +1317,8 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
             if slot.type != InstrumentType.KIT:
                 return
         vol = min(1.0, self._track_volumes[track_idx] / 100.0 * velocity / 127.0)
-        voice = self._snd.play_note(midi_note, vol, self._note_pan(track_idx))
+        with self._on_bus(getattr(self._snd, "_driver", None), track_idx):
+            voice = self._snd.play_note(midi_note, vol, self._note_pan(track_idx))
         self._track_voice(track_idx, getattr(self._snd, "_driver", None), voice,
                           velocity / 127.0, master_ref=0, cap=True)      # 18b1
 
@@ -1319,8 +1342,9 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
             return
         if slot.type == InstrumentType.KIT:                    # M11
             vol = min(1.0, self._track_volumes[track_idx] / 100.0 * velocity / 127.0)
-            voice = self._snd.play_note(self._snd.kit_note_of_gm(midi_note), vol,
-                                        self._note_pan(track_idx))     # 18b1
+            with self._on_bus(getattr(self._snd, "_driver", None), track_idx):
+                voice = self._snd.play_note(self._snd.kit_note_of_gm(midi_note), vol,
+                                            self._note_pan(track_idx))     # 18b1
             self._track_voice(track_idx, getattr(self._snd, "_driver", None), voice,
                               velocity / 127.0, master_ref=0, cap=True)  # 18b1
             return
@@ -1338,7 +1362,8 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
             dur = duration_ms if duration_ms > 0 else 500
             bend_log(f"PLAY note={midi_note} bend={engine.pitch_bend} "
                       f"({engine.pitch_bend_semitones:+.3f}st) engine_id={id(engine)}")
-            voice = engine.play(midi_note, vol, pan, dur)
+            with self._on_bus(getattr(engine, "_driver", None), track_idx):
+                voice = engine.play(midi_note, vol, pan, dur)
             self._track_voice(track_idx, getattr(engine, "_driver", None), voice,
                               velocity / 127.0, master_ref=0, cap=True)  # 18b1
             self._schedule(dur, engine.stop, midi_note)

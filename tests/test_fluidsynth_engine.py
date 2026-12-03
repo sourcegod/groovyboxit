@@ -318,6 +318,9 @@ class _FakeDriver:
         self.sources = []
     def add_render_source(self, fn):
         self.sources.append(fn)
+    def add_channel_source(self, fn):          # sortie par canal (Phase 9 étape 12d1)
+        self.sources.append(fn)
+        self.channel_sources = getattr(self, "channel_sources", []) + [fn]
 
 
 class _FakeEngine:
@@ -345,6 +348,7 @@ def test_init_bank_engine_plugs_render_into_driver(monkeypatch):
     MainWindow._init_bank_engine(win, _cfg(midi_bank_select="mma", fluidsynth_gain=0.5))
     assert win._bank_engine.args == (48000, "mma", 0.5)
     assert win._audio_driver.sources == [win._bank_engine.render]
+    assert win._audio_driver.channel_sources == [win._bank_engine.render]    # 12d1
 
 
 def test_init_bank_engine_without_libfluidsynth(monkeypatch):

@@ -39,7 +39,7 @@ from audio.input_monitor import InputMonitor
 from conftest import main_thread_call_after
 from pattern import Pattern, TRACK_AUDIO
 from ui import menu_bar
-from ui.mw_effects import EffectsMixin, ONLY_MONITOR, tracks_text
+from ui.mw_effects import EffectsMixin, tracks_text
 from ui.mw_patterns import PatternMixin
 from test_input_monitor import Win as MonitorWin, FakeStream, _on, DEVICES
 import ui.mw_audio_monitor as mam
@@ -391,6 +391,8 @@ class FxWin(EffectsMixin, MonitorWin):
     def __init__(self):
         self._init_effects()
         super().__init__()
+        from audio.sound_device_driver import Mixer
+        self._audio_driver = Mixer(SR)         # vrai Mixer : bus par piste (12d1)
         self._router._track_effects = tfx.normalize_list(None, 16)
         self._track_editor = SimpleNamespace(sel=[])
         self._track_editor.get_effective_tracks = \
@@ -443,17 +445,21 @@ def test_add_effect_appends_at_the_end_with_a_new_description(win):
     assert [e["name"] for e in first["effects"]] == ["delay"]       # état de l'Undo intact
 
 
-def test_add_effect_on_a_midi_track_says_only_the_monitor(win):
+def test_add_effect_on_a_midi_track(win):
+    """Depuis la Phase 9 étape 12d1, une piste MIDI entend ses effets (bus) :
+    plus de remarque « entendu seulement sur l'entrée monitorée »."""
     win._player._cur_track = 3
     win._menu_add_effect("chorus")
-    assert win.statuses[-1] == f"Effet ajouté : Chorus, piste 4 — {ONLY_MONITOR}"
+    assert win.statuses[-1] == "Effet ajouté : Chorus, piste 4"
     assert win._router._track_effects[3]["effects"][0]["name"] == "chorus"
+    assert win._audio_driver.bus_chain(3) is win._fx_chain
 
 
 def test_effect_heard_by_the_monitor_at_once(win):
     _on(win)
     win._menu_add_effect("amplifier")
-    assert win._monitor.chain is win._fx_chain
+    assert win._audio_driver.bus_chain(0) is win._fx_chain          # bus de la piste (12d1)
+    assert win._monitor.render in win._audio_driver._buses[0].sources
     assert win._fx_chain.names() == ["amplifier"]
 
 
@@ -511,7 +517,9 @@ def test_monitor_refresh_follows_an_undo(win):
     assert win._fx_chain is chain and chain.names() == []
 
 
-def test_other_track_gets_a_new_chain(win):
+def test_each_track_keeps_its_own_chain(win):
+    """12d1 : une chaîne par piste, sur son bus, gardée au changement de
+    piste (mémoires et queues continuent) ; le monitoring suit la piste."""
     win._router._track_kinds[1] = TRACK_AUDIO
     win._router._track_effects[1] = _fx("chorus")
     _on(win)
@@ -520,20 +528,24 @@ def test_other_track_gets_a_new_chain(win):
     win._player._cur_track = 1
     win._update_monitor()
     assert win._fx_chain is not first and win._fx_chain.names() == ["chorus"]
-    assert win._monitor.chain is win._fx_chain
+    assert win._monitor.render in win._audio_driver._buses[1].sources
+    assert win._monitor.render not in win._audio_driver._buses[0].sources
     win._player._cur_track = 0
     win._update_monitor()
-    assert win._fx_chain.names() == ["delay"]
-    assert not win._fx_chain._slots[0].state.buf.any()       # mémoires vides
+    assert win._fx_chain is first and win._audio_driver.bus_chain(0) is first
 
 
-def test_monitor_closed_drops_the_chain(win):
+def test_monitor_closed_leaves_the_track_chain(win):
     _on(win)
     win._menu_add_effect("delay")
+    mon = win._monitor
+    chain = win._fx_chain
     win._apply_record_options(dict(win._record_options, monitor=False))
-    assert win._monitor is None and win._fx_chain is None
-    win._sync_effects_chain()                                # sans monitoring : rien
-    assert win._fx_chain is None
+    assert win._monitor is None and win._monitor_bus is None
+    assert mon.render not in win._audio_driver._buses[0].sources
+    assert mon.render not in win._audio_driver._render_sources
+    win._sync_effects_chain()                                # chaîne de la piste gardée
+    assert win._fx_chain is chain and win._audio_driver.bus_chain(0) is chain
 
 
 def test_damaged_chain_announced_and_emptied(win):
@@ -1061,7 +1073,7 @@ def test_each_change_heard_at_once(undo_win):
     _run_add(undo_win, ["+delay", "+chorus"],
              during=lambda d: heard.append(undo_win._fx_chain.names()))
     assert heard == [["delay", "chorus"]]
-    assert undo_win._monitor.chain is undo_win._fx_chain
+    assert undo_win._audio_driver.bus_chain(0) is undo_win._fx_chain
 
 
 def test_ok_posts_one_undo_per_operation_with_the_chain_before_it(undo_win):
@@ -1100,11 +1112,10 @@ def test_ok_without_change_posts_nothing(undo_win):
     assert undo_win.statuses[-1] == "Effets de la piste 1 : rien de changé"
 
 
-def test_ok_on_a_midi_track_says_only_the_monitor(undo_win):
+def test_ok_on_a_midi_track(undo_win):
     undo_win._player._cur_track = 4
     _run_add(undo_win, ["+chorus"])
-    assert undo_win.statuses[-1] == ("Effets de la piste 5 : 1 changement — entendus "
-                                     "seulement sur l'entrée monitorée pour l'instant")
+    assert undo_win.statuses[-1] == "Effets de la piste 5 : 1 changement"     # 12d1
 
 
 def test_ok_on_a_midi_track_left_empty_says_nothing_more(undo_win):
@@ -1551,7 +1562,7 @@ def _params_class(script, result=wx.ID_OK):
     class P:
         last = None
 
-        def __init__(self, parent, track, fx, index, apply=None, actions=None):
+        def __init__(self, parent, track, fx, index, apply=None, actions=None, note=""):
             P.last = self
             self.parent, self.track, self.index = parent, track, index
             self.start, self.f = fx, tfx.normalize(fx)

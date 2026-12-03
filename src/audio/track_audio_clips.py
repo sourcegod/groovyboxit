@@ -166,7 +166,12 @@ class TrackAudioMixin:
         vol = factor * self._track_volumes[track_idx] / 100.0
         master = getattr(self, "master_pan", 0)          # pan global (18b1, V2)
         pan = max(-100, min(100, self._track_pans[track_idx] + master))
-        voice = driver.play(sound, vol, pan)
+        voice_bus = getattr(driver, "voice_bus", None)       # bus de la piste (12d1)
+        if voice_bus is not None:
+            with voice_bus(track_idx):
+                voice = driver.play(sound, vol, pan)
+        else:
+            voice = driver.play(sound, vol, pan)
         if voice is None:
             return None
         voice.pos = float(first)

@@ -8,7 +8,15 @@
       (mix général) ou l'id d'un autre bus (bus de groupe, chantier des
       envois) ; une boucle d'envois est refusée (ValueError) ;
     - voix : Mixer.play(…, bus=id) ou set_voice_bus ; une voix dont le bus
-      n'existe pas va au mix général ;
+      n'existe pas va au mix général ; « with mixer.voice_bus(id): » donne
+      ce bus aux voix lancées dans le bloc par ce fil (12d1 : le routeur
+      l'utilise autour des moteurs de synthé et du gestionnaire de sons,
+      sans changer leurs signatures ; propre à chaque fil, donc sans mélange
+      entre le séquenceur et le clavier) ; une voix lancée sans bus ni
+      contexte va au bus du jeu en direct, live_bus (la piste courante,
+      posée par la fenêtre : pads au pavé, contrôleur, Note Repeat,
+      auditions) ; voice_bus(MASTER) : mix général quoi qu'il arrive
+      (métronome) ;
     - sources par bus : add_bus_source(id, fn) — fn(buf) ajoute au tampon
       du bus (entrée monitorée…) ;
     - sources par canal MIDI : add_channel_source(fn) — fn(mix, outs), outs
@@ -21,9 +29,26 @@
     Date: Thu, 03/12/2026
     Author: Coolbrother
 """
+import contextlib
+import threading
+
 import numpy as np
 
 NUM_CHANNELS = 16
+MASTER = "master"       # bus « mix général » : voice_bus(MASTER), jamais d'effets
+_UNSET = object()
+
+
+def play_on_master(driver, sound, *args, **kw):
+    """driver.play(sound, …) au mix général, jamais dans le bus d'une piste :
+    bips d'alerte, sons de test, métronome (Phase 9 étape 12d1, essai : le
+    bip « Sauvegarder le projet ? » passait par les effets de la piste
+    courante). Pilote sans bus : play tel quel."""
+    voice_bus = getattr(driver, "voice_bus", None)
+    if voice_bus is None:
+        return driver.play(sound, *args, **kw)
+    with voice_bus(MASTER):
+        return driver.play(sound, *args, **kw)
 
 
 class _Bus:
@@ -47,6 +72,31 @@ class MixerBusesMixin:
         self._bus_order = ()                # traitement : envoyeurs d'abord
         self._channel_bus = (None,) * NUM_CHANNELS
         self._channel_sources = ()
+        self._voice_bus_local = threading.local()
+        self.live_bus = None                # bus du jeu en direct (piste courante)
+
+    # -- bus des voix lancées par ce fil --------------------------------------
+
+    @contextlib.contextmanager
+    def voice_bus(self, bus_id):
+        """Les voix lancées par ce fil dans le bloc « with » vont au bus
+        bus_id (sauf bus donné à play) ; blocs imbriqués permis."""
+        local = self._voice_bus_local
+        old = getattr(local, "bus", _UNSET)
+        local.bus = bus_id
+        try:
+            yield
+        finally:
+            if old is _UNSET:
+                del local.bus
+            else:
+                local.bus = old
+
+    def default_voice_bus(self):
+        """Bus d'une voix lancée sans bus : celui de voice_bus pour ce fil,
+        sinon le bus du jeu en direct (live_bus) ; MASTER : mix général."""
+        bus = getattr(self._voice_bus_local, "bus", _UNSET)
+        return self.live_bus if bus is _UNSET else bus
 
     # -- bus ---------------------------------------------------------------
 

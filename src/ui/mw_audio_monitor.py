@@ -33,6 +33,7 @@ class AudioMonitorMixin:
         self._monitor = None            # InputMonitor, créé au premier besoin
         self._monitor_key = None        # ce qui est ouvert : (piste, entrée) ou ("rec", …)
         self._monitor_failed = None     # clé refusée par PortAudio (pas redemandée)
+        self._monitor_bus = None        # bus de piste où rend le monitoring (12d1)
         self._monitor_timer = None
         if timer:
             # minuterie sans fenêtre propriétaire : ses événements vont à
@@ -49,6 +50,9 @@ class AudioMonitorMixin:
             self._monitor_stop_all()
             return
         self._update_monitor()
+        sync = getattr(self, "_sync_effects_chain", None)
+        if sync is not None and self._monitor is None:   # bus des pistes (12d1) ;
+            sync()                                       # avec monitoring : déjà fait
 
     def _on_monitor_destroy(self, event):
         if event.GetEventObject() is self:
@@ -112,7 +116,7 @@ class AudioMonitorMixin:
         détaché."""
         mon, self._monitor = self._monitor, None
         self._monitor_key = None
-        self._fx_chain = self._fx_chain_key = None  # effets (11d1) : chaîne neuve au retour
+        bus, self._monitor_bus = getattr(self, "_monitor_bus", None), None
         rec = getattr(self, "_audio_rec", None)
         if rec is not None:
             rec["recorder"].on_block = None
@@ -121,6 +125,21 @@ class AudioMonitorMixin:
             driver = getattr(self, "_audio_driver", None)
             if driver is not None:
                 driver.remove_render_source(mon.render)
+                if bus is not None:
+                    driver.remove_bus_source(bus, mon.render)
+
+    def _monitor_route(self, t):
+        """L'entrée monitorée rend dans le bus de la piste t (Phase 9 étape
+        12d1, § 12a B1 : sa chaîne d'effets, commune avec ce que joue la
+        piste) ; pilote sans bus : dans le mix, comme avant."""
+        driver, mon = self._audio_driver, self._monitor
+        if not hasattr(driver, "add_bus_source") or self._monitor_bus == t:
+            return
+        driver.remove_render_source(mon.render)
+        if self._monitor_bus is not None:
+            driver.remove_bus_source(self._monitor_bus, mon.render)
+        driver.add_bus_source(t, mon.render)
+        self._monitor_bus = t
 
     def _monitor_release(self):
         """Avant d'ouvrir l'entrée pour une prise : le flux propre se ferme
@@ -144,6 +163,7 @@ class AudioMonitorMixin:
             return ""
         mon = self._monitor_get()
         mon.set_gain(*self._monitor_gain(t))
+        self._monitor_route(t)
         sync = getattr(self, "_sync_effects_chain", None)
         if sync is not None:                        # effets de la piste (11d1, E5)
             sync()

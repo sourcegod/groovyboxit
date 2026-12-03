@@ -19142,3 +19142,59 @@ des tampons de FluidSynth survivait d'abord (test ajouté : après « tous
 les sons coupés », blocs silencieux) ; la survivante (ne pas garder le
 tampon d'un bus changé par `set_bus`) est équivalente : le tampon est
 réalloué au bloc suivant, il n'évite qu'une allocation.
+
+**12d1 — bus des pistes dans l'appli (2026-12-03).**
+- `Mixer.voice_bus(bus)` (contexte propre au fil, `threading.local`) :
+  `play` donne ce bus aux voix lancées dans le bloc ; le routeur
+  (`TrackRouter._on_bus`) entoure les cinq lancements de voix suivis
+  (Wave, Kit, kit en mode Rack, synthé du slot) et `on_audio_clip` fait
+  de même — les signatures des moteurs de synthé et du gestionnaire de
+  sons ne changent pas, et le séquenceur et le clavier ne se mélangent
+  pas leurs bus. La voix a son bus dès sa création (pas de premier bloc
+  sec).
+- FluidSynth et sfizz : `add_channel_source` au lieu de
+  `add_render_source` ; `TrackRouter.channel_tracks(c)` (pistes de banque
+  qui jouent le canal c en ce moment) et `channel_owner(c)` (la première,
+  B2).
+- `EffectsMixin._sync_effects_chain` réécrit : seize bus au pilote, une
+  chaîne par piste créée à son premier effet et gardée tant que le taux
+  du pilote ne change pas (les queues continuent au changement de piste ;
+  la chaîne neuve par piste monitorée de 11d1 disparaît), `set_bus`
+  seulement quand la chaîne change, table des canaux mise à jour ;
+  description refusée annoncée une seule fois (elle l'était à chaque
+  rafraîchissement). `_fx_chain` devient la chaîne de la piste courante
+  (propriété). Appel à chaque rafraîchissement du monitoring, et à la
+  minuterie quand le monitoring est coupé (Undo, changement de pattern).
+- Monitoring : `_monitor_route(t)` rend l'entrée dans le bus de la piste
+  (retirée du mix et de l'ancien bus), retirée à la fermeture ; plus de
+  chaîne sur l'`InputMonitor` (`set_chain` reste, inutilisé par l'appli).
+- « Paramètres des effets… » : `note` dans « État » à l'ouverture pour
+  un canal de banque partagé (« Canal 3 partagé avec la piste 5 : c'est
+  la chaîne de la piste 2 qui s'applique, pas celle-ci »).
+- La remarque « entendu seulement sur l'entrée monitorée pour
+  l'instant » disparaît (Effets > Audio, dialogue d'ajout).
+- Tests existants adaptés : faux pilotes des tests des moteurs
+  (`add_channel_source`), fenêtre factice de `test_track_effects.py` sur un
+  vrai `Mixer`, chaîne lue sur le bus, chaîne gardée par piste, monitoring
+  fermé, faux dialogues des paramètres (`note`). Essai en vraie fenêtre
+  sous écran virtuel : seize bus, voix d'un pad de la piste 1 au bus 0,
+  note de kit de la piste 3 au bus 2.
+Retour de l'essai (12d1) : la lecture et le reste sont concluants, mais
+les pads joués au pavé (TR-707, Acoustic Guitar) n'entendaient pas
+l'effet — le jeu en direct ne passe pas par les lancements du routeur
+(`_play`, `KeyManager` du pavé, `MidiHandler`, clavier virtuel, Note
+Repeat : `SoundManager.play_sound` / `play_note`, moteur de préécoute).
+Correctif : `Mixer.live_bus` (bus du jeu en direct = piste courante,
+posé par `_sync_effects_chain` et par `_play`) ; une voix lancée sans bus
+ni contexte y va. Le métronome passe par le même `SoundManager` :
+`play_metronome` se met dans `voice_bus(MASTER)` (mix général, jamais
+d'effets sur le clic) ; `voice_bus` distingue « pas de contexte » de
+« contexte None ». Essai en vraie fenêtre : pad joué piste 5 → bus 4,
+clic → mix général, après changement de piste → bus de la nouvelle piste.
+Deuxième retour (12d1) : les bips d'alerte (« Sauvegarder le projet ? »)
+passaient par les effets de la piste courante (`MainWindow._beep` joue
+par le pilote, sans bus → bus du jeu en direct). `play_on_master(driver,
+son)` (`mixer_buses`) : `voice_bus(MASTER)` autour de `play` ; employé
+pour les bips, les sons de test des Préférences (La 440, réécoute de
+l'entrée) et le métronome.
+

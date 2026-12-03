@@ -3,6 +3,7 @@ import threading
 import wx
 from audio.sound_manager import SoundManager
 from audio.sound_device_driver import SoundDeviceDriver, SdSound
+from audio.mixer_buses import play_on_master        # bips sans effets (12d1)
 from devices import audio_device as audio_devices
 from audio import audio_takes, audio_beep
 from player.drum_player import DrumPlayer
@@ -265,7 +266,7 @@ class MainWindow(PatternMixin, SongMixin, ProjectMixin, TrackMixin, PadMixin,
             return
         try:
             audio_beep.play(notes, driver.samplerate,
-                            player=lambda data, sr: driver.play(SdSound(data, sr)))
+                            player=lambda data, sr: play_on_master(driver, SdSound(data, sr)))
         except Exception:
             wx.Bell()
 
@@ -348,7 +349,8 @@ class MainWindow(PatternMixin, SongMixin, ProjectMixin, TrackMixin, PadMixin,
         except FluidSynthUnavailable:
             self._engine_notes.append("libfluidsynth introuvable : slots Banque muets")
             return
-        self._audio_driver.add_render_source(self._bank_engine.render)
+        # sortie par canal : chaque canal au bus de sa piste (Phase 9 étape 12d1)
+        self._audio_driver.add_channel_source(self._bank_engine.render)
 
     def _init_sfz_engine(self, cfg):
         """Moteur sfizz des slots Synth SFZ branché au pilote audio (Phase 8
@@ -369,7 +371,7 @@ class MainWindow(PatternMixin, SongMixin, ProjectMixin, TrackMixin, PadMixin,
         except SfizzUnavailable:
             self._engine_notes.append("libsfizz introuvable : slots Synth SFZ muets")
             return
-        self._audio_driver.add_render_source(self._sfz_engine.render)
+        self._audio_driver.add_channel_source(self._sfz_engine.render)   # 12d1
 
     def _build_ui(self):
         panel = wx.Panel(self)
@@ -778,6 +780,9 @@ class MainWindow(PatternMixin, SongMixin, ProjectMixin, TrackMixin, PadMixin,
                              vm.get_duration_ms(row), audition=True)
 
     def _play(self, idx):
+        driver = getattr(self, "_audio_driver", None)
+        if driver is not None and hasattr(driver, "live_bus"):
+            driver.live_bus = self._player._cur_track     # bus de la piste (12d1)
         slot = self._rack.get_slot(self._cur_slot)
         if self._input_mode == "keyboard" and slot.plays_notes \
                 and self._router.synth_ready() and idx < len(self._router.kb_notes_input):

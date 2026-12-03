@@ -241,11 +241,13 @@ class EffectParamsDialog(wx.Dialog):
       de 11h1 : une case montre l'état, un bouton non) ; F3 / F4 : Mute / Solo exclusifs ; F5 : Mute et Solo
       réinitialisés (actions de la fenêtre : actions[nom]() → message) ;
     - Ok : la fenêtre pose un seul point d'Undo ; Annuler : description de
-      l'ouverture rétablie par la fenêtre.
+      l'ouverture rétablie par la fenêtre ;
+    - note (Phase 9 étape 12d1, B2) : écrite dans « État » à l'ouverture
+      (canal de banque partagé avec d'autres pistes).
     Accessibilité : libellé créé AVANT son champ (Orca) ; messages dans
     « État » (le focus ne bouge pas) ; Entrée dans « Valeur » valide (Ok)."""
 
-    def __init__(self, parent, track, fx, index=0, apply=None, actions=None):
+    def __init__(self, parent, track, fx, index=0, apply=None, actions=None, note=""):
         super().__init__(parent, title=f"Paramètres des effets — piste {track + 1}")
         self._track = track
         self._fx = track_effects.normalize(fx)
@@ -308,6 +310,8 @@ class EffectParamsDialog(wx.Dialog):
         self._refresh_effects()
         count = len(self._fx["effects"])
         self.select_effect(max(0, min(count - 1, index)) if count else None)
+        if note:                        # canal de banque partagé (Phase 9 étape 12d1, B2)
+            self._state.SetValue(note)
         self.Fit()
         self._effects.SetFocus()
 

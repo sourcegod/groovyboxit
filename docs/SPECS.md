@@ -1407,10 +1407,27 @@ volume général ne sont pas concernés.
   (comme avant). Coût mesuré : 16 bus avec Delay et Chorus + FluidSynth,
   2,7 ms par bloc de 512 (budget 11,6 ms) ; 16 bus sans chaîne, 0,1 ms.
   Démonstration : `python3 -m audio.engines.fluidsynth_engine --bus`.
+- **Bus des pistes dans l'appli** (Phase 9 étape 12d1) : seize bus au
+  pilote, un par piste, chacun avec la chaîne de sa piste
+  (`EffectsMixin._sync_effects_chain` : une chaîne par piste, gardée tant
+  que le taux du pilote ne change pas, mise au niveau à chaque changement
+  et à chaque rafraîchissement du monitoring ; description refusée
+  annoncée une fois). Voix des clips, du Kit et de la Wave lancées dans
+  `Mixer.voice_bus(piste)` (contexte propre au fil, `TrackRouter._on_bus`) ;
+  FluidSynth et sfizz branchés par `add_channel_source`, chaque canal au
+  bus de la première piste de banque qui le joue
+  (`TrackRouter.channel_owner`, `channel_tracks`) ; « Paramètres des
+  effets… » signale un canal partagé ; entrée monitorée rendue dans le bus
+  de sa piste (`_monitor_route`), plus de chaîne sur l'`InputMonitor`.
+  Jeu en direct (pads au pavé, contrôleur MIDI, clavier virtuel, Note
+  Repeat, auditions) : voix sans bus ni contexte → `Mixer.live_bus`, le
+  bus de la piste courante (posé par `_sync_effects_chain` et `_play`) ;
+  métronome : `voice_bus(MASTER)`, mix général, jamais d'effets.
+  Volume et pan avant les effets (Pré-Fader).
 - **Menu Effets** (fenêtre principale) : Audio > Amplifier, Simple Delay,
   Distortion, Chorus (ajout à la fin de la chaîne de la piste courante,
-  Undo ; piste non audio : « entendu seulement sur l'entrée monitorée pour
-  l'instant ») ; Midi > « Aucun effet MIDI pour l'instant » (indisponible) ;
+  Undo ; la remarque « entendu seulement sur l'entrée monitorée pour
+  l'instant » des pistes non audio a disparu en 12d1) ; Midi > « Aucun effet MIDI pour l'instant » (indisponible) ;
   Ajouter un effet… (Ctrl+Shift+F, Phase 9 étape 11f1 : `AddEffectDialog`,
   effets disponibles et Ajouter — bouton, Entrée, double-clic —, effets de
   la piste, Supprimer — bouton, Suppr —, Paramètres… — bouton, Entrée —,

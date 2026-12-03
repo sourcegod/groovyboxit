@@ -475,7 +475,8 @@ class Mixer(MixerBusesMixin):
         phase_incr : vitesse de lecture (1.0=normal, 2^(1/12)≈1.0595 = +1 demi-ton).
         lfo_depth  : amplitude LFO vibrato (0=off, LFO_DEPTH_MAX=±0.5 st à 5 Hz).
         La voix retournée permet de modifier phase_incr/lfo_depth après coup.
-        bus        : bus de la piste (12b1) ; None ou bus absent : mix général.
+        bus        : bus de la piste (12b1) ; None : celui de voice_bus (12d1),
+                     sinon le mix général ; bus absent : mix général.
         """
         if sound is None or len(sound.data) == 0:
             return None
@@ -488,7 +489,7 @@ class Mixer(MixerBusesMixin):
             else:
                 voice = _Voice(sound.data, vol_l, vol_r, phase_incr, lfo_depth)
                 self._voices.append(voice)
-            voice.bus = bus
+            voice.bus = bus if bus is not None else self.default_voice_bus()
         return voice
 
     # ------------------------------------------------------------------

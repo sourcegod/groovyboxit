@@ -316,11 +316,10 @@ class SoundManager(object):
             self._driver.play(self.drum_sounds[sound_name])
 
     def play_metronome(self, beat_counter):
-        """Joue le son du métronome."""
-        if beat_counter == 0:
-            self._driver.play(self.sound_click1)
-        else:
-            self._driver.play(self.sound_click2)
+        """Joue le son du métronome — au mix général, jamais dans le bus d'une
+        piste (Phase 9 étape 12d1 : pas d'effets sur le clic)."""
+        from audio.mixer_buses import play_on_master
+        play_on_master(self._driver, self.sound_click1 if beat_counter == 0 else self.sound_click2)
 
     # ------------------------------------------------------------------
     # Contrôle

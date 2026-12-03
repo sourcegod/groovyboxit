@@ -16,9 +16,11 @@
       E8) : entendu tout de suite, un seul point d'Undo à l'Ok ; aussi
       ouvert par Paramètres… du dialogue d'ajout (une opération de plus).
     La chaîne de chaque piste vit dans le routeur (TrackRouter._track_effects,
-    recopiée dans le pattern) ; celle de la piste monitorée est jouée par
-    l'InputMonitor (E5) : _sync_effects_chain la remet au niveau à chaque
-    changement et à chaque rafraîchissement du monitoring.
+    recopiée dans le pattern) ; depuis la Phase 9 étape 12d1, chaque piste a
+    son bus au pilote, avec sa chaîne (tout ce que joue la piste y passe :
+    clips, Kit, Wave, canal de banque, entrée monitorée) ;
+    _sync_effects_chain les remet au niveau à chaque changement et à chaque
+    rafraîchissement du monitoring.
     Date: Wed, 02/12/2026
     Author: Coolbrother
 """
@@ -29,9 +31,6 @@ import track_effects
 from pattern import TRACK_AUDIO
 from .dialogs_effects import AddEffectDialog, EffectParamsDialog
 
-ONLY_MONITOR = "entendu seulement sur l'entrée monitorée pour l'instant"
-
-
 def tracks_text(tracks):
     """« piste 2 », « pistes 2, 3 »."""
     nums = ", ".join(str(t + 1) for t in tracks)
@@ -41,8 +40,14 @@ def tracks_text(tracks):
 class EffectsMixin:
 
     def _init_effects(self):
-        self._fx_chain = None           # effects.Chain jouée par le monitoring
-        self._fx_chain_key = None       # (piste, taux, monitoring) de cette chaîne
+        self._fx_chains = {}            # piste → effects.Chain (posée sur son bus)
+        self._fx_rate = None            # taux du pilote de ces chaînes
+        self._fx_failed = {}            # piste → description refusée (annoncée une fois)
+
+    @property
+    def _fx_chain(self):
+        """Chaîne de la piste courante (celle qu'on entend au monitoring)."""
+        return self._fx_chains.get(self._player._cur_track)
 
     # ------------------------------------------------------------------
     # Données
@@ -54,7 +59,7 @@ class EffectsMixin:
 
     def _set_track_fx(self, t, fx):
         """Nouvelle description (jamais modifiée sur place : état de l'Undo
-        intact) ; chaîne entendue remise au niveau."""
+        intact) ; chaînes entendues remises au niveau."""
         self._router._track_effects[t] = fx
         self._sync_effects_chain()
 
@@ -67,30 +72,63 @@ class EffectsMixin:
         return 0 <= t < len(kinds) and kinds[t] == TRACK_AUDIO
 
     # ------------------------------------------------------------------
-    # Chaîne entendue (monitoring)
+    # Bus des pistes (Phase 9 étape 12d1, § 12a B1, B2)
     # ------------------------------------------------------------------
 
     def _sync_effects_chain(self):
-        """Chaîne de la piste monitorée posée sur l'InputMonitor et mise au
-        niveau de sa description ; une autre piste ou un autre monitoring :
-        chaîne neuve (mémoires vides, E5). Paramètres refusés (fichier
-        abîmé) : chaîne vide, message."""
-        mon = getattr(self, "_monitor", None)
-        if mon is None:
-            self._fx_chain = self._fx_chain_key = None
+        """Un bus par piste au pilote, avec sa chaîne mise au niveau de sa
+        description (une chaîne par piste, gardée tant que le taux du pilote
+        ne change pas : mémoires et queues continuent) ; canaux des moteurs
+        de banque vers le bus de la première piste qui les joue (B2).
+        Appelée à chaque changement et à chaque rafraîchissement du
+        monitoring (Undo, changement de piste ou de pattern). Description
+        refusée (fichier abîmé) : chaîne vide, message une seule fois."""
+        driver = getattr(self, "_audio_driver", None)
+        if driver is None or not hasattr(driver, "set_bus"):
             return
-        t = self._player._cur_track
-        key = (t, mon.samplerate, id(mon))
-        if key != self._fx_chain_key or self._fx_chain is None:
-            self._fx_chain = effects.Chain(mon.samplerate, 2)
-            self._fx_chain_key = key
-        try:
-            track_effects.sync_chain(self._fx_chain, self._track_fx(t))
-        except (ValueError, KeyError) as e:
-            self._fx_chain.load([])
-            self._show_status(f"Effets de la piste {t + 1} : {e}")
-        if mon.chain is not self._fx_chain:
-            mon.set_chain(self._fx_chain)
+        driver.live_bus = self._player._cur_track        # jeu en direct (pavé, contrôleur)
+        rate = driver.samplerate
+        if rate != self._fx_rate:
+            self._fx_chains, self._fx_rate, self._fx_failed = {}, rate, {}
+        buses = set(driver.bus_ids())
+        for t, fx in enumerate(self._router._track_effects):
+            chain = self._fx_chains.get(t)
+            if chain is None and fx["effects"]:
+                chain = self._fx_chains[t] = effects.Chain(rate, 2)
+            if chain is not None and self._fx_failed.get(t) is not fx:
+                try:
+                    track_effects.sync_chain(chain, fx)
+                    self._fx_failed.pop(t, None)
+                except (ValueError, KeyError) as e:
+                    chain.load([])
+                    self._fx_failed[t] = fx
+                    self._show_status(f"Effets de la piste {t + 1} : {e}")
+            if t not in buses or driver.bus_chain(t) is not chain:
+                driver.set_bus(t, chain=chain)
+        owner = getattr(self._router, "channel_owner", None)
+        if owner is not None:
+            for c in range(16):
+                t = owner(c)
+                if driver.channel_bus(c) != t:
+                    driver.set_channel_bus(c, t)
+
+    def _shared_channel_note(self, t):
+        """B2 : « Canal 3 partagé avec la piste 5 : … » pour une piste de
+        banque dont le canal est joué par d'autres pistes ; "" sinon."""
+        router = self._router
+        tracks_of = getattr(router, "channel_tracks", None)
+        if tracks_of is None or not hasattr(router, "_track_cur_channels"):
+            return ""
+        c = router._track_cur_channels[t]
+        tracks = tracks_of(c)
+        if t not in tracks or len(tracks) < 2:
+            return ""
+        others = tracks_text([o for o in tracks if o != t])
+        if tracks[0] == t:
+            return (f"Canal {c + 1} partagé avec la {others} : la chaîne de cette piste "
+                    f"s'applique à tout le canal")
+        return (f"Canal {c + 1} partagé avec la {others} : c'est la chaîne de la piste "
+                f"{tracks[0] + 1} qui s'applique, pas celle-ci")
 
     # ------------------------------------------------------------------
     # Menu Effets
@@ -105,10 +143,7 @@ class EffectsMixin:
         fx = track_effects.normalize(self._track_fx(t))
         fx["effects"].append(track_effects.new_effect(name))
         self._set_track_fx(t, fx)
-        msg = f"Effet ajouté : {label}, piste {t + 1}"
-        if not self._is_audio_track(t):
-            msg += " — " + ONLY_MONITOR
-        self._show_status(msg)
+        self._show_status(f"Effet ajouté : {label}, piste {t + 1}")
 
     def _menu_apply_effects(self):
         """Effets > Appliquer les effets : bascule appliquée / retirée de la
@@ -163,10 +198,7 @@ class EffectsMixin:
             return
         self._commit_fx_history(t, orig, history)
         n = len(history)
-        msg = f"Effets de la piste {t + 1} : {n} changement{'s' if n > 1 else ''}"
-        if not self._is_audio_track(t) and self._track_fx(t)["effects"]:
-            msg += " — " + ONLY_MONITOR.replace("entendu", "entendus")
-        self._show_status(msg)
+        self._show_status(f"Effets de la piste {t + 1} : {n} changement{'s' if n > 1 else ''}")
 
     def _commit_fx_history(self, t, orig, history):
         """Un point d'Undo par opération du dialogue, dans l'ordre : chaque
@@ -206,7 +238,8 @@ class EffectsMixin:
         mark = self._fx_actions_mark()
         dlg = self._params_dialog_class(
             parent, t, fx, index, apply=lambda new: self._set_track_fx(t, new),
-            actions=self._fx_dialog_actions(t, undo_fx))
+            actions=self._fx_dialog_actions(t, undo_fx),
+            note=self._shared_channel_note(t))                 # canal partagé (12d1, B2)
         try:
             ok = dlg.ShowModal() == wx.ID_OK
             new = dlg.fx()

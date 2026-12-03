@@ -60,6 +60,9 @@ class _FakeDriver:
         self.sources = []
     def add_render_source(self, fn):
         self.sources.append(fn)
+    def add_channel_source(self, fn):          # sortie par canal (Phase 9 étape 12d1)
+        self.sources.append(fn)
+        self.channel_sources = getattr(self, "channel_sources", []) + [fn]
 
 
 class _FakeEngine:
@@ -98,6 +101,7 @@ def test_both_engines_created_and_plugged(fakes):
     assert callable(win._sfz_engine.kw["status_cb"])
     assert win._sfz_dir == "/srv/sfz"
     assert win._audio_driver.sources == [win._bank_engine.render, win._sfz_engine.render]
+    assert win._audio_driver.channel_sources == win._audio_driver.sources    # 12d1
     assert win._engine_notes == []
 
 
