@@ -18999,3 +18999,107 @@ grave le rendu dans les clips audio ; puis « Geler les pistes »
 (ctypes, LADSPA / LV2, VST) ; effets à l'export. Toujours notés : gestion
 des clips, Supprimer les silences…, Supprimer le DC offset, matrice de
 Gain de Sonar, SpeechAccess.
+
+## Phase 9 étape 12a — Effets sur toutes les pistes : un bus par piste (plan)
+
+**Origine (utilisateur, 2026-12-01 puis 2026-12-03).** Suite de la Phase
+9 étape 11 (effets entendus au monitoring seul) : entendre la chaîne
+d'effets de chaque piste sur tout ce qu'elle joue — clips audio, Kit,
+Wave, banques FluidSynth et sfizz —, à l'export aussi ; « Appliquer les
+effets » grave le rendu dans les clips audio. Prévoir dès maintenant :
+dupliquer une piste avec ses effets, envoyer la sortie de plusieurs
+pistes vers une piste à effets (bus de groupe), et plus tard une option
+Pré-Fader / Post-Fader.
+
+**Constat en code (2026-12-03, 5599 + 243 + 28 tests verts).**
+- Clips audio, Kit, Wave : voix du `Mixer` (`driver.play`), mélangées
+  directement dans le mix ; chaque voix est déjà rattachée à sa piste
+  (`TrackLiveMixMixin._track_voice`, volume et pan en temps réel).
+- sfizz : une instance par canal MIDI (`SfzEngine._inst[ch]`), rendues
+  ensemble dans `render(out)` — chaque canal se sort à part sans peine.
+- FluidSynth : une instance pour 16 canaux, une sortie stéréo
+  (`fluid_synth_write_float`). La version installée (2.4.4) a
+  `fluid_synth_process` et les réglages `synth.audio-channels` /
+  `synth.audio-groups` : chaque canal MIDI sur sa paire stéréo (sans
+  la réverbération et le chorus internes, rendus à part).
+- Banques : une piste joue un canal (`_track_cur_channels`) ; deux
+  pistes peuvent partager un canal, leur son est alors mélangé par le
+  moteur. Volume et pan des pistes de banque : CC7 / CC10, donc avant
+  tout traitement en aval.
+- Monitoring : chaîne posée sur l'`InputMonitor` (11d1). Export :
+  `audio_export` rend avec une copie du routeur et un `Mixer` hors temps
+  réel (`render_copy`).
+
+### Décisions (réponses de l'utilisateur, 2026-12-03)
+
+- **B1 — Un bus par piste.** Il reçoit tout ce que joue la piste :
+  voix des clips, du Kit et de la Wave, sortie de son canal MIDI pour
+  FluidSynth et sfizz, et l'entrée monitorée (la chaîne n'est plus posée
+  sur l'`InputMonitor`, qui rend dans le bus). La chaîne de la piste est
+  jouée une fois, sur le bus : les échos sont communs à la prise et au
+  monitoring. Un bus sans chaîne audible est ajouté au mix tel quel ; un
+  bus silencieux dont la chaîne sonne encore (queues) continue d'être
+  traité.
+- **B2 — Canal de banque partagé.** Deux pistes de banque sur le même
+  canal MIDI : la chaîne de la première (plus petit numéro) s'applique au
+  son du canal ; « Paramètres des effets… » le signale (« canal 3
+  partagé avec la piste 5 : chaîne de la piste 2 »).
+- **B3 — Volume et pan avant les effets (Pré-Fader)**, comme aujourd'hui
+  (gain des voix, CC7 / CC10 des banques). Chantier futur noté : option
+  « Volume Pré-Fader / Post-Fader » dans le menu Mixer.
+- **B4 — Export.** L'export WAV (pattern, song) et les stems rendent les
+  bus avec leurs chaînes : ce qui est exporté sonne comme l'écoute (Bypass
+  F9 et chaînes retirées compris).
+- **B5 — « Appliquer les effets » grave le rendu dans les clips audio**,
+  comme un Traitement (Sonar : Traitement > Appliquer les effets) :
+  pistes audio sélectionnées, sinon la courante ; entre les limiteurs
+  s'ils sont posés, sinon les clips entiers ; nouveau fichier WAV float
+  32 bits par clip (le fichier d'origine n'est jamais modifié) ; un seul
+  point d'Undo ; ensuite la chaîne des pistes visées est **retirée**
+  (gardée, plus entendue), pour ne pas entendre les effets deux fois.
+  Piste MIDI ou de synthé : bip et « à faire avec Geler les pistes ».
+- **B6 — Queues.** Le clip gravé est allongé tant que les effets sonnent
+  après sa fin : jusqu'à −60 dB, au plus 5 secondes.
+- **B7 — « Activer / retirer les effets »**, nouvel élément sans
+  raccourci (ce que faisait « Appliquer les effets » en 11d1) : chaîne
+  appliquée ou retirée des pistes visées, avec Undo. F9 ne change pas.
+- **B8 — Ctrl+P de « Paramètres des effets… »** garde la lecture du
+  pattern : toutes les pistes passant par leur bus, on y entend les
+  effets ; pas de préécoute à part.
+- **B9 — Appliquer et Geler : on garde les deux.** « Appliquer les
+  effets » agit sur des clips audio, sur une portée, à leur place ;
+  « Geler les pistes » (chantier à part) rendra des pistes entières, de
+  toutes les sortes, dans de nouvelles pistes audio : sous-menu du menu
+  Effets, « En stems » (une piste audio par piste gelée) et « En une
+  seule piste » (mixées).
+- **B10 — Prévu pour la suite.**
+  - Bus de groupe : chaque bus a une **sortie** (aujourd'hui le mix
+    général) ; les bus sont traités dans l'ordre de leurs envois. Le
+    chantier des envois n'aura qu'à choisir la sortie d'une piste (une
+    autre piste, sa chaîne s'appliquant à tout ce qui y arrive), avec
+    refus des boucles.
+  - Dupliquer une piste avec ses effets : la chaîne vit avec les
+    réglages de piste (`_track_effects`) ; le copier-coller et la
+    duplication de pistes l'emporteront (chantier de gestion des pistes).
+
+### Étapes
+
+| Étape | Contenu |
+|---|---|
+| 12a | ce plan |
+| 12b1 / 12c1 | bus du `Mixer` (voix et sources par bus, chaîne, sortie de bus, ordre) ; sorties par canal de FluidSynth (`fluid_synth_process`) et de sfizz ; monitoring dans le bus ; tests |
+| 12d1 / 12e1 | appli : voix des clips, du Kit et de la Wave dans le bus de leur piste, canal de banque → bus (B2), chaînes de toutes les pistes tenues à jour (menu, F9, dialogues, Undo, changement de pattern) ; tests |
+| 12f1 / 12g1 | export WAV et stems avec les effets (B4) ; tests |
+| 12h1 / 12i1 | « Appliquer les effets » gravé dans les clips (B5, B6), « Activer / retirer les effets » (B7) ; aide F1 ; tests |
+| 12j1 | clôture : `changeLog`, `check_changelog`, `check_specs_tests`, commit, `git tag …`, `git gc` |
+
+Paires implémentation → tests ; `12b2`… pour un commit imprévu ; essai
+de l'utilisateur avant chaque commit d'implémentation. Le coût est à
+mesurer en 12b1 : seize bus de 512 trames, chaînes en Python, dans le
+callback audio.
+
+**Suites notées.** Geler les pistes (En stems, En une seule piste) ;
+envois et bus de groupe ; dupliquer une piste avec ses effets ; option
+Volume Pré-Fader / Post-Fader (menu Mixer) ; effets MIDI ; Reverb ;
+effets externes (ctypes, LADSPA / LV2, VST) ; réverbération et chorus
+internes de FluidSynth par canal.
