@@ -72,12 +72,18 @@ class NumpadHandler:
                     win._nr_active_key = key
                     win._nr_prev_key   = key
                     win._nr_arm_release()
-                    win._play(pad_idx)
+                    win._play_pad(pad_idx)
                     if win._player.recording:
                         bar_idx, step_idx = win._player.record_hit(pad_idx)
                         if bar_idx == 0 and step_idx < win.COLS:
                             win._cells[pad_idx][step_idx].SetValue(True)
-                    win._player.start_note_repeat(win._nr_rate_idx, lambda p=pad_idx: p)
+                    # premier coup et coups répétés joués comme un pad hors Note
+                    # Repeat (win._play_pad : note du synthé sur une piste qui
+                    # joue des notes) ; avant, win._play puis le lecteur
+                    # jouaient le son du pad du Kit (essai de la Phase 9 étape
+                    # 12d1 : Acoustic Guitar → TR-707)
+                    win._player.start_note_repeat(win._nr_rate_idx, lambda p=pad_idx: p,
+                                                  play_cb=win._play_pad)
                     win._show_status(
                         f"NR: Pad {pad_idx + 1} @ {Pattern.QUANT_LIST[win._nr_rate_idx]}"
                     )

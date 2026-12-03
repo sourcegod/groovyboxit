@@ -19198,3 +19198,16 @@ son)` (`mixer_buses`) : `voice_bus(MASTER)` autour de `play` ; employé
 pour les bips, les sons de test des Préférences (La 440, réécoute de
 l'entrée) et le métronome.
 
+**12d2 — correctif : Note Repeat au pavé (2026-12-03, essai de 12d1).**
+Les coups répétés jouaient toujours le son du pad du Kit (TR-707), même
+sur une piste Acoustic Guitar en mode Clavier : défaut d'avant ce
+chantier. Au pavé, le premier coup passe par `MainWindow._play` (synthé
+de la piste en mode Clavier), mais `start_note_repeat` était appelé sans
+`play_cb`, et le lecteur rejouait `SoundManager.play_sound` (son du pad).
+Premier correctif (`play_cb=win._play`) refusé à l'essai : le pavé en
+mode Clavier ne passe pas par Note Repeat ; le défaut est en mode Pad sur
+une piste de synthé, où un pad hors Note Repeat joue la note du synthé
+(`router.synth.play(input_note(pad))`) mais où `_play` joue le son du pad.
+`MainWindow._play_pad(idx)` reprend le jeu d'un pad hors Note Repeat
+(note du synthé, durée du pad puis arrêt, sinon `_play`), employé pour le
+premier coup et comme `play_cb` des coups répétés.

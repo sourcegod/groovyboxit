@@ -792,6 +792,27 @@ class MainWindow(PatternMixin, SongMixin, ProjectMixin, TrackMixin, PadMixin,
         else:
             self._player.play_sound(idx)
 
+    def _play_pad(self, idx):
+        """Pad joué en mode Pad comme au pavé hors Note Repeat (Phase 9 étape
+        12d2) : sur un slot qui joue des notes, la note du pad au synthé
+        (durée du pad, puis arrêt) ; sinon le son du pad (_play). Sert au
+        premier coup et aux coups répétés de Note Repeat (appelé aussi par
+        le fil du lecteur)."""
+        slot = self._rack.get_slot(self._cur_slot)
+        router = self._router
+        if slot.plays_notes and router.synth_ready() and idx < len(router.kb_notes_input):
+            driver = getattr(self, "_audio_driver", None)
+            if driver is not None and hasattr(driver, "live_bus"):
+                driver.live_bus = self._player._cur_track
+            midi = router.input_note(idx)
+            v = self._player.voice_manager.get_voice(idx)
+            dur = max(50, v.duration_ms)
+            router.synth.play(midi, v.volume / 100.0, v.pan, dur)
+            threading.Timer(dur / 1000.0, router.synth.stop, [midi]).start()
+            router.kb_last_midi = midi
+            return
+        self._play(idx)
+
     def _nr_arm_release(self):
         if self._nr_release_timer:
             self._nr_release_timer.cancel()
