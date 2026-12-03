@@ -18909,3 +18909,21 @@ d'ajout). Amélioration demandée, notée pour un avenant : à l'Annuler, la
 lecture s'arrête si elle jouait (aujourd'hui elle revient à son état de
 l'ouverture : une lecture déjà lancée avant le dialogue continue). Avenant
 demandé aussi : la case « Boucle » dans les dialogues des Traitements.
+
+**11h2 — avenant : lecture arrêtée à l'Annuler, case Boucle dans les
+Traitements (2026-12-03, demandes de l'essai de 11h1).**
+- `_fx_actions_revert` : la lecture s'arrête si elle joue, même lancée
+  avant le dialogue (elle revenait à son état de l'ouverture) ; valable à
+  l'Annuler des deux dialogues d'effets. `_fx_actions_mark` rend None
+  sans historique d'Undo (fenêtres de test), `_fx_actions_revert(None)`
+  n'arrête alors que la lecture.
+- Dialogues des Traitements (`AudioProcessDialog`) : case « Boucle du
+  pattern (Ctrl+L) » après « Pistes visées en solo », à l'état de
+  `AudioPreview.looping` (nouvelle propriété), basculée par la case ou
+  Ctrl+L ; cachée sans préécoute, comme les autres.
+- `_menu_audio_dialog` : repère pris à l'ouverture ; à l'Annuler, la
+  boucle et F5 du dialogue sont défaits par `_fx_actions_revert` (même
+  mécanisme que les effets) ; la préécoute s'arrêtait déjà à la fermeture.
+Essais en vraie fenêtre sous écran virtuel : case à l'état de la boucle,
+Ctrl+L la décoche, Annuler rétablit la boucle et l'historique (« Gain :
+annulé ») ; lecture lancée avant le dialogue d'ajout, arrêtée à l'Annuler.

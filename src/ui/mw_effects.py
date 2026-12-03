@@ -220,18 +220,25 @@ class EffectsMixin:
         return new
 
     def _fx_actions_mark(self):
-        """Repère pris à l'ouverture d'un dialogue d'effets : dernière entrée
-        d'Undo et lecture en cours. Le regroupement des Undo de mixage est
-        coupé : une action du dialogue pose toujours sa propre entrée."""
+        """Repère pris à l'ouverture d'un dialogue d'effets ou de traitement :
+        dernière entrée d'Undo (None sans historique). Le regroupement des
+        Undo de mixage est coupé : une action du dialogue pose toujours sa
+        propre entrée."""
         self._mix_undo_last = None
-        return self._undo.last_entry(), self._player.playing
+        undo = getattr(self, "_undo", None)
+        return None if undo is None else (undo.last_entry(),)
 
     def _fx_actions_revert(self, mark):
-        """Annuler d'un dialogue d'effets (essai de 11h1) : les actions faites
-        dans le dialogue (boucle, Mute / Solo exclusifs, F5) sont défaites —
-        leurs points d'Undo retirés, l'état d'avant la première rétabli —, et
-        la lecture remise comme à l'ouverture."""
-        top, playing = mark
+        """Annuler d'un dialogue d'effets ou de traitement (essai de 11h1) :
+        les actions faites dans le dialogue (boucle, Mute / Solo exclusifs,
+        F5) sont défaites — leurs points d'Undo retirés, l'état d'avant la
+        première rétabli — ; la lecture s'arrête si elle joue (avenant
+        11h2, demande de l'utilisateur), même lancée avant le dialogue."""
+        if getattr(self._player, "playing", False):
+            self._play_toggle()
+        if mark is None:
+            return
+        (top,) = mark
         oldest = None
         while self._undo.last_entry() is not None and self._undo.last_entry() is not top:
             oldest = self._undo.last_entry()
@@ -239,8 +246,6 @@ class EffectsMixin:
         if oldest is not None:
             self._restore_state(oldest.state)
             self._update_title()
-        if self._player.playing != playing:
-            self._play_toggle()
 
     def _fx_dialog_actions(self, t, undo_fx):
         """Actions du dialogue des paramètres, comme dans la fenêtre :

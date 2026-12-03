@@ -12,10 +12,12 @@
       muettes » / « en solo » (bascules exclusives, états propres au
       dialogue, rien de changé dans le pattern ni dans l'Undo) ; le focus
       reste en place (essai de 6f1) ; préécoute en boucle ;
-    - Ctrl+L : boucle du pattern On / Off ; F5 : Mutes / Solos du pattern
+    - Ctrl+L ou case « Boucle du pattern » (avenant 11h2 : la case montre
+      l'état) : boucle du pattern On / Off ; F5 : Mutes / Solos du pattern
       retirés (comme dans la fenêtre principale, avec Undo ; préécoute
       relancée si elle jouait) ;
-    - Ok applique, Annuler ou Échap ferme ; la préécoute s'arrête.
+    - Ok applique, Annuler ou Échap ferme ; la préécoute s'arrête ;
+      Annuler défait aussi la boucle et F5 du dialogue (11h2, la fenêtre).
     preview : objet de la fenêtre (mw_audio_process.AudioPreview) — toggle(
     params) → message, set_states(bypass, mute, solo), playing, poll(),
     close() ; None : pas de préécoute (tests).
@@ -54,6 +56,10 @@ class AudioProcessDialog(wx.Dialog):
         self._bypass = wx.CheckBox(self, label="&Bypass : original (Ctrl+B)")
         self._mute = wx.CheckBox(self, label="Pistes visées &muettes (F3)")
         self._solo = wx.CheckBox(self, label="Pistes visées en &solo (F4)")
+        # Boucle du pattern (avenant 11h2, essai de 11h1) : une case montre
+        # l'état, comme les autres ; Ctrl+L ou la case la basculent
+        self._loop = wx.CheckBox(self, label="B&oucle du pattern (Ctrl+L)")
+        self._loop.Bind(wx.EVT_CHECKBOX, lambda e: self.toggle_loop())
         self._bypass.Bind(wx.EVT_CHECKBOX, lambda e: self._states_changed())
         self._mute.Bind(wx.EVT_CHECKBOX, lambda e: self._exclusive(self._mute))
         self._solo.Bind(wx.EVT_CHECKBOX, lambda e: self._exclusive(self._solo))
@@ -61,11 +67,15 @@ class AudioProcessDialog(wx.Dialog):
         self._state = wx.TextCtrl(self, style=wx.TE_READONLY, size=(360, -1),
                                   value="arrêtée")
         self._state.SetName("Préécoute")
-        for w in (self._play, self._bypass, self._mute, self._solo, state_lbl, self._state):
+        shown = (self._play, self._bypass, self._mute, self._solo, self._loop,
+                 state_lbl, self._state)
+        for w in shown:
             box.Add(w, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 6)
         if preview is None:
-            for w in (self._play, self._bypass, self._mute, self._solo, state_lbl, self._state):
+            for w in shown:
                 w.Hide()
+        else:
+            self._loop.SetValue(bool(getattr(preview, "looping", False)))
         sizer = wx.StdDialogButtonSizer()
         ok = wx.Button(self, wx.ID_OK, "OK")
         ok.SetDefault()
@@ -185,6 +195,7 @@ class AudioProcessDialog(wx.Dialog):
             return
         self._preview.set_states(*self.states())
         self._show_state(self._preview.toggle_loop(self.get_params()))
+        self._loop.SetValue(bool(getattr(self._preview, "looping", False)))
         self._sync_timer()
 
     def reset_mute_solo(self):

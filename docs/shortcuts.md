@@ -463,7 +463,8 @@ Ctrl+F           Paramètres des effets… : liste des effets de la piste, liste
                  exclusifs, F5 Mute et Solo réinitialisés ; « État » donne le
                  résultat. Ok garde (un seul Ctrl+Z), Annuler ou Échap rétablit
                  tout comme à l'ouverture : paramètres, Bypass de l'effet et de
-                 la chaîne, boucle, Mute / Solo et lecture
+                 la chaîne, boucle, Mute / Solo ; la lecture s'arrête si elle
+                 joue (aussi à l'Annuler d'Ajouter un effet…)
 Effets > Appliquer les effets
                  Appliquer / retirer la chaîne des pistes sélectionnées, sinon
                  de la piste courante (Ctrl+Z l'annule)
@@ -657,9 +658,11 @@ Alt+lettre       Ouvrir un menu, sur son titre : F Fichier / Effets, E Edition,
                  arrêter (tout le pattern, sur sa boucle comme la lecture),
                  Ctrl+B Bypass (original),
                  F3 pistes visées muettes, F4 pistes visées en solo, Ctrl+L
-                 boucle du pattern On / Off, F5 Mutes / Solos du pattern
-                 retirés (avec Undo, préécoute relancée) ; Ok
-                 applique ; derniers réglages gardés pendant la session
+                 ou case « Boucle du pattern » (montre l'état de la boucle),
+                 F5 Mutes / Solos du pattern retirés (avec Undo, préécoute
+                 relancée) ; Ok applique ; Annuler ou Échap défait la boucle
+                 et F5 du dialogue et arrête la lecture ; derniers réglages
+                 gardés pendant la session
 F3 / F4          Mute exclusif / Solo exclusif (voir « Pistes »)
 F5               Réinitialiser tous les Mute et Solo de piste
 F8               Monitoring de l'entrée audio On / Off

@@ -139,6 +139,11 @@ class AudioPreview:
             self.win._alert_beep()
             return f"erreur : {e}"
 
+    @property
+    def looping(self):
+        """Boucle du pattern (case « Boucle du pattern », avenant 11h2)."""
+        return bool(self.win._player._pattern._looping)
+
     def toggle_loop(self, params):
         """Ctrl+L du dialogue (essai de 6f1) : boucle du pattern On / Off,
         comme L dans la fenêtre principale (avec Undo) ; préécoute relancée
@@ -409,6 +414,8 @@ class AudioProcessMixin:
         factory = self._audio_dialog_factory or AudioProcessDialog
         last = self._audio_process_last()
         preview = AudioPreview(self, name)
+        revert = getattr(self, "_fx_actions_revert", None)
+        mark = self._fx_actions_mark() if revert is not None else None
         dlg = factory(self, name, last.get(name), preview)
         try:
             ok = dlg.ShowModal() == wx.ID_OK
@@ -417,6 +424,8 @@ class AudioProcessMixin:
             preview.close()
             dlg.Destroy()
         if not ok:
+            if revert is not None:          # boucle et F5 du dialogue défaits (11h2)
+                revert(mark)
             self._show_status(f"{process.label_of(name)} : annulé")
             return 0
         last[name] = params
