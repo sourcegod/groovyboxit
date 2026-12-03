@@ -18943,3 +18943,59 @@ inconnu, Ctrl+F sans effet, Annuler des deux dialogues, arrêt de la
 lecture, regroupement coupé, chaîne d'avant dans les points d'Undo, Ok
 sans changement, état rétabli, Annuler des Traitements, `looping`, case
 des Traitements à l'ouverture et après Ctrl+L, `check_value`).
+
+## Phase 9 étape 11j1 — Clôture : effets en temps réel
+
+**Bilan.** Chaque piste du pattern a sa chaîne d'effets en série
+(Amplifier, Simple Delay, Distortion, Chorus), gardée dans le `.gvp`,
+l'Undo et la duplication, entendue sur l'entrée monitorée de la piste
+courante. Paquet autonome `src/effects/` (numpy seul, interface de type C
+`open` / `process` / `set_param` / `reset` / `close`, effets externes par
+`register`, `Chain` à fondus de 10 ms, ligne de commande). Menu Effets,
+dialogues « Ajouter un effet… » (Ctrl+Shift+F) et « Paramètres des
+effets… » (Ctrl+F), Appliquer les effets, F9. Raccourcis déplacés
+(filtre Alt+Shift+F, Doubler Ctrl+H, Diviser Shift+H). Avenant : case
+Boucle et Annuler complet dans les Traitements. 5599 + 243 + 28 tests
+verts.
+
+**Commits.**
+
+| Commit | Contenu |
+|---|---|
+| 11a (83e001b) | Plan (recensement des effets standard, E1 à E10) |
+| 11b1 (0e06a3f) | `src/effects/` : type d'effet, registre, `Chain`, 4 effets, ligne de commande |
+| 11c1 (d691983) | Tests du paquet (126) |
+| 11d1 (ba8b80f) | Effets dans l'appli : données, monitoring, menu Effets, F9, raccourcis déplacés |
+| 11e1 (429c262) | Tests (63) |
+| 11f1 (083c930) | Dialogue « Ajouter un effet… » |
+| 11g1 (40ee7fb) | Tests (+31) |
+| 11h1 (4c321e0) | Dialogue « Paramètres des effets… » (case Boucle, Annuler complet) |
+| 11h2 (7a2bbd6) | Avenant : lecture arrêtée à l'Annuler, case Boucle dans les Traitements |
+| 11i1 (0dd1420) | Tests (+67) |
+| 11j1 | Clôture |
+
+**Décisions.** E1 à E10 comme prévues ; E8 complétée aux essais : la
+boucle est une case (son état se voit), Annuler défait tout ce que le
+dialogue a changé — Bypass, boucle, Mute / Solo, avec leurs points
+d'Undo — et arrête la lecture ; même case et même Annuler dans les
+Traitements (11h2). E10 appliquée pour la première fois ici : tag posé
+juste après ce commit.
+
+**Trouvailles.** Pas de scipy sur la machine : passe-bas à un pôle en
+forme close par morceaux ; quatre effets en série 0,35 ms par bloc de
+256 (budget 5,8 ms) ; les queues demandent de traiter la chaîne même
+quand l'entrée est vide ; les chaînes vivent dans le routeur comme les
+autres réglages de piste, d'où la duplication sans code de plus ; les
+points d'Undo posés par les actions d'un dialogue gardent la chaîne
+d'avant le dialogue ; une valeur saisie en texte doit être arrondie au
+pas affiché ; `StdDialogButtonSizer` de GTK : Annuler avant OK dans
+l'ordre de Tab.
+
+**Suites.** Chantier suivant : effets sur les clips audio et les pistes
+de synthé (bus par piste, sorties de FluidSynth et sfizz séparées par
+piste), Préécoute Ctrl+P avec les effets, « Appliquer les effets » qui
+grave le rendu dans les clips audio ; puis « Geler les pistes »
+(nouvelles pistes audio) ; effets MIDI ; Reverb ; effets externes
+(ctypes, LADSPA / LV2, VST) ; effets à l'export. Toujours notés : gestion
+des clips, Supprimer les silences…, Supprimer le DC offset, matrice de
+Gain de Sonar, SpeechAccess.

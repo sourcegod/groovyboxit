@@ -17,6 +17,51 @@ Rubriques :
 
 # Phase 9 — Interface
 
+## Phase 9 étape 11 — Effets en temps réel
+
+2026-12-03 · tag `Phase_9_Etape_11_Effets_Temps_Reel_Complet`
+
+### Ajouté
+- **Effets en temps réel** : chaque piste du pattern a sa chaîne
+  d'effets en série, gardée dans le projet (Undo, duplication du
+  pattern). Pour l'instant, elle s'entend sur l'entrée monitorée de la
+  piste courante (F8) ; les échos continuent quand on se tait. Quatre
+  effets : Amplifier, Simple Delay, Distortion, Chorus.
+- **Menu Effets** (fenêtre principale) : Audio (ajoute l'effet à la fin
+  de la chaîne de la piste courante) ; Midi (à venir) ; Ajouter un
+  effet… ; Paramètres des effets… ; Appliquer les effets (chaîne
+  appliquée ou retirée, pistes sélectionnées sinon la courante, avec
+  Undo) ; Bypass des effets (F9, mêmes pistes, annoncé, gardé dans le
+  projet, sans Undo).
+- **Ajouter un effet…** (Ctrl+Shift+F), comme dans Reaper : effets
+  disponibles (Ajouter : bouton, Entrée), effets de la piste (Supprimer :
+  bouton, Suppr ; Paramètres…), « Dernière action » ; chaque ajout ou
+  suppression s'entend tout de suite ; Ok : un Ctrl+Z par opération ;
+  Annuler : la chaîne revient.
+- **Paramètres des effets…** (Ctrl+F) : effets de la piste, paramètres
+  (« Temps : 350 ms »), Valeur (bornes et pas du paramètre, lus par
+  Orca ; liste déroulante pour le type de Distortion), Valeur en texte
+  (arrondie au pas, bip hors bornes) ; cases Bypass de l'effet (Ctrl+B),
+  de la chaîne (F9) et Boucle du pattern (Ctrl+L) ; Lecture / Arrêt
+  (Ctrl+P, F2), F3 / F4 / F5 ; Ok : un seul Ctrl+Z ; Annuler rétablit
+  tout (paramètres, Bypass, boucle, Mute / Solo) et arrête la lecture.
+
+### Modifié
+- Raccourcis déplacés : filtre des événements Alt+Shift+F (fenêtre
+  principale et éditeur MIDI ; était Ctrl+Shift+F), Doubler le pattern
+  Ctrl+H (était Ctrl+F), Diviser Shift+H (était Shift+F).
+- Dialogues des Traitements (Gain…, Normaliser…, Fondu / Enveloppe…) :
+  case « Boucle du pattern (Ctrl+L) » qui montre l'état de la boucle ;
+  Annuler défait aussi la boucle et F5 faits dans le dialogue.
+
+**Technique** : paquet autonome `src/effects/` (numpy seul, portable
+C/C++ : `open` / `process` / `set_param` / `reset` / `close`, effets
+externes par `register`, `Chain` avec fondus de 10 ms, `python3 -m
+effects`) ; `track_effects.py` (clé `track_effects` du `.gvp`,
+`sync_chain`) ; `InputMonitor.set_chain` ; `mw_effects.py`,
+`dialogs_effects.py` ; tests `test_effects.py` et `test_track_effects.py`.
+5599 + 243 + 28 tests verts.
+
 ## Phase 9 étape 10 — changeLog sans numéro de commit
 
 2026-12-01 · tag `Phase_9_Etape_10_ChangeLog_Sans_Commit_Complet`
