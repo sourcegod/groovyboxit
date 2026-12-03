@@ -899,6 +899,15 @@ def test_preview_result_tape_is_what_ok_applies(pwin, files):
     assert not os.path.exists(tmp) and pv._tmp is None
 
 
+def test_preview_looping_follows_the_pattern(pwin):
+    """Case « Boucle du pattern » des dialogues (avenant 11h2)."""
+    pv = mw_audio_process.AudioPreview(pwin, "gain")
+    pwin._player._pattern._looping = True
+    assert pv.looping is True
+    pwin._player._pattern._looping = 0
+    assert pv.looping is False
+
+
 def test_preview_ctrl_l_and_f5(pwin):
     pv = mw_audio_process.AudioPreview(pwin, "gain")
     pat = pwin._player._pattern
@@ -1373,3 +1382,70 @@ def test_real_window_reads_the_preferences(live):
         assert _clip_files(w) == ["Audios/a.wav"]
     finally:
         cfg.save_preferences({k: None for k in PREF_KEYS})
+
+
+# ----------------------------------------------------------------------
+# Annuler d'un dialogue de traitement (Phase 9 étape 11i1, tests de
+# l'avenant 11h2) : boucle et F5 du dialogue défaits
+# ----------------------------------------------------------------------
+
+def test_dialog_cancel_or_ok_with_the_window_revert(pwin):
+    """La fenêtre qui sait défaire (EffectsMixin) : repère pris avant le
+    dialogue, défait à l'Annuler seulement."""
+    calls = []
+    pwin._fx_actions_mark = lambda: calls.append("mark") or "repère"
+    pwin._fx_actions_revert = lambda mark: calls.append(("revert", mark))
+    pwin._audio_dialog_factory = _factory(False, {"db": 1.0})
+    pwin._menu_audio_dialog("gain")
+    assert calls == ["mark", ("revert", "repère")]
+    assert pwin.status[-1] == "Gain : annulé"
+    calls.clear()
+    pwin._audio_dialog_factory = _factory(True, {"db": 1.0})
+    pwin._menu_audio_dialog("gain")
+    assert calls == ["mark"]
+
+
+def test_dialog_cancel_undoes_loop_and_f5_for_real(pwin):
+    """Avec le vrai mécanisme d'EffectsMixin et un vrai UndoManager."""
+    from undo_manager import UndoManager
+    from ui.mw_effects import EffectsMixin
+    pat = pwin._player._pattern
+    pwin._undo = UndoManager()
+    pwin._mix_undo_last = None
+    pwin.mutes = []
+
+    def add_undo(title):
+        pwin.undo.append(title)
+        pwin._undo.add(title, {"looping": pat._looping, "mutes": list(pwin.mutes)})
+    pwin._add_undo = add_undo
+
+    def restore(state):
+        pat._looping = state["looping"]
+        pwin.mutes = state["mutes"]
+    pwin._restore_state = restore
+    pwin._key_manager.toggle_loop = lambda: (add_undo("Boucle"),
+                                             setattr(pat, "_looping", not pat._looping))
+    pwin.mutes = [2]
+    pwin._reset_mute_solo = lambda: (add_undo("Réinitialiser Mute / Solo"),
+                                     setattr(pwin, "mutes", []))
+    pwin._play_toggle = lambda: None
+    pwin._fx_actions_mark = EffectsMixin._fx_actions_mark.__get__(pwin)
+    pwin._fx_actions_revert = EffectsMixin._fx_actions_revert.__get__(pwin)
+
+    class _D(_Dialog):
+        def ShowModal(self):
+            pv = self.args[2]
+            pv.toggle_loop({"db": 1.0})
+            pv.reset_mute_solo({"db": 1.0})
+            return wx.ID_OK if self.ok else wx.ID_CANCEL
+    pat._looping = False
+    pwin._audio_dialog_factory = lambda parent, name, values, preview: _D(
+        parent, name, values, preview, False, {"db": 1.0})
+    pwin._menu_audio_dialog("gain")
+    assert pat._looping is False and pwin.mutes == [2] and pwin._undo.last_entry() is None
+    pwin._audio_dialog_factory = lambda parent, name, values, preview: _D(
+        parent, name, values, preview, True, {"db": 1.0})
+    pwin._menu_audio_dialog("gain")
+    assert pat._looping is True and pwin.mutes == []
+    assert [e.title for e in reversed(pwin._undo.history_list())][:2] == \
+        ["Boucle", "Réinitialiser Mute / Solo"]

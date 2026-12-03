@@ -879,3 +879,19 @@ def test_run_chain_does_not_touch_its_input():
     chain.load([{"name": "amplifier", "params": {"db": 6}}])
     cli.run_chain(chain, x, block=100)
     assert np.array_equal(x, keep)
+
+
+# ----------------------------------------------------------------------
+# check_value (Phase 9 étape 11i1, tests de 11h1)
+# ----------------------------------------------------------------------
+
+def test_check_value_one_param():
+    assert effects.check_value("delay", "time_ms", "120") == 120.0
+    assert effects.check_value("distortion", "shape", "hard") == "hard"
+    for name, param, value in (("delay", "time_ms", 5000), ("delay", "tempo", 1),
+                               ("distortion", "shape", "fuzz"), ("delay", "mix", "x")):
+        with pytest.raises(ValueError):
+            effects.check_value(name, param, value)
+    with pytest.raises(KeyError):
+        effects.check_value("reverb", "size", 1)
+    assert "check_value" in effects.__all__

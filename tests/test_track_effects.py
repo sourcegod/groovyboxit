@@ -1152,3 +1152,649 @@ def test_ctrl_shift_f_help_describes_the_dialog():
                encoding="utf-8").read()
     assert "Ctrl+Shift+F     Ajouter un effet… : liste des effets disponibles" in doc
     assert "dialogue à venir)" not in doc.split("Ctrl+Shift+F     Ajouter un effet")[1][:80]
+
+
+# ----------------------------------------------------------------------
+# Dialogue « Paramètres des effets… » (Phase 9 étape 11i1, tests de 11h1
+# et de l'avenant 11h2)
+# ----------------------------------------------------------------------
+
+from ui.dialogs_effects import (EffectParamsDialog, number_text, step_digits,   # noqa: E402
+                                value_text)
+
+
+def _pdlg(frame, fx, index=0, track=0, actions=None):
+    seen = []
+    d = EffectParamsDialog(frame, track, fx, index, apply=seen.append, actions=actions)
+    return d, seen
+
+
+def _lines(lb):
+    return [lb.GetString(i) for i in range(lb.GetCount())]
+
+
+def test_number_and_value_text():
+    assert number_text(0.8) == "0,8" and number_text(-6.0) == "−6" and number_text(350.0) == "350"
+    p = {d["name"]: d for d in effects.params_of("distortion")}
+    assert value_text(p["level_db"], -6.0) == "−6 dB"
+    assert value_text(p["shape"], "hard") == "Saturation dure (écrêtage)"
+    assert value_text(p["shape"], "??") == "??"
+    assert step_digits({"step": 0.05}) == 2 and step_digits({"step": 1.0}) == 0
+
+
+def test_params_dialog_title_lists_and_start(frame):
+    d, seen = _pdlg(frame, _fx("delay", "distortion"), index=1, track=2)
+    try:
+        assert d.GetTitle() == "Paramètres des effets — piste 3"
+        assert _lines(d._effects) == ["Simple Delay", "Distortion"]
+        assert d.effect_index() == 1 and d.param_index() == 0
+        assert _lines(d._params) == ["Type : Saturation douce (tanh)", "Gain d'entrée : 12 dB",
+                                     "Tonalité : 8000 Hz", "Niveau : −6 dB", "Mélange : 100 %"]
+        assert d._choice.IsShown() and not d._spin.IsShown() and not d._text.IsEnabled()
+        assert d._choice.GetStringSelection() == "Saturation douce (tanh)"
+        assert seen == []
+    finally:
+        d.Destroy()
+
+
+def test_params_dialog_index_bounded(frame):
+    d, _seen = _pdlg(frame, _fx("delay", "chorus"), index=9)
+    try:
+        assert d.effect_index() == 1
+    finally:
+        d.Destroy()
+
+
+def test_params_dialog_labels_before_fields(frame):
+    d, _seen = _pdlg(frame, _fx("delay"))
+    try:
+        kids = list(d.GetChildren())
+        for ctrl, text in ((d._effects, "&Effets de la piste 1 :"), (d._params, "&Paramètres :"),
+                           (d._spin, "&Valeur :"), (d._text, "Valeur en &texte :"),
+                           (d._state, "État :")):
+            assert kids[kids.index(ctrl) - 1].GetLabel() == text
+        assert kids.index(d._choice) == kids.index(d._spin) + 1        # à la place de Valeur
+        labels = [w.GetLabel() for w in kids if isinstance(w, (wx.CheckBox, wx.Button))]
+        for text in ("&Bypass de l'effet (Ctrl+B)", "Bypass de la &chaîne (F9)",
+                     "B&oucle du pattern (Ctrl+L)", "&Lecture / Arrêt (Ctrl+P ou F2)"):
+            assert text in labels
+        assert isinstance(d._loop, wx.CheckBox)
+        assert d.GetDefaultItem() is d.FindWindow(wx.ID_OK)
+    finally:
+        d.Destroy()
+
+
+def test_value_field_follows_each_param(frame):
+    d, _seen = _pdlg(frame, _fx("delay", "chorus"))
+    try:
+        assert d._spin.IsShown() and not d._choice.IsShown()
+        assert (d._spin.GetMin(), d._spin.GetMax(), d._spin.GetIncrement(), d._spin.GetValue()) \
+            == (1.0, 2000.0, 1.0, 350.0)
+        assert d._spin.GetName() == "Temps, en ms (1 à 2000)" and d._text.GetValue() == "350"
+        d.select_param(1)
+        assert d._spin.GetName() == "Réinjection, en % (0 à 95)" and d._spin.GetValue() == 35.0
+        d.select_effect(1)
+        assert d.param_index() == 0
+        assert (d._spin.GetMin(), d._spin.GetMax(), d._spin.GetDigits()) == (0.05, 5.0, 2)
+        assert d._spin.GetName() == "Vitesse, en Hz (0,05 à 5)" and d._text.GetValue() == "0,8"
+    finally:
+        d.Destroy()
+
+
+def test_list_selection_events_change_effect_and_param(frame):
+    d, _seen = _pdlg(frame, _fx("delay", "chorus"))
+    try:
+        d._effects.SetSelection(1)
+        d._effects.GetEventHandler().ProcessEvent(
+            wx.CommandEvent(wx.wxEVT_LISTBOX, d._effects.GetId()))
+        assert _lines(d._params)[0].startswith("Vitesse")
+        d._params.SetSelection(2)
+        d._params.GetEventHandler().ProcessEvent(
+            wx.CommandEvent(wx.wxEVT_LISTBOX, d._params.GetId()))
+        assert d._spin.GetName().startswith("Retard de base")
+    finally:
+        d.Destroy()
+
+
+def test_set_value_updates_list_fields_and_sound(frame):
+    d, seen = _pdlg(frame, _fx("delay"))
+    try:
+        assert d.set_value(120.0) == 120.0
+        assert _lines(d._params)[0] == "Temps : 120 ms" and d._spin.GetValue() == 120.0
+        assert d._text.GetValue() == "120" and d.state() == "Temps : 120 ms"
+        assert seen[-1]["effects"][0]["params"]["time_ms"] == 120.0
+        assert d.fx()["effects"][0]["params"]["time_ms"] == 120.0
+    finally:
+        d.Destroy()
+
+
+def test_spin_change_sends_the_value(frame):
+    d, seen = _pdlg(frame, _fx("chorus"))
+    try:
+        d._spin.SetValue(1.25)
+        d._on_spin()
+        assert seen[-1]["effects"][0]["params"]["rate_hz"] == 1.25
+    finally:
+        d.Destroy()
+
+
+def test_choice_param(frame):
+    d, seen = _pdlg(frame, _fx("distortion"))
+    try:
+        d._choice.SetSelection(1)
+        d._on_choice()
+        assert seen[-1]["effects"][0]["params"]["shape"] == "hard"
+        assert _lines(d._params)[0] == "Type : Saturation dure (écrêtage)"
+        assert d.set_value("soft") == "soft" and d._choice.GetSelection() == 0
+    finally:
+        d.Destroy()
+
+
+@pytest.mark.parametrize("typed, kept", [("120", 120.0), ("120,7", 121.0), ("1.4", 1.0),
+                                          (" 2000 ", 2000.0)])
+def test_text_value_rounded_to_the_step(frame, typed, kept):
+    d, seen = _pdlg(frame, _fx("delay"))
+    try:
+        d._text.SetValue(typed)
+        assert d.apply_text() == kept and d._spin.GetValue() == kept
+        assert seen[-1]["effects"][0]["params"]["time_ms"] == kept
+    finally:
+        d.Destroy()
+
+
+def test_text_value_with_decimals_and_minus(frame):
+    d, seen = _pdlg(frame, _fx("distortion"))
+    try:
+        d.select_param(3)                                     # Niveau, pas 0,5
+        d._text.SetValue("−12,5")
+        assert d.apply_text() == -12.5 and _lines(d._params)[3] == "Niveau : −12,5 dB"
+    finally:
+        d.Destroy()
+
+
+@pytest.mark.parametrize("typed", ["5000", "0", "vite", ""])
+def test_text_value_refused(frame, monkeypatch, typed):
+    bells = []
+    monkeypatch.setattr(wx, "Bell", lambda: bells.append(1))
+    d, seen = _pdlg(frame, _fx("delay"))
+    try:
+        d._text.SetValue(typed)
+        assert d.apply_text() is None and bells == [1] and seen == []
+        assert d.state() == "Valeur refusée : de 1 à 2000"
+        assert d.fx()["effects"][0]["params"]["time_ms"] == 350.0
+    finally:
+        d.Destroy()
+
+
+def test_text_enter_event_applies(frame):
+    d, seen = _pdlg(frame, _fx("delay"))
+    try:
+        d._text.SetValue("200")
+        d._text.GetEventHandler().ProcessEvent(
+            wx.CommandEvent(wx.wxEVT_TEXT_ENTER, d._text.GetId()))
+        assert seen[-1]["effects"][0]["params"]["time_ms"] == 200.0
+    finally:
+        d.Destroy()
+
+
+def test_effect_bypass_ctrl_b(frame):
+    d, seen = _pdlg(frame, _fx("delay", "chorus"))
+    try:
+        assert not _char_hook(d, ord("B"), ctrl=True).GetSkipped()
+        assert _lines(d._effects) == ["Simple Delay (bypass)", "Chorus"]
+        assert d._bypass.GetValue() and d.state() == "Simple Delay : bypass"
+        assert seen[-1]["effects"][0]["bypass"] and not seen[-1]["bypass"]
+        d.select_effect(1)
+        assert not d._bypass.GetValue()
+        d.select_effect(0)
+        assert d._bypass.GetValue()
+        d.toggle_effect_bypass()
+        assert _lines(d._effects)[0] == "Simple Delay" and d.state() == "Simple Delay : actif"
+    finally:
+        d.Destroy()
+
+
+def test_chain_bypass_f9(frame):
+    d, seen = _pdlg(frame, _fx("delay"), track=1)
+    try:
+        assert not d._chain_bypass.GetValue()
+        assert not _char_hook(d, wx.WXK_F9).GetSkipped()
+        assert d._chain_bypass.GetValue() and seen[-1]["bypass"] is True
+        assert d.state() == "Effets de la piste 2 : bypass"
+        d.toggle_chain_bypass()
+        assert d.state() == "Effets de la piste 2 : actifs"
+    finally:
+        d.Destroy()
+
+
+def test_bypass_boxes_by_click(frame):
+    d, seen = _pdlg(frame, _fx("delay", bypass=True))
+    try:
+        assert d._chain_bypass.GetValue()
+        d._bypass.SetValue(True)
+        d._bypass.GetEventHandler().ProcessEvent(
+            wx.CommandEvent(wx.wxEVT_CHECKBOX, d._bypass.GetId()))
+        d._chain_bypass.SetValue(False)
+        d._chain_bypass.GetEventHandler().ProcessEvent(
+            wx.CommandEvent(wx.wxEVT_CHECKBOX, d._chain_bypass.GetId()))
+        assert seen[-1]["effects"][0]["bypass"] is True and seen[-1]["bypass"] is False
+    finally:
+        d.Destroy()
+
+
+def _actions(log, looping=None):
+    acts = {n: (lambda n=n: log.append(n) or f"fait : {n}")
+            for n in ("play", "loop", "mute", "solo", "reset")}
+    if looping is not None:
+        acts["looping"] = looping
+    return acts
+
+
+@pytest.mark.parametrize("key, ctrl, name", [
+    (ord("P"), True, "play"), (wx.WXK_F2, False, "play"), (ord("L"), True, "loop"),
+    (wx.WXK_F3, False, "mute"), (wx.WXK_F4, False, "solo"), (wx.WXK_F5, False, "reset")])
+def test_action_keys(frame, key, ctrl, name):
+    log = []
+    d, seen = _pdlg(frame, _fx("delay"), actions=_actions(log))
+    try:
+        assert not _char_hook(d, key, ctrl=ctrl).GetSkipped()
+        assert log == [name] and d.state() == f"fait : {name}" and seen == []
+    finally:
+        d.Destroy()
+
+
+@pytest.mark.parametrize("key, mods", [
+    (ord("B"), {}), (ord("P"), {"ctrl": True, "shift": True}), (wx.WXK_F9, {"alt": True}),
+    (wx.WXK_F3, {"shift": True}), (ord("L"), {}), (wx.WXK_RETURN, {}), (wx.WXK_TAB, {})])
+def test_other_keys_follow_their_way(frame, key, mods):
+    log = []
+    d, seen = _pdlg(frame, _fx("delay"), actions=_actions(log))
+    try:
+        assert _char_hook(d, key, **mods).GetSkipped()
+        assert log == [] and seen == []
+    finally:
+        d.Destroy()
+
+
+def test_play_button_and_loop_box(frame):
+    log, state = [], {"on": True}
+
+    def loop():
+        state["on"] = not state["on"]
+        log.append("loop")
+        return f"Boucle : {'On' if state['on'] else 'Off'}"
+    acts = _actions(log, looping=lambda: state["on"])
+    acts["loop"] = loop
+    d, _seen = _pdlg(frame, _fx("delay"), actions=acts)
+    try:
+        assert d._loop.IsEnabled() and d._loop.GetValue()           # état de la boucle
+        _click(d._play)
+        d._loop.SetValue(False)
+        d._loop.GetEventHandler().ProcessEvent(
+            wx.CommandEvent(wx.wxEVT_CHECKBOX, d._loop.GetId()))
+        assert log == ["play", "loop"] and not d._loop.GetValue()
+        _char_hook(d, ord("L"), ctrl=True)
+        assert d._loop.GetValue() and d.state() == "Boucle : On"
+    finally:
+        d.Destroy()
+
+
+def test_without_actions(frame):
+    d, seen = _pdlg(frame, _fx("delay"))
+    try:
+        assert not d._loop.IsEnabled() and not d._loop.GetValue()
+        _char_hook(d, ord("P"), ctrl=True)
+        d.action("inconnue")
+        assert d.state() == "" and seen == []
+    finally:
+        d.Destroy()
+
+
+def test_unknown_effect_frozen(frame):
+    fx = _fx("delay")
+    fx["effects"].append({"name": "reverb", "params": {"size": 2}, "bypass": False})
+    d, seen = _pdlg(frame, fx, index=1)
+    try:
+        assert _lines(d._effects)[1] == "reverb (inconnu)"
+        assert _lines(d._params) == [] and d.param_index() is None
+        assert d.state() == "reverb (inconnu) : paramètres figés"
+        assert not d._spin.IsEnabled() and not d._text.IsEnabled()
+        with pytest.raises(ValueError):
+            d.set_value(3)
+        d.toggle_effect_bypass()                               # permis
+        assert seen[-1]["effects"][1]["bypass"] is True
+    finally:
+        d.Destroy()
+
+
+def test_no_effect_on_the_track(frame):
+    d, _seen = _pdlg(frame, tfx.default())
+    try:
+        assert d.effect_index() is None and d.state() == "Aucun effet sur la piste"
+        assert not d._bypass.IsEnabled()
+        d.toggle_effect_bypass()
+        d._text.SetValue("3")
+        assert d.apply_text() is None
+    finally:
+        d.Destroy()
+
+
+def test_params_dialog_never_touches_the_given_description(frame):
+    fx = _fx("delay")
+    d, _seen = _pdlg(frame, fx)
+    try:
+        d.set_value(100.0)
+        d.toggle_chain_bypass()
+        assert fx == _fx("delay")
+    finally:
+        d.Destroy()
+
+
+# -- Fenêtre : Ctrl+F, actions, Annuler -------------------------------------------
+
+class _Undoable(FxWin):
+    """Fenêtre factice avec un vrai UndoManager : état = boucle, mode exclusif
+    et chaîne de la piste 0 ; actions de la fenêtre comme dans la vraie."""
+
+    def __init__(self):
+        super().__init__()
+        self._player._pattern = SimpleNamespace(_looping=False)
+        self._exclusive = None
+        self.restored = 0
+        self._key_manager = SimpleNamespace(toggle_loop=self._toggle_loop)
+
+    def _state(self):
+        return {"looping": self._player._pattern._looping, "exclusive": self._exclusive,
+                "fx": tfx.copy_list(self._router._track_effects[:1])}
+
+    def _add_undo(self, title):
+        self.undos.append(title)
+        self._undo.add(title, self._state())
+
+    def _restore_state(self, state):
+        self.restored += 1
+        self._player._pattern._looping = state["looping"]
+        self._exclusive = state["exclusive"]
+        self._router._track_effects[0] = state["fx"][0]
+
+    def _update_title(self):
+        pass
+
+    def _toggle_loop(self):
+        self._add_undo("Boucle")
+        self._player._pattern._looping = not self._player._pattern._looping
+
+    def _toggle_exclusive(self, mode):
+        self._add_undo(f"exclusif {mode}")
+        self._exclusive = None if self._exclusive == mode else mode
+
+    def _reset_mute_solo(self):
+        self._add_undo("Réinitialiser Mute / Solo")
+        self._exclusive = None
+
+
+@pytest.fixture
+def uwin(monkeypatch):
+    monkeypatch.setattr(mar.audio_devices, "find_device",
+                        lambda name, api, kind: DEVICES.get(name))
+    monkeypatch.setattr(mar.audio_devices, "default_device", lambda api, kind: "Défaut")
+    monkeypatch.setattr(mar.audio_devices, "default_hostapi", lambda: "ALSA")
+    monkeypatch.setattr(mam.audio_devices, "input_channels", lambda idx: 1)
+    w = _Undoable()
+    w._router._track_kinds[0] = TRACK_AUDIO
+    w._router._track_effects[0] = _fx("delay")
+    return w
+
+
+def _params_class(script, result=wx.ID_OK):
+    """Faux dialogue des paramètres : script(dlg) pendant ShowModal."""
+    class P:
+        last = None
+
+        def __init__(self, parent, track, fx, index, apply=None, actions=None):
+            P.last = self
+            self.parent, self.track, self.index = parent, track, index
+            self.start, self.f = fx, tfx.normalize(fx)
+            self.apply, self.actions = apply, actions
+            self.destroyed = False
+
+        def set(self, k, v):
+            self.f["effects"][self.index]["params"][k] = v
+            self.apply(tfx.normalize(self.f))
+
+        def ShowModal(self):
+            script(self)
+            return result
+
+        def fx(self):
+            return tfx.normalize(self.f)
+
+        def Destroy(self):
+            self.destroyed = True
+    return P
+
+
+def _mix(w):
+    return w._router._track_effects[0]["effects"][0]["params"]["mix"]
+
+
+def test_ctrl_f_opens_on_the_first_effect_of_the_current_track(uwin):
+    uwin._router._track_effects[0] = _fx("delay", "chorus")
+    P = _params_class(lambda d: None, wx.ID_CANCEL)
+    uwin._params_dialog_class = P
+    uwin._effect_params_dialog()
+    assert P.last.parent is uwin and P.last.track == 0 and P.last.index == 0
+    assert [e["name"] for e in P.last.start["effects"]] == ["delay", "chorus"]
+    assert P.last.destroyed
+
+
+def test_ctrl_f_ok_one_undo_point(uwin):
+    _on(uwin)
+    heard = []
+    uwin._params_dialog_class = _params_class(
+        lambda d: (d.set("mix", 80.0), d.set("feedback", 10.0),
+                   heard.append(uwin._fx_chain.params(0)["mix"])))
+    uwin._effect_params_dialog()
+    assert heard == [80.0]                                    # entendu tout de suite
+    assert uwin.undos == ["Paramètres des effets, piste 1"]
+    assert uwin._undo.last_entry().state["fx"][0]["effects"][0]["params"]["mix"] == 30.0
+    assert _mix(uwin) == 80.0 and uwin._fx_chain.params(0)["feedback"] == 10.0
+    assert uwin.statuses[-1] == "Paramètres des effets de la piste 1 : gardés"
+
+
+def test_ctrl_f_cancel_restores_params_and_bypass(uwin):
+    _on(uwin)
+
+    def script(d):
+        d.set("mix", 80.0)
+        d.f["bypass"] = True
+        d.f["effects"][0]["bypass"] = True
+        d.apply(tfx.normalize(d.f))
+    uwin._params_dialog_class = _params_class(script, wx.ID_CANCEL)
+    uwin._effect_params_dialog()
+    fx = uwin._router._track_effects[0]
+    assert _mix(uwin) == 30.0 and not fx["bypass"] and not fx["effects"][0]["bypass"]
+    assert not uwin._fx_chain.bypass and not uwin._fx_chain.effect_bypass(0)
+    assert uwin.undos == []
+    assert uwin.statuses[-1] == "Paramètres des effets de la piste 1 : rien de changé"
+
+
+def test_ctrl_f_ok_without_change_posts_nothing(uwin):
+    uwin._params_dialog_class = _params_class(lambda d: None)
+    uwin._effect_params_dialog()
+    assert uwin.undos == []
+    assert uwin.statuses[-1] == "Paramètres des effets de la piste 1 : rien de changé"
+
+
+def test_actions_undo_points_keep_the_chain_of_before(uwin):
+    def script(d):
+        d.set("mix", 80.0)
+        assert d.actions["loop"]() == "Boucle : On"
+        assert d.actions["mute"]() == "Mute exclusif activé"
+        assert d.actions["solo"]() == "Solo exclusif activé"
+        assert d.actions["reset"]() == "Mute et Solo des pistes réinitialisés"
+        assert _mix(uwin) == 80.0                             # réglage en cours rendu
+    uwin._params_dialog_class = _params_class(script)
+    uwin._effect_params_dialog()
+    entries = uwin._undo.history_list()
+    assert [e.title for e in reversed(entries)] == [
+        "Boucle", "exclusif mute", "exclusif solo", "Réinitialiser Mute / Solo",
+        "Paramètres des effets, piste 1"]
+    assert all(e.state["fx"][0]["effects"][0]["params"]["mix"] == 30.0 for e in entries)
+    assert uwin._player._pattern._looping is True and _mix(uwin) == 80.0       # Ok : gardés
+
+
+def test_play_action_and_looping(uwin):
+    msgs = []
+
+    def script(d):
+        assert d.actions["looping"]() is False
+        msgs.append(d.actions["play"]())
+        msgs.append(d.actions["play"]())
+    uwin._params_dialog_class = _params_class(script, wx.ID_OK)
+    uwin._effect_params_dialog()
+    assert msgs == ["Lecture", "Arrêt"] and uwin.toggled == 2
+
+
+def test_cancel_undoes_the_actions_and_their_undo_points(uwin):
+    uwin._add_undo("avant")
+    before = uwin._undo.last_entry()
+
+    def script(d):
+        d.set("mix", 80.0)
+        d.actions["loop"]()
+        d.actions["mute"]()
+    uwin._params_dialog_class = _params_class(script, wx.ID_CANCEL)
+    uwin._effect_params_dialog()
+    assert uwin._undo.last_entry() is before and uwin.restored == 1
+    assert uwin._player._pattern._looping is False and uwin._exclusive is None
+    assert _mix(uwin) == 30.0
+
+
+def test_cancel_stops_the_playback_even_started_before(uwin):
+    uwin._play_toggle()                                        # lecture avant le dialogue
+    uwin._params_dialog_class = _params_class(lambda d: None, wx.ID_CANCEL)
+    uwin._effect_params_dialog()
+    assert uwin._player.playing is False and uwin.toggled == 2
+    uwin._params_dialog_class = _params_class(lambda d: None, wx.ID_CANCEL)
+    uwin._effect_params_dialog()
+    assert uwin.toggled == 2                                   # arrêtée : rien à faire
+
+
+def test_ok_keeps_the_playback(uwin):
+    uwin._params_dialog_class = _params_class(lambda d: d.actions["play"]())
+    uwin._effect_params_dialog()
+    assert uwin._player.playing is True
+
+
+def test_cancel_without_actions_restores_nothing(uwin):
+    uwin._params_dialog_class = _params_class(lambda d: d.set("mix", 70.0), wx.ID_CANCEL)
+    uwin._effect_params_dialog()
+    assert uwin.restored == 0
+
+
+def test_mark_cuts_the_mix_undo_grouping(uwin):
+    uwin._mix_undo_last = ("vol", None, 0.0)
+    uwin._fx_actions_mark()
+    assert uwin._mix_undo_last is None
+
+
+def test_mark_and_revert_without_undo_history(win):
+    del win._undo
+    assert win._fx_actions_mark() is None
+    win._play_toggle()
+    win._fx_actions_revert(None)
+    assert win._player.playing is False
+
+
+def test_params_from_the_add_dialog_count_as_one_operation(uwin):
+    """Paramètres… du dialogue d'ajout : le vrai on_params de la fenêtre."""
+    P = _params_class(lambda d: d.set("mix", 60.0))
+    uwin._params_dialog_class = P
+
+    class A(FakeAddDialog):
+        def ShowModal(self):
+            new = self.on_params(0, tfx.normalize(self.fx_))
+            self.fx_ = tfx.normalize(new)
+            self.hist.append(("Paramètres des effets, piste 1", tfx.normalize(new)))
+            self.apply(tfx.normalize(new))
+            return wx.ID_OK
+    uwin._add_effect_dialog_class = A
+    uwin._add_effect_dialog()
+    assert P.last.parent is FakeAddDialog.last and P.last.index == 0
+    assert uwin.undos == ["Paramètres des effets, piste 1"] and _mix(uwin) == 60.0
+
+
+def test_params_cancelled_from_the_add_dialog_returns_none(uwin):
+    got = []
+    uwin._params_dialog_class = _params_class(lambda d: d.set("mix", 60.0), wx.ID_CANCEL)
+
+    class A(FakeAddDialog):
+        def ShowModal(self):
+            got.append(self.on_params(0, tfx.normalize(self.fx_)))
+            return wx.ID_CANCEL
+    uwin._add_effect_dialog_class = A
+    uwin._add_effect_dialog()
+    assert got == [None] and _mix(uwin) == 30.0 and uwin.undos == []
+
+
+def test_add_dialog_cancel_undoes_actions_of_a_validated_params_dialog(uwin):
+    def script(d):
+        d.actions["loop"]()
+        d.set("mix", 60.0)
+    uwin._params_dialog_class = _params_class(script)
+
+    class A(FakeAddDialog):
+        def ShowModal(self):
+            self.on_params(0, tfx.normalize(self.fx_))
+            return wx.ID_CANCEL
+    uwin._add_effect_dialog_class = A
+    uwin._play_toggle()
+    uwin._add_effect_dialog()
+    assert uwin._player._pattern._looping is False and uwin._undo.last_entry() is None
+    assert _mix(uwin) == 30.0 and uwin._player.playing is False
+
+
+def test_add_dialog_ok_keeps_actions_of_the_params_dialog(uwin):
+    uwin._params_dialog_class = _params_class(lambda d: d.actions["loop"]())
+
+    class A(FakeAddDialog):
+        def ShowModal(self):
+            self.on_params(0, tfx.normalize(self.fx_))
+            return wx.ID_OK
+    uwin._add_effect_dialog_class = A
+    uwin._add_effect_dialog()
+    assert uwin._player._pattern._looping is True and uwin.undos == ["Boucle"]
+
+
+def test_add_dialog_on_params_with_the_real_dialog(frame):
+    """AddEffectDialog.open_params : description gardée par le dialogue des
+    paramètres → une opération ; None → « Paramètres inchangés »."""
+    got = []
+    d, seen = _dlg(frame, _fx("delay"), track=0,
+                   on_params=lambda i, fx: got.append(i) or _fx("delay", bypass=True))
+    try:
+        d.open_params()
+        assert got == [0] and d.note() == "Paramètres changés : Simple Delay"
+        assert d.history()[-1][0] == "Paramètres des effets, piste 1"
+        assert seen[-1]["bypass"] is True
+    finally:
+        d.Destroy()
+
+
+def test_add_dialog_params_cancelled_applies_its_own_chain(frame):
+    d, seen = _dlg(frame, _fx("delay"), on_params=lambda i, fx: None)
+    try:
+        d.open_params()
+        assert d.note() == "Paramètres inchangés" and d.history() == []
+        assert seen == [d.fx()]                               # sa chaîne refait entendre
+    finally:
+        d.Destroy()
+
+
+def test_ctrl_f_help_describes_the_dialog():
+    doc = open(os.path.join(os.path.dirname(__file__), "..", "docs", "shortcuts.md"),
+               encoding="utf-8").read()
+    assert "Ctrl+F           Paramètres des effets… : liste des effets de la piste" in doc
+    assert "Ctrl+L case Boucle du pattern" in doc
+    assert "joue (aussi à l'Annuler d'Ajouter un effet…)" in doc

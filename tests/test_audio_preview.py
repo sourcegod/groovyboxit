@@ -143,8 +143,11 @@ class _Preview:
     def set_states(self, *states):
         self.calls.append(("states", states))
 
+    looping = True                      # case « Boucle du pattern » (11h2)
+
     def toggle_loop(self, params):
         self.calls.append(("loop", params))
+        self.looping = not self.looping
         return "Boucle : Off"
 
     def reset_mute_solo(self, params):
@@ -350,3 +353,53 @@ def test_hidden_param_never_built(dialog, monkeypatch):
     assert list(dlg._fields) == ["db"] and dlg.get_params() == {"db": 0.0}
     assert not any(isinstance(c, wx.StaticText) and "caché" in c.GetLabel()
                    for c in dlg.GetChildren())
+
+
+# ----------------------------------------------------------------------
+# Case « Boucle du pattern » (Phase 9 étape 11i1, tests de l'avenant 11h2)
+# ----------------------------------------------------------------------
+
+def test_loop_box_shows_the_loop_state(dialog):
+    dlg, pv = dialog("gain")
+    assert isinstance(dlg._loop, wx.CheckBox)
+    assert dlg._loop.GetLabel() == "B&oucle du pattern (Ctrl+L)" and dlg._loop.GetValue()
+    kids = list(dlg.GetChildren())
+    assert kids.index(dlg._loop) == kids.index(dlg._solo) + 1
+    pv2 = _Preview()
+    pv2.looping = False
+    dlg2, _ = dialog("gain", preview=pv2)
+    assert not dlg2._loop.GetValue()
+
+
+def test_ctrl_l_updates_the_loop_box(dialog):
+    dlg, pv = dialog("gain")
+    dlg._on_char_hook(_key(ord("L"), ctrl=True))
+    assert not dlg._loop.GetValue() and pv.calls[-1][0] == "loop"
+    dlg.toggle_loop()
+    assert dlg._loop.GetValue()
+
+
+def test_loop_box_click_toggles_the_loop(dialog):
+    dlg, pv = dialog("gain", {"db": 1.0})
+    dlg._loop.SetValue(False)
+    dlg._loop.GetEventHandler().ProcessEvent(
+        wx.CommandEvent(wx.wxEVT_CHECKBOX, dlg._loop.GetId()))
+    assert ("loop", {"db": 1.0}) in pv.calls and pv.looping is False
+    assert not dlg._loop.GetValue()
+
+
+def test_loop_box_hidden_without_preview(dialog):
+    dlg, _ = dialog("gain", preview=None)
+    assert not dlg._loop.IsShown() and not dlg._loop.GetValue()
+
+
+def test_loop_box_with_a_preview_without_looping(dialog):
+    class _Old(_Preview):
+        pass
+    pv = _Old()
+    del _Preview.looping
+    try:
+        dlg, _ = dialog("gain", preview=pv)
+        assert not dlg._loop.GetValue()
+    finally:
+        _Preview.looping = True

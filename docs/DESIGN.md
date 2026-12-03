@@ -18927,3 +18927,19 @@ Traitements (2026-12-03, demandes de l'essai de 11h1).**
 Essais en vraie fenêtre sous écran virtuel : case à l'état de la boucle,
 Ctrl+L la décoche, Annuler rétablit la boucle et l'historique (« Gain :
 annulé ») ; lecture lancée avant le dialogue d'ajout, arrêtée à l'Annuler.
+
+**11i1 — tests (2026-12-03).** `tests/test_track_effects.py` 152 tests
+(+ 58 : dialogue des paramètres, fenêtre avec un vrai UndoManager —
+Ctrl+F, Annuler, actions et leurs points d'Undo, lecture, dialogue
+d'ajout —), `test_effects.py` 127 (+ 1 : `check_value`),
+`test_audio_preview.py` 38 (+ 5 : case Boucle), `test_audio_process.py`
+111 (+ 3 : `looping`, Annuler qui défait la boucle et F5, par le vrai
+mécanisme d'EffectsMixin). Verts du premier coup : aucun défaut trouvé
+dans 11h1 ni 11h2. Mutations : 26 détectées sur 26 (arrondi au pas,
+lignes des listes, virgule et moins, bip, F9 sans Ctrl, touches avec
+modificateurs, case Boucle remise à jour, champ ou liste selon le type,
+bornes, chaîne refaite entendre, opération de Paramètres…, effet
+inconnu, Ctrl+F sans effet, Annuler des deux dialogues, arrêt de la
+lecture, regroupement coupé, chaîne d'avant dans les points d'Undo, Ok
+sans changement, état rétabli, Annuler des Traitements, `looping`, case
+des Traitements à l'ouverture et après Ctrl+L, `check_value`).
