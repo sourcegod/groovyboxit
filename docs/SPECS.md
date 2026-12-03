@@ -245,6 +245,7 @@ groovyboxit/
     ├── test_menu_bar.py
     ├── test_menu_items.py
     ├── test_menukeys.py
+    ├── test_mixer_buses.py
     ├── test_midi_device.py
     ├── test_midi_constants.py
     ├── test_midi_editor.py
@@ -3114,6 +3115,7 @@ Cette table et l'arborescence plus haut doivent lister chaque `tests/test_*.py` 
 | `test_loop_select_dialog.py` | LoopSelectDialog (42 tests) |
 | `test_loop_undo.py` | Undo des points de boucle (Ctrl+L, Shift+L, Alt+L, dialogue) et de la case Boucler du song |
 | `test_master_mix.py` | Volume et pan globaux : défauts de config.json, clé « master » du .gvp, Nouveau projet, Undo, raccourcis et champs ; Ctrl+Retour arrière (volume et pan globaux aux préférences, une entrée d'Undo, annonce en dB, rien si déjà aux préférences, rien dans le champ Pan:, Ctrl+Shift sans effet), Ctrl+0 libéré (Phase 8 étape 19c1) |
+| `test_mixer_buses.py` | Bus du Mixer et sorties par canal (Phase 9 étape 12c1, tests de 12b1) : bus (création, chaîne, sortie, sources gardées, retrait), boucle d'envois et envoi à soi-même refusés sans changement, ordre des envois (sous-groupes), sortie vers un bus absent ; voix dans leur bus (chaîne, bus absent → mix, set_voice_bus, voix bouclante, deux voix, volume global après) ; sources par bus (création, une seule fois, retrait), tampons remis à zéro et à la taille du bloc, chaîne d'un bus de groupe, chaîne contournée ou vide, chaîne sur son bus seulement, queues sur un bus muet ; sources par canal (routage, bus absent, deux canaux dans un bus, retrait), sans bus rien de nouveau ; FluidSynth (canal dans son tampon, rien d'autre, somme sans outs = somme des canaux, ajout, tampons remis à zéro, taille du bloc, à travers un bus du Mixer) ; sfizz (canal dans son tampon, sans outs, autres canaux dans out) (36 tests) |
 | `test_midi_device.py` | Périphériques MIDI (Phase 8 étape 11d1) : devices.midi_device sur un rtmidi factice (noms des notes, ports, sans rtmidi, adresse ALSA changée, nom exact préféré, plusieurs entrées ensemble, message vide, port déjà ouvert ou refusé, fermeture, sorties, A4 d'une seconde, prochaine note, délai) ; python3 -m devices (ports MIDI, --note, --listen) ; MidiManager.open_names ; clés midi_* ; DevicesMixin (ouverture au démarrage, Shift+F12, Ctrl+Shift+F12, boîte bloquante, A4 sur un port ou le Synthé FluidSynth, écoute d'une entrée) ; boîte devant la fenêtre active ; raccourcis F12 dans les trois fenêtres, Alt+M retiré ; vraie fenêtre principale (69 tests) |
 | `test_midi_constants.py` | midi_constants : tables CC/GM/GM2, noms des percussions GM, note GM devinée, courbe gm_gain |
 | `test_midi_editor.py` | MidiEditor : get_note_events, get_cc_pgm_events, sélection, édition |

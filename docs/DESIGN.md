@@ -19133,3 +19133,12 @@ internes de FluidSynth par canal.
   moteurs y deviendront des sources par canal) ; 12b1 ne change rien à
   l'écoute de l'appli. Test adapté : le pilote fabriqué sans `__init__`
   de `test_sound_device_driver.py` initialise ses bus.
+
+**12c1 — tests (2026-12-03).** `tests/test_mixer_buses.py`, 36 tests
+(FluidSynth et sfizz sur la vraie bibliothèque, sautés sans elle ;
+fichiers SFZ d'essai repris de `test_sfizz_engine.py`). Aucun défaut
+trouvé dans 12b1. Mutations : 17 détectées sur 18 ; la remise à zéro
+des tampons de FluidSynth survivait d'abord (test ajouté : après « tous
+les sons coupés », blocs silencieux) ; la survivante (ne pas garder le
+tampon d'un bus changé par `set_bus`) est équivalente : le tampon est
+réalloué au bloc suivant, il n'évite qu'une allocation.
