@@ -509,6 +509,7 @@ def _bare_driver(master_vol=1.0):
     d._lock = _threading.Lock()
     d._master_vol = master_vol
     d._render_sources = ()
+    d._init_buses()              # bus par piste (Phase 9 étape 12b1)
     d._limiter = None            # sans limiteur : mix puis écrêtage (8c1)
     return d
 

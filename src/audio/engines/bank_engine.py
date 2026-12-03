@@ -101,10 +101,12 @@ class BankEngine:
 
     # -- rendu -----------------------------------------------------------
 
-    def render(self, out):
+    def render(self, out, outs=None):
         """Ajoute len(out) échantillons stéréo dans out, tableau numpy
         float32 (frames, 2) contigu — signature d'une source de rendu de
-        SoundDeviceDriver.add_render_source."""
+        SoundDeviceDriver.add_render_source. outs (Phase 9 étape 12b1) :
+        16 tampons, un par canal MIDI (Mixer.add_channel_source) ; le son
+        du canal c va dans outs[c], ou dans out si outs[c] est None."""
         raise NotImplementedError
 
     def render_copy(self):

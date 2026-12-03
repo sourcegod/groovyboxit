@@ -19103,3 +19103,33 @@ envois et bus de groupe ; dupliquer une piste avec ses effets ; option
 Volume Pré-Fader / Post-Fader (menu Mixer) ; effets MIDI ; Reverb ;
 effets externes (ctypes, LADSPA / LV2, VST) ; réverbération et chorus
 internes de FluidSynth par canal.
+
+**12b1 — bus du Mixer, sorties par canal (2026-12-03).**
+- `src/audio/mixer_buses.py` (`MixerBusesMixin`, mixin du `Mixer`) :
+  bus (`set_bus`, `remove_bus`, `bus_chain`, `bus_output`), sorties de
+  bus et ordre de traitement (chaque bus après ceux qui lui envoient,
+  boucle refusée avant tout changement, sortie vers un bus absent = mix
+  général) ; sources par bus (`add_bus_source`, crée le bus) et par
+  canal MIDI (`add_channel_source`, `set_channel_bus`). Tables
+  remplacées en entier ; l'ordre est pris une fois par bloc
+  (`_bus_buffers(order, frames)` puis `_mix_buses(mix, order, bufs)`).
+- `Mixer` : champ `bus` des deux sortes de voix, `play(…, bus=None)`,
+  voix mélangées dans le tampon de leur bus ; sans bus ni source par
+  canal, `mix` fait exactement comme avant.
+- FluidSynth : seize paires stéréo (`synth.audio-channels`,
+  `synth.audio-groups`), rendu par `fluid_synth_process` (essai : canal 0
+  → paire 0, canal 3 → paire 3, la fonction ajoute aux tampons, 0,03 ms
+  par bloc) ; `render(out, outs=None)`, sans outs la somme des seize
+  paires (même son qu'avant ; réverbération et chorus internes déjà
+  coupés). sfizz : `render(out, outs=None)`, instance du canal et
+  instances en extinction rendues au tampon du canal.
+- Démonstration `python3 -m audio.engines.fluidsynth_engine --bus` :
+  piano du canal 1 dans un bus avec Simple Delay et Chorus, batterie du
+  canal 10 sèche.
+- Mesures : 16 bus avec Delay et Chorus + FluidSynth 2,7 ms par bloc de
+  512 (budget 11,6 ms) ; 16 bus sans chaîne 0,1 ms.
+- Changement d'étape : le passage du monitoring dans le bus de la piste
+  (B1) se fait en 12d1, avec le reste du branchement de l'appli (les
+  moteurs y deviendront des sources par canal) ; 12b1 ne change rien à
+  l'écoute de l'appli. Test adapté : le pilote fabriqué sans `__init__`
+  de `test_sound_device_driver.py` initialise ses bus.

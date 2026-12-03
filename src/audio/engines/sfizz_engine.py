@@ -569,10 +569,11 @@ class SfzEngine(BankEngine):
 
     # -- rendu -----------------------------------------------------------
 
-    def render(self, out):
+    def render(self, out, outs=None):
         """Vide la file, puis ajoute le rendu de chaque instance qui sonne
         (courante, en extinction) dans out (float32 (frames, 2)), par blocs
-        d'au plus MAX_BLOCK."""
+        d'au plus MAX_BLOCK ; avec outs (Phase 9 étape 12b1), celles du
+        canal c vont dans outs[c] s'il n'est pas None."""
         queue = self._queue
         while queue:
             try:
@@ -582,10 +583,11 @@ class SfzEngine(BankEngine):
             self._apply(ev)
         lib = self._lib
         for ch in range(self.NUM_CHANNELS):
+            target = outs[ch] if outs is not None and outs[ch] is not None else out
             inst = self._inst[ch]
             if inst is not None and (self._busy[ch]
                                      or lib.sfizz_get_num_active_voices(inst[0]) > 0):
-                self._render_into(inst[0], out)
+                self._render_into(inst[0], target)
             if inst is not None and inst[0] in self._drop \
                     and lib.sfizz_get_num_active_voices(inst[0]) <= 0:
                 self._inst[ch] = None          # abandonnée (canal libéré) et muette
@@ -594,7 +596,7 @@ class SfzEngine(BankEngine):
             self._busy[ch] = False
             fading = self._fading[ch]
             for synth in list(fading):
-                self._render_into(synth, out)
+                self._render_into(synth, target)
                 if lib.sfizz_get_num_active_voices(synth) <= 0:
                     fading.remove(synth)       # éteinte
                     if synth in self._drop:

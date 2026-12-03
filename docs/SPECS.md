@@ -81,12 +81,13 @@ groovyboxit/
 │   │   ├── sfz_sources.py    # Sources de programmes SFZ (.sfz, .bank.xml, dossier, .sfzbank.json), liste, composition (Phase 8 étape 7)
 │   │   ├── sound_cache.py    # Cache disque sons pré-calculés (.npz sha256)
 │   │   ├── sound_device_driver.py # Mixer (mélange sans carte son) et SoundDeviceDriver (Mixer + PortAudio)
+│   │   ├── mixer_buses.py    # Bus du Mixer : un par piste, chaîne d'effets, sortie (bus de groupe), sources par bus et par canal MIDI (Phase 9 étape 12b1)
 │   │   ├── sound_manager.py  # Lecture WAV : kits, note_map, pad_sound
 │   │   ├── synth_engine.py   # Moteur synthé : chargement patch, pitch shifting, cache
 │   │   └── engines/          # Moteurs de banque (Phase 7 étape 17) et SFZ (Phase 8 étape 7)
 │   │       ├── bank_engine.py      # BankEngine : interface (emplacements, canaux, rendu)
-│   │       ├── fluidsynth_engine.py # FluidSynthEngine : FluidSynth par ctypes (SF2/SF3)
-│   │       └── sfizz_engine.py      # SfzEngine : sfizz par ctypes (SFZ), une instance par canal
+│   │       ├── fluidsynth_engine.py # FluidSynthEngine : FluidSynth par ctypes (SF2/SF3), une paire stéréo par canal (12b1) ; démonstration --bus
+│   │       └── sfizz_engine.py      # SfzEngine : sfizz par ctypes (SFZ), une instance par canal, rendue au bus de son canal (12b1)
 │   ├── devices/          # Paquet AUTONOME (sans import de l'appli) : périphériques audio / MIDI (Phase 8 étape 11)
 │   │   ├── __init__.py
 │   │   ├── __main__.py   # python3 -m devices : liste, --tone, --input, --note, --listen
@@ -1390,6 +1391,21 @@ volume général ne sont pas concernés.
   set_chain`, avant le gain de la piste, traitée à chaque bloc (queues
   quand l'entrée se tait) ; `track_effects.sync_chain` la met au niveau
   sans rouvrir les effets restés en place ; autre piste : chaîne neuve.
+- **Bus par piste** (Phase 9 étape 12b1, `src/audio/mixer_buses.py`,
+  mixin du `Mixer`) : `set_bus(id, chain, output)` (sortie : mix général
+  ou un autre bus ; boucle d'envois refusée), `remove_bus` ; voix
+  `play(…, bus=id)` / `set_voice_bus` (bus absent : mix général) ;
+  `add_bus_source(id, fn)` (fn(tampon)) ; moteurs à sorties par canal :
+  `add_channel_source(fn)` (fn(mix, outs), outs : 16 tampons ou None) et
+  `set_channel_bus(canal, id)`. À chaque bloc : tampons des bus à zéro,
+  voix et sources, puis chaque bus après ceux qui lui envoient — chaîne
+  (si audible), ajout à sa sortie. FluidSynth : `synth.audio-channels` /
+  `audio-groups` = 16, `fluid_synth_process` (une paire par canal, qui
+  ajoute) ; sfizz : l'instance du canal (et celles en extinction) rendue
+  au tampon du canal ; `render(out, outs=None)` sans outs : tout dans out
+  (comme avant). Coût mesuré : 16 bus avec Delay et Chorus + FluidSynth,
+  2,7 ms par bloc de 512 (budget 11,6 ms) ; 16 bus sans chaîne, 0,1 ms.
+  Démonstration : `python3 -m audio.engines.fluidsynth_engine --bus`.
 - **Menu Effets** (fenêtre principale) : Audio > Amplifier, Simple Delay,
   Distortion, Chorus (ajout à la fin de la chaîne de la piste courante,
   Undo ; piste non audio : « entendu seulement sur l'entrée monitorée pour

@@ -1,0 +1,196 @@
+#python3
+"""
+    File: src/audio/mixer_buses.py
+    Bus du Mixer (Phase 9 étape 12b1, docs/DESIGN.md § Phase 9 étape 12a,
+    B1, B10) : un bus par piste reçoit ce qu'elle joue, passe dans sa
+    chaîne d'effets (effects.Chain), puis va à sa sortie.
+    - set_bus(id, chain, output) : crée ou change un bus ; output = None
+      (mix général) ou l'id d'un autre bus (bus de groupe, chantier des
+      envois) ; une boucle d'envois est refusée (ValueError) ;
+    - voix : Mixer.play(…, bus=id) ou set_voice_bus ; une voix dont le bus
+      n'existe pas va au mix général ;
+    - sources par bus : add_bus_source(id, fn) — fn(buf) ajoute au tampon
+      du bus (entrée monitorée…) ;
+    - sources par canal MIDI : add_channel_source(fn) — fn(mix, outs), outs
+      = 16 tampons (None : le canal va au mix) ; set_channel_bus(canal, id)
+      dit quel bus reçoit un canal (moteurs de banque FluidSynth, sfizz) ;
+    - ordre : un bus est traité après tous ceux qui lui envoient.
+    Tables remplacées en entier à chaque changement (lecture sans verrou
+    dans le callback). Prototype Python, cible C/C++ : tampons alloués au
+    premier bloc de chaque taille, aucune allocation ensuite.
+    Date: Thu, 03/12/2026
+    Author: Coolbrother
+"""
+import numpy as np
+
+NUM_CHANNELS = 16
+
+
+class _Bus:
+    __slots__ = ("bus_id", "chain", "output", "sources", "buf")
+
+    def __init__(self, bus_id, chain=None, output=None, sources=()):
+        self.bus_id, self.chain, self.output = bus_id, chain, output
+        self.sources = tuple(sources)
+        self.buf = np.zeros((0, 2), dtype=np.float32)
+
+
+class MixerBusesMixin:
+    """Bus du Mixer ; _init_buses() dans son __init__ ; dans mix() : order =
+    self._bus_order, bufs = _bus_buffers(order, frames) (tampons à zéro,
+    les voix y vont), puis _mix_buses(mix, order, bufs) (sources, chaînes,
+    sorties). order est pris une fois par bloc : un changement venu d'un
+    autre fil compte au bloc suivant."""
+
+    def _init_buses(self):
+        self._buses = {}                    # id → _Bus
+        self._bus_order = ()                # traitement : envoyeurs d'abord
+        self._channel_bus = (None,) * NUM_CHANNELS
+        self._channel_sources = ()
+
+    # -- bus ---------------------------------------------------------------
+
+    def set_bus(self, bus_id, chain=None, output=None):
+        """Crée ou change le bus bus_id : chaîne (effects.Chain ou None),
+        sortie (None = mix général, ou un autre bus). ValueError si la
+        sortie ferait une boucle d'envois."""
+        buses = dict(self._buses)
+        old = buses.get(bus_id)
+        bus = _Bus(bus_id, chain, output, old.sources if old else ())
+        if old is not None:
+            bus.buf = old.buf
+        buses[bus_id] = bus
+        order = self._order(buses)
+        self._buses, self._bus_order = buses, order
+
+    def remove_bus(self, bus_id):
+        """Retire le bus (ses voix et ses sources vont au mix général)."""
+        if bus_id not in self._buses:
+            return
+        buses = dict(self._buses)
+        del buses[bus_id]
+        self._buses, self._bus_order = buses, self._order(buses)
+
+    def bus_ids(self):
+        return list(self._buses)
+
+    def bus_chain(self, bus_id):
+        bus = self._buses.get(bus_id)
+        return None if bus is None else bus.chain
+
+    def bus_output(self, bus_id):
+        bus = self._buses.get(bus_id)
+        return None if bus is None else bus.output
+
+    @staticmethod
+    def _order(buses):
+        """Bus dans l'ordre de traitement : chacun après tous ceux qui lui
+        envoient ; ValueError sur une boucle. Une sortie vers un bus absent
+        va au mix général."""
+        order, state = [], {}
+
+        def visit(bus_id, path):
+            if state.get(bus_id) == "fait":
+                return
+            if state.get(bus_id) == "en cours":
+                raise ValueError("boucle d'envois entre les bus : %s"
+                                 % " → ".join(str(b) for b in path + [bus_id]))
+            state[bus_id] = "en cours"
+            for other in buses.values():           # ceux qui envoient ici d'abord
+                if other.output == bus_id and other.bus_id != bus_id:
+                    visit(other.bus_id, path + [bus_id])
+            if buses[bus_id].output == bus_id:
+                raise ValueError("un bus ne peut pas s'envoyer à lui-même : %s" % bus_id)
+            state[bus_id] = "fait"
+            order.append(buses[bus_id])
+
+        for bus_id in buses:
+            visit(bus_id, [])
+        # visit met un bus après ses envoyeurs : l'ordre est déjà le bon
+        return tuple(order)
+
+    # -- sources -----------------------------------------------------------
+
+    def add_bus_source(self, bus_id, fn):
+        """fn(buf) ajoute ses échantillons au tampon du bus ; le bus est créé
+        s'il n'existe pas (sans chaîne, sortie au mix général)."""
+        if bus_id not in self._buses:
+            self.set_bus(bus_id)
+        buses = dict(self._buses)
+        bus = buses[bus_id]
+        if fn in bus.sources:
+            return
+        new = _Bus(bus_id, bus.chain, bus.output, bus.sources + (fn,))
+        new.buf = bus.buf
+        buses[bus_id] = new
+        self._buses, self._bus_order = buses, self._order(buses)
+
+    def remove_bus_source(self, bus_id, fn):
+        bus = self._buses.get(bus_id)
+        if bus is None or fn not in bus.sources:
+            return
+        buses = dict(self._buses)
+        new = _Bus(bus_id, bus.chain, bus.output, tuple(f for f in bus.sources if f != fn))
+        new.buf = bus.buf
+        buses[bus_id] = new
+        self._buses, self._bus_order = buses, self._order(buses)
+
+    def add_channel_source(self, fn):
+        """fn(mix, outs) : moteur à sorties par canal MIDI ; outs[c] est le
+        tampon du bus du canal c, ou None (le canal va dans mix)."""
+        if fn not in self._channel_sources:
+            self._channel_sources = self._channel_sources + (fn,)
+
+    def remove_channel_source(self, fn):
+        self._channel_sources = tuple(f for f in self._channel_sources if f != fn)
+
+    def set_channel_bus(self, channel, bus_id):
+        """Bus qui reçoit le canal MIDI channel (0..15) des moteurs de
+        banque ; None : mix général."""
+        table = list(self._channel_bus)
+        table[channel] = bus_id
+        self._channel_bus = tuple(table)
+
+    def channel_bus(self, channel):
+        return self._channel_bus[channel]
+
+    # -- voix --------------------------------------------------------------
+
+    def set_voice_bus(self, voice, bus_id):
+        """Bus d'une voix qui sonne (pris au bloc suivant)."""
+        if voice is not None:
+            voice.bus = bus_id
+
+    # -- mélange -----------------------------------------------------------
+
+    @staticmethod
+    def _bus_buffers(order, frames):
+        """Tampons des bus à zéro pour ce bloc ; {id: tampon}."""
+        out = {}
+        for bus in order:
+            if len(bus.buf) != frames:
+                bus.buf = np.zeros((frames, 2), dtype=np.float32)
+            else:
+                bus.buf.fill(0.0)
+            out[bus.bus_id] = bus.buf
+        return out
+
+    def _mix_buses(self, mix, order, bufs):
+        """Sources par bus et par canal, puis chaîne de chaque bus dans
+        l'ordre, ajouté à sa sortie (bus de groupe ou mix)."""
+        for bus in order:
+            for fn in bus.sources:
+                fn(bus.buf)
+        if self._channel_sources:
+            outs = [bufs.get(b) if b is not None else None for b in self._channel_bus]
+            for fn in self._channel_sources:
+                fn(mix, outs)
+        for bus in order:
+            buf = bufs.get(bus.bus_id)
+            if buf is None:
+                continue
+            chain = bus.chain
+            if chain is not None and not chain.silent():
+                chain.process(buf)
+            target = bufs.get(bus.output) if bus.output is not None else None
+            (mix if target is None else target)[:] += buf

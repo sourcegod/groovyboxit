@@ -23,6 +23,7 @@ import soundfile as sf
 import sounddevice as sd
 
 from audio.live_limiter import LiveLimiter
+from audio.mixer_buses import MixerBusesMixin
 
 
 # ---------------------------------------------------------------------------
@@ -57,7 +58,7 @@ class _Voice:
     Modifiable depuis le thread principal (GIL garantit l'atomicité float)."""
     __slots__ = ("data", "pos", "vol_l", "vol_r", "phase_incr",
                  "lfo_depth", "lfo_phase", "lfo_freq",
-                 "tgt_l", "tgt_r", "step_l", "step_r", "ramp")
+                 "tgt_l", "tgt_r", "step_l", "step_r", "ramp", "bus")
 
     def __init__(self, data: np.ndarray, vol_l: float, vol_r: float,
                  phase_incr: float = 1.0, lfo_depth: float = 0.0,
@@ -70,6 +71,7 @@ class _Voice:
         self.lfo_depth   = lfo_depth  # amplitude LFO (0=off) ; modifiable depuis thread principal
         self.lfo_phase   = 0.0        # phase LFO courante (radians)
         self.lfo_freq    = lfo_freq   # fréquence LFO en Hz
+        self.bus         = None       # bus de la piste (12b1) ; None : mix général
         _init_ramp(self)
 
 
@@ -138,7 +140,7 @@ class _LoopVoice:
     __slots__ = ("data", "pos", "ls", "le", "xf", "loop_len", "vol_l", "vol_r",
                  "releasing", "rel_pos", "rel_len", "phase_incr",
                  "lfo_depth", "lfo_phase", "lfo_freq",
-                 "tgt_l", "tgt_r", "step_l", "step_r", "ramp")
+                 "tgt_l", "tgt_r", "step_l", "step_r", "ramp", "bus")
 
     def __init__(self, data: np.ndarray, ls: int, le: int,
                  xf: int, vol_l: float, vol_r: float,
@@ -159,6 +161,7 @@ class _LoopVoice:
         self.lfo_depth  = lfo_depth  # amplitude LFO (0=off) ; modifiable depuis thread principal
         self.lfo_phase  = 0.0        # phase LFO courante (radians)
         self.lfo_freq   = lfo_freq   # fréquence LFO en Hz
+        self.bus        = None       # bus de la piste (12b1) ; None : mix général
         _init_ramp(self)
 
 
@@ -166,7 +169,7 @@ class _LoopVoice:
 # Mixer — mélange des voix, sans carte son
 # ---------------------------------------------------------------------------
 
-class Mixer:
+class Mixer(MixerBusesMixin):
     """
     Mélange polyphonique des voix, sans flux audio (Phase 8 étape 1b1,
     docs/DESIGN.md § Phase 8 étape 1a, W7) : sert tel quel au rendu hors
@@ -191,6 +194,9 @@ class Mixer:
     stop_sound(sound)
     set_master_volume(vol)            entier : % (0..200) ; réel : rapport (0..2)
     add_render_source(fn) / remove_render_source(fn)
+    set_bus, add_bus_source, add_channel_source, set_channel_bus
+                                      bus par piste et chaîne d'effets
+                                      (mixer_buses, Phase 9 étape 12b1)
     mix(out)                          → mélange de frames, sans écrêtage
     voice_count()
     """
@@ -214,6 +220,7 @@ class Mixer:
         # étape 17b1) : fn(mix) ajoute ses échantillons au mixage. Liste
         # remplacée en bloc (copie), lue sans verrou par mix().
         self._render_sources = ()
+        self._init_buses()                 # bus par piste (12b1)
 
     # ------------------------------------------------------------------
     # Mélange
@@ -225,12 +232,14 @@ class Mixer:
         écrêtage. Les voix avancent de frames échantillons."""
         frames = len(out)
         mix = np.zeros((frames, 2), dtype=np.float32)
+        order = self._bus_order                  # bus de ce bloc (12b1)
+        bufs = self._bus_buffers(order, frames) if order else {}
 
         with self._lock:
             # ── Voix one-shot (interpolation linéaire vectorisée) ──────
             alive = []
             for v in self._voices:
-                self._mix_voice(v, mix, frames)
+                self._mix_voice(v, bufs.get(v.bus, mix) if bufs else mix, frames)
                 if v.pos < len(v.data):
                     alive.append(v)
             self._voices = alive
@@ -238,7 +247,7 @@ class Mixer:
             # ── Voix bouclantes (FluidSynth-style) ────────────────────
             alive_lv = []
             for v in self._loop_voices:
-                self._mix_loop_voice(v, mix, frames)
+                self._mix_loop_voice(v, bufs.get(v.bus, mix) if bufs else mix, frames)
                 if not v.releasing or v.rel_pos < v.rel_len:
                     alive_lv.append(v)
             self._loop_voices = alive_lv
@@ -246,6 +255,8 @@ class Mixer:
         # ── Sources de rendu externes, hors du verrou des voix ─────────
         for fn in self._render_sources:
             fn(mix)
+        if order or self._channel_sources:      # sources des bus, chaînes, sorties
+            self._mix_buses(mix, order, bufs)
 
         np.multiply(mix, self._master_vol, out=out)
 
@@ -458,12 +469,13 @@ class Mixer:
     # ------------------------------------------------------------------
 
     def play(self, sound: SdSound, vol: float = 1.0, pan: int = 0,
-             phase_incr: float = 1.0, lfo_depth: float = 0.0):
+             phase_incr: float = 1.0, lfo_depth: float = 0.0, bus=None):
         """Lance la lecture d'un SdSound. Retourne la voix créée (_Voice ou _LoopVoice).
 
         phase_incr : vitesse de lecture (1.0=normal, 2^(1/12)≈1.0595 = +1 demi-ton).
         lfo_depth  : amplitude LFO vibrato (0=off, LFO_DEPTH_MAX=±0.5 st à 5 Hz).
         La voix retournée permet de modifier phase_incr/lfo_depth après coup.
+        bus        : bus de la piste (12b1) ; None ou bus absent : mix général.
         """
         if sound is None or len(sound.data) == 0:
             return None
@@ -476,6 +488,7 @@ class Mixer:
             else:
                 voice = _Voice(sound.data, vol_l, vol_r, phase_incr, lfo_depth)
                 self._voices.append(voice)
+            voice.bus = bus
         return voice
 
     # ------------------------------------------------------------------

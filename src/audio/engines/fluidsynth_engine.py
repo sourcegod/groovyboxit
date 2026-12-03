@@ -4,7 +4,9 @@
     Moteur de banque FluidSynth (SF2/SF3) lié par ctypes à libfluidsynth
     (Phase 7 étape 17b1, docs/DESIGN.md § 17a1 D2) : une seule instance
     fluid_synth, 16 canaux, sans pilote audio propre — le rendu est tiré
-    par le callback de SoundDeviceDriver (fluid_synth_write_float).
+    par le callback de SoundDeviceDriver (fluid_synth_process : une paire
+    stéréo par canal MIDI depuis la Phase 9 étape 12b1, chaque canal
+    pouvant aller au bus de sa piste).
 
     L'API de FluidSynth est protégée par son propre verrou
     (synth.threadsafe-api, actif par défaut) : pas de verrou ici.
@@ -61,6 +63,8 @@ def _declare(lib):
         "fluid_synth_write_float":       ([vp, c_int, vp, c_int, c_int,
                                            vp, c_int, c_int], c_int),
         "fluid_synth_get_active_voice_count": ([vp], c_int),
+        # sorties par canal MIDI (Phase 9 étape 12b1)
+        "fluid_synth_process":           ([vp, c_int, c_int, vp, c_int, vp], c_int),
     }
     for name, (args, res) in sigs.items():
         fn = getattr(lib, name)
@@ -116,6 +120,10 @@ class FluidSynthEngine(BankEngine):
         s = self._settings
         self._lib.fluid_settings_setnum(s, b"synth.sample-rate", float(samplerate))
         self._lib.fluid_settings_setnum(s, b"synth.gain", float(gain))
+        # Une paire stéréo par canal MIDI (Phase 9 étape 12b1, § 12a B1) :
+        # canal c → groupe c, rendu par fluid_synth_process (qui ajoute)
+        self._lib.fluid_settings_setint(s, b"synth.audio-channels", self.NUM_CHANNELS)
+        self._lib.fluid_settings_setint(s, b"synth.audio-groups", self.NUM_CHANNELS)
         self._lib.fluid_settings_setint(s, b"synth.midi-channels", self.NUM_CHANNELS)
         # Réverbération et chorus laissés à 0, comme l'export (§ 17a1, portée).
         self._lib.fluid_settings_setint(s, b"synth.reverb.active", 0)
@@ -129,7 +137,8 @@ class FluidSynthEngine(BankEngine):
             raise FluidSynthUnavailable("new_fluid_synth a échoué")
         self._sfont_ids = [None] * self.NUM_BANK_SLOTS
         self._paths     = [None] * self.NUM_BANK_SLOTS
-        self._buf       = np.zeros((0, 2), dtype=np.float32)
+        self._planar    = np.zeros((2 * self.NUM_CHANNELS, 0), dtype=np.float32)
+        self._ptrs      = None
 
     @property
     def gain(self):
@@ -228,14 +237,26 @@ class FluidSynthEngine(BankEngine):
 
     # -- rendu -----------------------------------------------------------
 
-    def render(self, out):
+    def render(self, out, outs=None):
+        """Seize paires stéréo (une par canal, fluid_synth_process) ; le canal
+        c va dans outs[c] s'il est donné, sinon dans out (Phase 9 étape
+        12b1). Tampons planaires alloués à la première taille de bloc."""
         frames = len(out)
-        if self._buf.shape[0] != frames:
-            self._buf = np.zeros((frames, 2), dtype=np.float32)
-        ptr = self._buf.ctypes.data
-        # Entrelacé : gauche à l'indice 0, droite à 1, pas de 2.
-        self._lib.fluid_synth_write_float(self._synth, frames, ptr, 0, 2, ptr, 1, 2)
-        out += self._buf
+        planar = self._planar
+        if planar.shape[1] != frames:
+            planar = self._planar = np.zeros((2 * self.NUM_CHANNELS, frames), dtype=np.float32)
+            self._ptrs = (ctypes.c_void_p * len(planar))(*[row.ctypes.data for row in planar])
+        else:
+            planar.fill(0.0)
+        self._lib.fluid_synth_process(self._synth, frames, 0, None, len(planar), self._ptrs)
+        if outs is None:
+            out[:, 0] += planar[0::2].sum(axis=0)
+            out[:, 1] += planar[1::2].sum(axis=0)
+            return
+        for c in range(self.NUM_CHANNELS):
+            target = outs[c] if outs[c] is not None else out
+            target[:, 0] += planar[2 * c]
+            target[:, 1] += planar[2 * c + 1]
 
     def render_copy(self):
         return FluidSynthEngine(self._samplerate, self.bank_select, self._gain)
@@ -260,12 +281,16 @@ class FluidSynthEngine(BankEngine):
 if __name__ == "__main__":
     # Essai à l'écoute : gamme de piano puis rythme de batterie au canal 10,
     # rendus par le callback de SoundDeviceDriver. Depuis src/ :
-    #   python3 -m audio.engines.fluidsynth_engine [fichier.sf2]
+    #   python3 -m audio.engines.fluidsynth_engine [fichier.sf2] [--bus]
+    # --bus (Phase 9 étape 12b1) : le canal 1 (piano) passe par un bus du
+    # Mixer avec Simple Delay et Chorus, le canal 10 (batterie) reste sec.
     import sys
     import time
     from audio.sound_device_driver import SoundDeviceDriver
 
-    path = sys.argv[1] if len(sys.argv) > 1 else "/usr/share/sounds/sf2/FluidR3_GM.sf2"
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    with_bus = "--bus" in sys.argv[1:]
+    path = args[0] if args else "/usr/share/sounds/sf2/FluidR3_GM.sf2"
     drv = SoundDeviceDriver()
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
     from app_config import AppConfig
@@ -276,7 +301,17 @@ if __name__ == "__main__":
     if not eng.load(0, path):
         sys.exit("Banque refusée")
     print(len(eng.presets(0)), "presets ; premiers :", eng.presets(0)[:3])
-    drv.add_render_source(eng.render)
+    if with_bus:
+        import effects
+        chain = effects.Chain(drv.samplerate, 2)
+        chain.load([{"name": "delay", "params": {"time_ms": 300, "feedback": 45, "mix": 40}},
+                    {"name": "chorus", "params": {"mix": 50, "depth_ms": 5}}])
+        drv.set_bus(0, chain=chain)
+        drv.set_channel_bus(0, 0)
+        drv.add_channel_source(eng.render)
+        print("Canal 1 → bus 0 : Simple Delay, Chorus ; canal 10 sans effet")
+    else:
+        drv.add_render_source(eng.render)
     eng.select(0, 0, 0, 0)                 # piano
     for note in (60, 62, 64, 65, 67, 69, 71, 72):
         eng.note_on(0, note, 100)
@@ -286,7 +321,8 @@ if __name__ == "__main__":
     for note in (36, 42, 38, 42) * 2:
         eng.note_on(9, note, 110)
         time.sleep(0.25)
-    time.sleep(1.0)
+    time.sleep(2.0 if with_bus else 1.0)
     drv.remove_render_source(eng.render)
+    drv.remove_channel_source(eng.render)
     eng.close()
     drv.close()
