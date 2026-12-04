@@ -19247,3 +19247,8 @@ les notes transposées d'un Kit en mode Clavier (pavé et contrôleur). Il
 manque un événement qui garde la pièce du Kit et sa hauteur (`ETYPE_KIT`
 n'a que la note du Kit) : lecture, éditeur MIDI, export et `.gvp` à
 prévoir.
+
+**12e1 — tests (2026-12-04).** `tests/test_track_buses.py`, 41 tests
+(12d1 à 12d3) : aucun défaut trouvé. Mutations : 30 détectées sur 30 ;
+deux survivaient d'abord (entrée monitorée aussi dans le mix général,
+chaînes non mises à jour sans monitoring), d'où deux tests de plus.
