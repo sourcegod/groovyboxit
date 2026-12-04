@@ -27,6 +27,10 @@
     enveloppe du limiteur calculés sur le mix (Gain), appliqués tels quels
     à chaque piste ; fichiers dans un sous-dossier du nom du fichier.
 
+    Effets (Phase 9 étape 12f1, § Phase 9 étape 12a B4) : chaque piste dont
+    la chaîne s'entend a son bus sur le Mixer du rendu, comme à l'écoute ;
+    la résonance attend la fin des échos (FX_FLOOR, Chain.memory).
+
     Prototype, cible C/C++ (moteur audio) : aucune dépendance à wx ;
     événements à un indice d'échantillon, rendu par blocs dans un tampon
     float32 (frames, 2) par Mixer.mix.
@@ -44,15 +48,19 @@ from dataclasses import dataclass
 import numpy as np
 import soundfile as sf
 
+import effects
+import track_effects
 from audio.sound_device_driver import Mixer
 from player import tape_events as te
 from rack import InstrumentType
 
 END_LOOP   = "loop"     # boucle exacte, résonance repliée (W1, W2)
 END_TAIL   = "tail"     # pattern + résonance jusqu'au silence (W1)
+END_CUT    = "cut"      # longueur exacte, résonance ni rendue ni repliée (préécoute, 12f1)
 
 SUBTYPES   = ("PCM_16", "PCM_24", "FLOAT")   # 16 bits (défaut), 24 bits, 32 bits flottant (W4)
 TAIL_MAX_S = 30.0       # plafond de la résonance (W7)
+FX_FLOOR   = 1e-4       # −80 dBFS : sous ce niveau, les queues d'effets sont finies (12f1)
 PEAK_DB    = -0.3       # seuil du limiteur et crête de la normalisation (W3, W10)
 LOOKAHEAD_S = 0.005     # anticipation du limiteur (W10)
 RELEASE_S   = 0.05      # constante de temps du retour du limiteur (W10)
@@ -100,7 +108,11 @@ class _Session:
     moteur de banque neuf et une file d'appels datés à l'échantillon."""
 
     def __init__(self, router, samplerate, master_volume, engines_from=None,
-                 status_cb=None, ignore=(False, False)):
+                 status_cb=None, ignore=(False, False), tracks=None):
+        self._tracks   = tracks      # pistes rendues (stems) ; None : toutes
+        self._fx       = {}          # piste → description appliquée à sa chaîne
+        self._chains   = {}          # piste → effects.Chain, posée sur son bus
+        self._chan_key = None        # canaux et slots de la table des canaux
         self.sr     = samplerate
         self.now    = 0
         self.queue  = []
@@ -124,9 +136,54 @@ class _Session:
         if engines_from is not None:
             self._adopt_engines(engines_from)
         if self.bank is not None:
-            self.mixer.add_render_source(self.bank.render)
+            self.mixer.add_channel_source(self.bank.render)     # 12f1
         if self.sfz is not None:
-            self.mixer.add_render_source(self.sfz.render)
+            self.mixer.add_channel_source(self.sfz.render)
+
+    def sync_buses(self):
+        """Bus et chaînes d'effets au niveau de l'état du routeur (début du
+        rendu, frontière d'un song, changement de canal), comme
+        EffectsMixin._sync_effects_chain à l'écoute. Une chaîne naît quand sa
+        piste a des effets audibles, sans fondu d'entrée. Sans aucun effet,
+        pas de bus : le rendu ne change pas."""
+        r = self.router
+        key = (tuple(r._track_cur_channels), tuple(r._track_slots), r.rack_mode)
+        moved, self._chan_key = key != self._chan_key, key
+        for t, fx in enumerate(r._track_effects):
+            chain = self._chains.get(t)
+            if self._fx.get(t) is fx and (chain is not None or not moved):
+                continue
+            self._fx[t] = fx
+            try:
+                if chain is not None:
+                    track_effects.sync_chain(chain, fx)
+                elif fx["effects"] and track_effects.heard(fx) and self._needs_chain(t):
+                    chain = effects.Chain(self.sr, 2)
+                    chain.load(fx["effects"])
+                    self._chains[t] = chain
+                    self.mixer.set_bus(t, chain=chain)
+            except (ValueError, KeyError):           # fichier abîmé : sans effet, comme
+                if chain is not None:                # à l'écoute
+                    chain.load([])
+        if moved:
+            for c in range(16):
+                self.mixer.set_channel_bus(c, r.channel_owner(c))
+
+    def _needs_chain(self, t):
+        """Stem : seulement les chaînes des pistes rendues, et celle d'une
+        piste dont le canal de banque est partagé avec l'une d'elles (B2)."""
+        if self._tracks is None or t in self._tracks:
+            return True
+        r = self.router
+        shared = r.channel_tracks(r._track_cur_channels[t])
+        return t in shared and any(u in self._tracks for u in shared)
+
+    def fx_memory(self):
+        """Échantillons de silence après lesquels les effets ont fini ; 0 sans
+        effet."""
+        if not self._chains:
+            return 0
+        return 1 + round(max(c.memory() for c in self._chains.values()) * self.sr)
 
     def _adopt_engines(self, other):
         """Reprend les moteurs de synthé d'une autre session (ceux chargés au
@@ -182,12 +239,16 @@ class _Session:
 
     def close(self):
         self.mixer.stop_all()
+        for t, chain in self._chains.items():
+            self.mixer.remove_bus(t)
+            chain.close()
+        self._chains = {}
         if self.bank is not None:
-            self.mixer.remove_render_source(self.bank.render)
+            self.mixer.remove_channel_source(self.bank.render)
             self.bank.close()
             self.bank = None
         if self.sfz is not None:
-            self.mixer.remove_render_source(self.sfz.render)
+            self.mixer.remove_channel_source(self.sfz.render)
             self.sfz.close()
             self.sfz = None
 
@@ -227,6 +288,7 @@ class _PatternState:
         router._track_midi_ins[:]  = p._track_midi_ins
         router._track_kinds[:]     = p._track_kinds         # 14b1
         router._track_audio_ins[:] = p._track_audio_ins
+        router._track_effects[:]   = p._track_effects       # Phase 9 étape 12f1
         router.rack_mode          = p._rack_mode     # Phase 8 étape 5b1, M13
         router.set_playback_kb(p._kb_scale, p._kb_root_midi)
         if load:
@@ -385,14 +447,25 @@ def _run(session, start, timeline, master_pan, length, passes,
     pos, next_report = 0, 0
     session.now = 0
     session.fire_due()
+    idle_from = None                  # plus aucune voix depuis cet échantillon
     while True:
+        session.sync_buses()
         if pos >= total:
             if not tail:
                 break
-            if not session.queue and session.voices() == 0:
+            if session.queue or session.voices():
+                idle_from = None
+            elif idle_from is None:
+                idle_from = pos
+            quiet = session.fx_memory()
+            if idle_from is not None and (
+                    not quiet or pos - idle_from >= quiet
+                    and not np.any(np.abs(out[max(0, pos - quiet):pos]) > FX_FLOOR)):
                 # Les voix s'éteignent en cours de bloc : la résonance finit
                 # au dernier échantillon non nul, pas à la fin du bloc
-                rest = np.flatnonzero(np.any(out[total:pos] != 0.0, axis=1))
+                # (avec des effets : au dernier au-dessus de FX_FLOOR)
+                floor = FX_FLOOR if quiet else 0.0
+                rest = np.flatnonzero(np.any(np.abs(out[total:pos]) > floor, axis=1))
                 pos = total + (int(rest[-1]) + 1 if len(rest) else 0)
                 break
             if pos >= total + tail_mx:
@@ -460,7 +533,8 @@ def render_pattern(pattern, tempo_map, router, voice_manager, *, end=END_LOOP,
     return _render(router, lambda r: r.chase(tape, chase_pos), timeline, length,
                    end=end, master_pan=master_pan, master_volume=master_volume,
                    samplerate=samplerate, progress=progress, cancelled=cancelled,
-                   status_cb=status_cb, ignore=(not use_mutes, not use_solos))
+                   status_cb=status_cb, ignore=(not use_mutes, not use_solos),
+                   tracks=tracks)
 
 
 def render_song(segments, router, voice_manager, *, end=END_TAIL,
@@ -503,11 +577,13 @@ def render_song(segments, router, voice_manager, *, end=END_TAIL,
     return _render(router, lambda r: None, timeline, length,
                    end=end, master_pan=master_pan, master_volume=master_volume,
                    samplerate=samplerate, progress=progress, cancelled=cancelled,
-                   status_cb=status_cb, ignore=(not use_mutes, not use_solos))
+                   status_cb=status_cb, ignore=(not use_mutes, not use_solos),
+                   tracks=tracks)
 
 
 def _render(router, start, timeline, length, *, end, master_pan, master_volume,
-            samplerate, progress, cancelled, status_cb, ignore=(False, False)):
+            samplerate, progress, cancelled, status_cb, ignore=(False, False),
+            tracks=None):
     """Passage à blanc, puis passage simple + résonance (END_TAIL, et
     mesure de T), puis au besoin les passages du régime établi (END_LOOP,
     W2). start(routeur) prépare chaque copie du routeur ; timeline :
@@ -516,19 +592,21 @@ def _render(router, start, timeline, length, *, end, master_pan, master_volume,
     try:
         _dry_pass(dry, lambda: start(dry.router), timeline, master_pan)
         # Passage simple + résonance : fichier END_TAIL, mesure de T (W2)
-        single = _Session(router, samplerate, master_volume, engines_from=dry, ignore=ignore)
+        single = _Session(router, samplerate, master_volume, engines_from=dry, ignore=ignore,
+                          tracks=tracks)
         try:
-            span = 1.0 if end == END_TAIL else 1.0 / 3.0
+            span = 1.0 / 3.0 if end == END_LOOP else 1.0
             data, tail, cut = _run(single, lambda: start(single.router), timeline,
-                                   master_pan, length, 1, True, progress, cancelled,
+                                   master_pan, length, 1, end != END_CUT, progress, cancelled,
                                    0.0, span)
         finally:
             single.close()
-        if end == END_TAIL:
+        if end != END_LOOP:
             result = RenderResult(data, samplerate, length, tail, cut, 1)
         else:
             passes = 1 + max(1, math.ceil(tail / length))
-            loop = _Session(router, samplerate, master_volume, engines_from=dry, ignore=ignore)
+            loop = _Session(router, samplerate, master_volume, engines_from=dry,
+                            ignore=ignore, tracks=tracks)
             try:
                 data, _, _ = _run(loop, lambda: start(loop.router), timeline,
                                   master_pan, length, passes, False, progress, cancelled,

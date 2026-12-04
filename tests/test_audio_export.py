@@ -489,7 +489,7 @@ class FakeBank(BankEngine):
     def active_voices(self):
         return len(self.held) + (1 if self.release > 0 else 0)
 
-    def render(self, out):
+    def render(self, out, outs=None):      # sorties par canal (12f1)
         if self.held:
             out += 0.1
         elif self.release > 0:

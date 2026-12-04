@@ -90,3 +90,8 @@ def reset(state):
 
 def close(state):
     pass
+
+
+def memory(params):
+    """Secondes (un écho revient après « temps ») : voir EffectType."""
+    return params["time_ms"] / 1000.0

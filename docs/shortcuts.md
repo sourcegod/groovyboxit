@@ -445,7 +445,8 @@ Shift+Retour arrière  Volume de la piste à 100 et Pan à 0 (depuis la liste de
                  Chaque piste du pattern a sa chaîne d'effets en série
                  (sauvegardée dans le projet), entendue sur tout ce qu'elle
                  joue : clips audio, Kit, Wave, banque FluidSynth ou SFZ, et
-                 son entrée monitorée (F8). Le volume et le pan de la piste
+                 son entrée monitorée (F8) ; l'export audio et ses pistes
+                 séparées les font entendre aussi. Le volume et le pan de la piste
                  agissent avant les effets. Deux pistes de banque sur le même
                  canal MIDI : la chaîne de la première s'applique au canal
                  (Paramètres des effets le dit). Effets : Amplifier, Simple

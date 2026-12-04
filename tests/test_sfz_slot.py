@@ -525,12 +525,12 @@ def test_wav_session_copies_sfz_engine_and_closes_it():
     session = ax._Session(router, Mixer.SAMPLERATE, 1.0)
     copy = session.sfz
     assert sfz.copies == [copy] and session.router.sfz_engine is copy
-    assert copy.render in session.mixer._render_sources
+    assert copy.render in session.mixer._channel_sources
     copy.voices = 3
     assert session.voices() == 3
     session.close()
     assert copy.closed and session.sfz is None and not sfz.closed
-    assert copy.render not in session.mixer._render_sources
+    assert copy.render not in session.mixer._channel_sources
 
 
 def _midi_window(rack, router):

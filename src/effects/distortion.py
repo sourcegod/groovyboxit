@@ -95,3 +95,8 @@ def reset(state):
 
 def close(state):
     pass
+
+
+def memory(params):
+    """Secondes (filtre de tonalité) : voir EffectType."""
+    return 0.01

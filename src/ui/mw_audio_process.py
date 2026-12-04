@@ -219,7 +219,7 @@ class AudioPreview:
             return np.zeros((n, 2), np.float32)
         res = audio_export.render_pattern(
             p._pattern, p.tempo_map(), w._router, p.voice_manager,
-            end=audio_export.END_TAIL, master_pan=p.pan, master_volume=1.0,
+            end=audio_export.END_CUT, master_pan=p.pan, master_volume=1.0,
             samplerate=self._driver().samplerate, window=window, tracks=set(tracks),
             tape=tape, clips_under_way=True)
         data = res.data[:n]

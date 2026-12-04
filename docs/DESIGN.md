@@ -19252,3 +19252,21 @@ prévoir.
 (12d1 à 12d3) : aucun défaut trouvé. Mutations : 30 détectées sur 30 ;
 deux survivaient d'abord (entrée monitorée aussi dans le mix général,
 chaînes non mises à jour sans monitoring), d'où deux tests de plus.
+
+**12f1 — export avec les effets (2026-12-04).** `_Session.sync_buses`
+(`audio_export.py`) : un bus par piste dont la chaîne s'entend, sur le
+Mixer du rendu ; mis à jour aux frontières d'un song
+(`_PatternState.apply`, `song.frozen_pattern` copient `_track_effects`)
+et aux changements de canal ; FluidSynth et sfizz en sources par canal.
+Chaîne chargée sans fondu d'entrée ; sans effet audible, aucun bus : même
+fichier qu'avant, à l'échantillon près. Stem : seules les chaînes des
+pistes rendues (et d'une piste qui partage leur canal).
+Résonance : un écho peut revenir après un silence ; chaque effet dit sa
+mémoire (`memory(params)`, 2 s pour un effet externe), le rendu attend
+cette durée sans voix et sous −80 dBFS, plafond de 30 s inchangé.
+Préécoute des Traitements : `END_CUT`, la résonance qu'elle coupait n'est
+plus rendue. Limite connue : en boucle, un Chorus ne retombe pas
+exactement sur sa phase de départ (LFO indépendant de la longueur).
+Essai en vraie fenêtre sous écran virtuel : Delay de 2 s, échos à leur
+place et à leur niveau, Bypass et chaîne retirée = fichier sec, stem =
+mix. Faux moteurs de deux fichiers de tests adaptés.

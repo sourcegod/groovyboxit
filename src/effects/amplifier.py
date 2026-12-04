@@ -63,3 +63,8 @@ def reset(state):
 
 def close(state):
     pass
+
+
+def memory(params):
+    """Secondes (sans mémoire) : voir EffectType."""
+    return 0.0

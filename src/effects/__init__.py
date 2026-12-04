@@ -64,6 +64,7 @@ __all__ = ["EffectType", "register", "unregister", "names", "get", "label_of",
            "KINDS"]
 
 KINDS = ("audio", "midi")
+MEMORY_S = 2.0                  # effet externe sans memory()
 FADE_MS = 10.0                  # fondu des bascules de bypass et de l'ajout
 
 
@@ -71,12 +72,16 @@ class EffectType:
     """Type d'effet : nom, libellé, genre, description des paramètres et
     fonctions open / process / set_param / reset / close. set_param absent :
     l'effet est rouvert avec les nouveaux paramètres (mémoires perdues) ;
-    reset absent : rouvert aussi ; close absent : rien."""
+    reset absent : rouvert aussi ; close absent : rien. memory(params) ->
+    secondes (Phase 9 étape 12f1) : le plus long silence possible entre ce
+    qui entre et ce qui en ressort (temps d'un Delay) ; un rendu attend
+    cette durée de silence avant de croire les queues finies ; absent :
+    MEMORY_S."""
     __slots__ = ("name", "label", "kind", "params", "open", "process",
-                 "set_param", "reset", "close")
+                 "set_param", "reset", "close", "memory")
 
     def __init__(self, name, label, kind, params, open, process,
-                 set_param=None, reset=None, close=None):
+                 set_param=None, reset=None, close=None, memory=None):
         if kind not in KINDS:
             raise ValueError("%s : genre d'effet inconnu : %r" % (name, kind))
         if not callable(open) or not callable(process):
@@ -85,13 +90,14 @@ class EffectType:
         self.params = [dict(p) for p in params]
         self.open, self.process = open, process
         self.set_param, self.reset, self.close = set_param, reset, close
+        self.memory = memory
 
     @classmethod
     def from_module(cls, m):
         """Type d'un module d'effet interne (NAME, LABEL, KIND, PARAMS et
         les cinq fonctions)."""
         return cls(m.NAME, m.LABEL, m.KIND, m.PARAMS, m.open, m.process,
-                   m.set_param, m.reset, m.close)
+                   m.set_param, m.reset, m.close, getattr(m, "memory", None))
 
 
 _BUILTIN = (amplifier, delay, distortion, chorus)      # ordre du menu
@@ -318,6 +324,12 @@ class Chain:
             if slot.etype is not None and slot.etype.close is not None:
                 slot.etype.close(slot.state)
             slot.state = None
+
+    def memory(self):
+        """Secondes de silence après lesquelles plus rien ne peut ressortir
+        de la chaîne (somme des effets en série, Phase 9 étape 12f1)."""
+        return sum(MEMORY_S if s.etype.memory is None else float(s.etype.memory(s.params))
+                   for s in self._slots if s.etype is not None)
 
     def silent(self):
         """Vrai si rien ne s'entend (chaîne vide ou contournée)."""

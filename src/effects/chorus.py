@@ -112,3 +112,8 @@ def reset(state):
 
 def close(state):
     pass
+
+
+def memory(params):
+    """Secondes (retard le plus long) : voir EffectType."""
+    return (params["delay_ms"] + params["depth_ms"]) / 1000.0

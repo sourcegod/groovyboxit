@@ -1425,6 +1425,14 @@ volume général ne sont pas concernés.
   bus de la piste courante (posé par `_sync_effects_chain` et `_play`) ;
   métronome : `voice_bus(MASTER)`, mix général, jamais d'effets.
   Volume et pan avant les effets (Pré-Fader).
+- **Export avec les effets** (Phase 9 étape 12f1) : le rendu hors temps
+  réel (`audio_export._Session.sync_buses`) a les mêmes bus et chaînes que
+  l'écoute — pattern, song (effets de chaque pattern à sa frontière),
+  stems, préécoute des Traitements ; Bypass F9 et chaînes retirées : fichier
+  identique au rendu sans effet. Fin « résonance » : jusqu'au dernier écho
+  au-dessus de −80 dBFS, 30 s au plus (`EffectType.memory`, `Chain.memory` :
+  silence à attendre avant de croire les échos finis) ; fin « boucle » :
+  échos repliés dans la boucle. `END_CUT` : longueur exacte (préécoute).
 - **Menu Effets** (fenêtre principale) : Audio > Amplifier, Simple Delay,
   Distortion, Chorus (ajout à la fin de la chaîne de la piste courante,
   Undo ; la remarque « entendu seulement sur l'entrée monitorée pour
