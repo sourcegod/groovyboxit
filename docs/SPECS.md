@@ -223,6 +223,7 @@ groovyboxit/
     ├── test_event_filter_dialog.py
     ├── test_exclusive_mute_solo.py
     ├── test_explorer_actions.py
+    ├── test_export_effects.py
     ├── test_explorer_dialog.py
     ├── test_fluidsynth_engine.py
     ├── test_gm_program.py
@@ -3121,6 +3122,7 @@ Cette table et l'arborescence plus haut doivent lister chaque `tests/test_*.py` 
 | `test_event_filter_dialog.py` | EventFilterDialog : critères, types (dont CC/Program Change) et "à venir", Tab order, on_action (51 tests) |
 | `test_exclusive_mute_solo.py` | Mute / Solo exclusifs et F5 (Phase 8 étape 6e1) : F4 / F3 (solo ou mute de la piste courante seule, notes coupées avant, Undo, annonce, passage d'un mode à l'autre, refusé pendant l'enregistrement), navigation (le mode suit, Undo groupé en moins d'une seconde, notes coupées, sans mode rien, même piste rien), second F3 / F4 (état d'avant rétabli, même après changement de mode, Undo dans les deux sens), drapeaux réels (écoute), X / S / Shift+X / Shift+S pendant un mode, X de l'éditeur MIDI, F5 (tout retiré, mode quitté, Undo s'il y a lieu), touches F3 / F4 / F5 par le KeyManager, F4 avec modificateur sans effet ; Undo du premier F3 / F4 puis la touche réactive le mode, Undo de la sortie puis la touche quitte de nouveau, Undo du passage d'un mode à l'autre, Rétablir (Phase 8 étape 18c4) (32 tests) |
 | `test_explorer_actions.py` | Actions explorer : Preset, Kit, Patch, Sound (OK + annulation) |
+| `test_export_effects.py` | Export audio avec les effets des pistes (Phase 9 étape 12g1, tests de 12f1), sur des impulsions : effet de la piste seule, sans fondu d'entrée ; Bypass, chaîne retirée ou abîmée = fichier sans effet à l'identique ; routeur de l'écoute intact, aucun bus sans effet ; résonance (échos tardifs, en série, −80 dBFS, plafond), boucle repliée, END_CUT ; pistes séparées (somme = mix, chaînes utiles seulement), song (effets de chaque pattern, écho à la frontière) ; canal de banque vers son bus, partagé, changé ; mémoire des effets ; préécoute des Traitements (25 tests) |
 | `test_explorer_dialog.py` | ExplorerDialog : ITEMS, sélection, double-clic |
 | `test_fluidsynth_engine.py` | Moteur de banque : BankEngine (GS/MMA), FluidSynthEngine sur FluidR3_GM (TimGM6mb en repli : emplacements, presets, canaux, rendu), branchement MainWindow ; sautés sans libfluidsynth |
 | `test_gm_program.py` | Program Change par slot : guess_gm_program, gm_program, export au tick 0, propriétés de piste (aperçu, Annuler, Undo, transposition et gain GM) |

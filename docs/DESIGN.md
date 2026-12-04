@@ -19270,3 +19270,7 @@ exactement sur sa phase de départ (LFO indépendant de la longueur).
 Essai en vraie fenêtre sous écran virtuel : Delay de 2 s, échos à leur
 place et à leur niveau, Bypass et chaîne retirée = fichier sec, stem =
 mix. Faux moteurs de deux fichiers de tests adaptés.
+
+**12g1 — tests (2026-12-04).** `tests/test_export_effects.py`, 25 tests
+sur des impulsions (place et niveau de chaque écho) : aucun défaut trouvé
+dans 12f1. Mutations : 21 détectées sur 21.
