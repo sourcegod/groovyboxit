@@ -290,9 +290,33 @@ class MidiHandler:
         if win._input_mode == "keyboard" and slot.plays_notes \
                 and win._router.synth_ready():
             self._handle_keyboard_note_on(note, velocity, channel)
+        elif win._input_mode == "keyboard" and slot.type == InstrumentType.KIT \
+                and not (win._player.recording or win._player.erasing):
+            self._handle_kit_pitched_note_on(note, velocity)
         else:
             pad_idx = self._midi_to_pad(note)
             self._handle_pad_note_on(note, velocity, slot, pad_idx, channel)
+
+    def _handle_kit_pitched_note_on(self, note, velocity):
+        """Kit en mode Clavier : le dernier pad joué, transposé à la note du
+        contrôleur, comme au pavé (Phase 9 étape 12d3, demande de
+        l'utilisateur), Note Repeat compris. Pas pendant l'enregistrement ni
+        l'effacement : une piste de Kit ne garde que les notes du Kit."""
+        win    = self._win
+        offset = win._kb_root_midi - win.KB_INPUT_BASE
+        midi   = max(0, min(127, note + offset))
+
+        def play(_pad=None):
+            win._play_kit_pitched(None, midi=midi, velocity=velocity)
+        play()
+        if win._note_repeat:
+            win._nr_cancel_release()
+            win._nr_active_key = None
+            win._nr_midi_note  = note
+            win._player.start_note_repeat(win._nr_rate_idx, lambda: 0, play_cb=play,
+                                          record_cb=lambda: None)
+            win._show_status(f"NR Keyboard: {midi_to_note_name(midi)}"
+                             f" @ {Pattern.QUANT_LIST[win._nr_rate_idx]}")
 
     def _handle_keyboard_note_on(self, note, velocity, channel=0):
         win        = self._win
@@ -318,20 +342,26 @@ class MidiHandler:
             pan = win._player._mix_pan(v.pan)
             self._live_play(note, transposed, vol_factor, pan)
             win._router.kb_last_midi = transposed
-            if win._player.recording and 0 <= play_idx < win.ROWS:
-                bar_idx, step_idx = win._player.record_hit(play_idx, velocity, channel=channel)
-                if bar_idx == 0 and step_idx < win.COLS:
-                    win._cells[play_idx][step_idx].SetValue(True)
+            dur = max(50, v.duration_ms)
+
+            def record():
+                """Note exacte du coup (12d3) : la case de grille de play_idx
+                donnait une autre octave, ou rien au-dessus de la 16e note."""
+                win._player.record_patch_note(transposed, velocity, dur, channel=channel)
+            if win._player.recording:
+                record()
             win._nr_cancel_release()
             win._nr_active_key = None
             win._nr_midi_note  = note
-            safe_idx = max(0, play_idx)
-            _t, _vf, _p = transposed, vol_factor, pan
+            # coups répétés de la durée de la note du pad, comme au pavé
+            # (Phase 9 étape 12d3, essai : sans durée, la note tenue couvrait
+            # les coups suivants) ; record_cb : une note, pas un pad — au-dessus
+            # de la 16e note de la gamme, le lecteur cherchait un pad absent
             router = win._router
-            def _nr_kb_play(_pad, t=_t, vf=_vf, p=_p):
-                router.synth.play(t, vf, p, 0)
+            def _nr_kb_play(_pad, t=transposed, vf=vol_factor, p=pan, d=dur):
+                router.synth.play(t, vf, p, d)
             win._player.start_note_repeat(
-                win._nr_rate_idx, lambda s=safe_idx: s, play_cb=_nr_kb_play
+                win._nr_rate_idx, lambda: 0, play_cb=_nr_kb_play, record_cb=record
             )
             win._show_status(
                 f"NR Keyboard: {midi_to_note_name(transposed)}"

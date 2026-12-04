@@ -67,6 +67,7 @@ class DrumPlayer(TransportMixin, PositionMixin, PlaybackLoopMixin, LivePlayMixin
         self._nr_quant_idx       = 7
         self._nr_get_pad         = None
         self._nr_play_cb         = None   # callback(pad_idx) optionnel pour le NR (ex. Synth)
+        self._nr_record_cb       = None   # NR d'une note (mode Clavier) : l'enregistre (12d3)
         self._note_repeat_active = False
         self.recording            = False
         self.replace_recording    = False

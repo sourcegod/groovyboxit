@@ -248,7 +248,12 @@ class PlaybackLoopMixin:
                 self._on_audio_clip_cb(*evt_data)
         elif track_or_type == self.NR_EVENT:
             pad = self._nr_get_pad() if self._nr_get_pad else self.last_played_pad
-            if pad is not None and self.voice_manager.is_audible(pad):
+            play_cb, record_cb = self._nr_play_cb, self._nr_record_cb
+            if play_cb and record_cb:                  # une note, mode Clavier (12d3)
+                play_cb(pad)
+                if self.recording:
+                    record_cb()
+            elif pad is not None and self.voice_manager.is_audible(pad):
                 if self._nr_play_cb:
                     self._nr_play_cb(pad)
                 else:

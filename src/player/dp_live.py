@@ -13,10 +13,15 @@ class LivePlayMixin:
 
     #--------------------------------------------------------------------------
 
-    def start_note_repeat(self, quant_idx, get_pad_func=None, play_cb=None):
+    def start_note_repeat(self, quant_idx, get_pad_func=None, play_cb=None, record_cb=None):
+        """record_cb (Phase 9 étape 12d3) : Note Repeat d'une note et non d'un
+        pad (mode Clavier) — chaque coup est joué par play_cb sans regarder le
+        Mute / Solo d'un pad, et record_cb() l'enregistre (la case du pad
+        donnerait une autre note)."""
         self._nr_quant_idx       = quant_idx
         self._nr_get_pad         = get_pad_func or (lambda: self.last_played_pad)
         self._nr_play_cb         = play_cb
+        self._nr_record_cb       = record_cb
         self._note_repeat_active = True
         if not (self._play_thread and self._play_thread.is_alive()):
             self.start_thread()
@@ -28,6 +33,7 @@ class LivePlayMixin:
     def stop_note_repeat(self):
         self._note_repeat_active = False
         self._nr_play_cb         = None
+        self._nr_record_cb       = None
         if not (self.playing or self.clicking):
             self.stop_thread()
         else:

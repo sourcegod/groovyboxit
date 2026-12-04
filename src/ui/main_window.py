@@ -813,6 +813,28 @@ class MainWindow(PatternMixin, SongMixin, ProjectMixin, TrackMixin, PadMixin,
             return
         self._play(idx)
 
+    def _play_kb_note(self, i):
+        """Note i du clavier du pavé (mode Clavier) : la note au synthé du slot
+        s'il joue des notes (rend son numéro MIDI), sinon la note du Kit
+        transposée (rend None). Premier coup et coups répétés de Note Repeat
+        en mode Clavier (Phase 9 étape 12d3 ; appelé aussi par le fil du
+        lecteur)."""
+        driver = getattr(self, "_audio_driver", None)
+        if driver is not None and hasattr(driver, "live_bus"):
+            driver.live_bus = self._player._cur_track
+        slot = self._rack.get_slot(self._cur_slot)
+        router = self._router
+        if not slot.plays_notes:
+            self._play_kit_pitched(i)
+            return None
+        if not router.synth_ready() or i >= len(router.kb_notes_input):
+            return None
+        midi = router.kb_notes_input[i]
+        v = self._player.voice_manager.get_voice(i)
+        router.synth.play(midi, v.volume / 100.0, v.pan, v.duration_ms)
+        router.kb_last_midi = midi
+        return midi
+
     def _nr_arm_release(self):
         if self._nr_release_timer:
             self._nr_release_timer.cancel()

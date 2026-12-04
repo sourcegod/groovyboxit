@@ -8,6 +8,45 @@ from rack import InstrumentType
 class NumpadHandler:
     """Mixin KeyManager — pavé numérique (pads, keyboard, Note Repeat)."""
 
+    def _kb_note_repeat(self, key, note_idx):
+        """Note Repeat au pavé en mode Clavier (Phase 9 étape 12d3, essai de
+        12d2 : la touche ne jouait qu'une note) : comme en mode Pad — touche
+        tenue, la note se répète au pas de Note Repeat ; la même touche
+        rappuyée après le relâchement arrête. Premier coup et coups répétés
+        joués par MainWindow._play_kb_note (note du synthé, ou note du Kit
+        transposée sur un Kit)."""
+        win = self._win
+        if key == win._nr_active_key:
+            win._nr_arm_release()
+            return
+        if win._player._note_repeat_active \
+                and win._nr_active_key is None and key == win._nr_prev_key:
+            win._nr_cancel_release()
+            win._nr_prev_key = None
+            win._player.stop_note_repeat()
+            mode = "Ternaire" if win._nr_ternary else "Binaire"
+            win._show_status(
+                f"Note Repeat: ON — {mode} — {Pattern.QUANT_LIST[win._nr_rate_idx]}"
+            )
+            return
+        win._nr_cancel_release()
+        win._nr_active_key = key
+        win._nr_prev_key   = key
+        win._nr_arm_release()
+        midi = win._play_kb_note(note_idx)
+        dur  = win._player.voice_manager.get_voice(note_idx).duration_ms
+
+        def record():                 # Kit transposé : rien, comme hors Note Repeat
+            if midi is not None:
+                win._player.record_patch_note(midi, 100, dur)
+        if win._player.recording:
+            record()
+        win._player.start_note_repeat(win._nr_rate_idx, lambda i=note_idx: i,
+                                      play_cb=lambda _pad, i=note_idx: win._play_kb_note(i),
+                                      record_cb=record)
+        name = midi_to_note_name(midi) if midi is not None else f"note {note_idx + 1}"
+        win._show_status(f"NR: {name} @ {Pattern.QUANT_LIST[win._nr_rate_idx]}")
+
     def _handle_numpad(self, event, ctx):
         win   = self._win
         key   = ctx.key
@@ -19,7 +58,10 @@ class NumpadHandler:
             if win._input_mode == "keyboard":
                 note_idx = key - wx.WXK_NUMPAD1
                 cur_slot = win._rack.get_slot(win._cur_slot)
-                if note_idx < len(win._router.kb_notes_input) \
+                if win._note_repeat and not win._player.erasing \
+                        and note_idx < len(win._router.kb_notes_input):
+                    self._kb_note_repeat(key, note_idx)      # Phase 9 étape 12d3
+                elif note_idx < len(win._router.kb_notes_input) \
                         and cur_slot.plays_notes:
                     midi = win._router.kb_notes_input[note_idx]
                     if win._player.erasing:

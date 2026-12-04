@@ -209,7 +209,10 @@ NumPad 9         Effacer l'événement le plus proche sur le dernier pad
 V / NumPad 0     Sortir du mode Erase
 
 --- Note Repeat (mode Q actif) ---
-NumPad 1-8       Jouer le pad + lancer le repeat (re-presser pour stopper)
+NumPad 1-8       Jouer le pad + lancer le repeat (re-presser pour stopper) ;
+                 en mode Pad sur un instrument qui joue des notes, la note du
+                 pad ; en mode Clavier, la note du clavier (synthé, ou Kit
+                 transposé : dernier pad joué), aussi au contrôleur MIDI
 1-8 (clavier)   Choisir le taux binaire : 1/1, 1/2, 1/4, 1/8, 1/16, 1/32, 1/64, 1/128
 9 (clavier)      Basculer binaire ↔ ternaire
 1-6 (ternaire)   Choisir le taux ternaire : 1/3, 1/6, 1/12, 1/24, 1/48, 1/96

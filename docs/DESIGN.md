@@ -19211,3 +19211,39 @@ une piste de synthé, où un pad hors Note Repeat joue la note du synthé
 `MainWindow._play_pad(idx)` reprend le jeu d'un pad hors Note Repeat
 (note du synthé, durée du pad puis arrêt, sinon `_play`), employé pour le
 premier coup et comme `play_cb` des coups répétés.
+
+**12d3 — Note Repeat au pavé en mode Clavier (2026-12-03, essai de
+12d2).** La touche du pavé en mode Clavier ne passait pas par Note
+Repeat (une seule note), alors que le contrôleur MIDI répète déjà en mode
+Clavier. `NumpadHandler._kb_note_repeat` (même logique de touche tenue,
+relâchement et arrêt que le mode Pad) et `MainWindow._play_kb_note(i)`
+(note du synthé du slot, ou `_play_kit_pitched` sur un Kit ; bus du jeu
+en direct posé) : premier coup, enregistrement de la note (comme hors
+Note Repeat) et `play_cb` des coups répétés. Aide F1 (Note Repeat).
+Retour de l'essai (12d3) : au contrôleur MIDI en mode Clavier, Note Repeat
+ne faisait entendre que quelques coups — chaque coup répété était lancé
+sans durée (`synth.play(…, 0)`), la note tenue couvrait les suivants.
+`MidiHandler` : coups répétés de la durée de la note du pad (au moins
+50 ms), comme au pavé.
+Troisième retour (12d3) :
+- Note Repeat au contrôleur muet dans l'aigu : la place de la note dans la
+  gamme (25 notes) servait de pad au lecteur, qui en a 16 ; au-delà,
+  `VoiceManager.is_audible` échouait. `start_note_repeat(…, record_cb)` :
+  Note Repeat d'une note, sans pad — joué par `play_cb` sans Mute / Solo
+  de pad, enregistré par `record_cb` à sa note exacte (`ETYPE_PATCH`, au
+  pavé comme au contrôleur ; avant, une case de grille, parfois d'une
+  autre octave) ;
+- Kit au contrôleur en mode Clavier : dernier pad joué, transposé, comme
+  au pavé (`_handle_kit_pitched_note_on`, Note Repeat compris) ; pas
+  pendant l'enregistrement ni l'effacement, où les touches gardent les
+  sons du Kit (une piste de Kit n'enregistre pas de transposition) ;
+- « quitter Note Repeat quitte le mode Clavier » : le mode ne changeait
+  pas, mais au Kit le contrôleur changeait le « dernier pad joué » ;
+  l'appui suivant au pavé rechargeait ce pad et le jouait sans le
+  transposer. Réglé par le point précédent ; à confirmer à l'essai.
+Essai de l'utilisateur concluant (aigu, Kit transposé au contrôleur, mode
+Clavier gardé, notes enregistrées). Chantier futur demandé : enregistrer
+les notes transposées d'un Kit en mode Clavier (pavé et contrôleur). Il
+manque un événement qui garde la pièce du Kit et sa hauteur (`ETYPE_KIT`
+n'a que la note du Kit) : lecture, éditeur MIDI, export et `.gvp` à
+prévoir.

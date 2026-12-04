@@ -471,10 +471,15 @@ class PadMixin:
         self._solo_btns[pad_idx].SetValue(soloed)
         self._show_status(f"Pad {pad_idx + 1}: Solo {'On' if soloed else 'Off'}")
 
-    def _play_kit_pitched(self, note_idx):
+    def _play_kit_pitched(self, note_idx, midi=None, velocity=100):
+        """Dernier pad joué, transposé : note note_idx du pavé, ou note midi
+        du contrôleur (Phase 9 étape 12d3)."""
         last    = self._player.last_played_pad
         pad_idx = last if last is not None else (self._cur_row + self._shift_pad)
         wav_path = self._snd.media_lst[pad_idx] if pad_idx < len(self._snd.media_lst) else None
         self._router.play_kit_pitched(
-            note_idx, pad_idx, wav_path, self._player.play_sound
+            note_idx, pad_idx, wav_path,
+            self._player.play_sound if midi is None
+            else lambda p: self._player.play_sound(p, velocity),
+            midi=midi, volume=1.0 if midi is None else velocity / 127.0
         )

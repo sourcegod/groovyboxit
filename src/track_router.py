@@ -1477,8 +1477,11 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
             return
         self.program_change(track_idx, program, channel)
 
-    def play_kit_pitched(self, note_idx, pad_idx, wav_path, fallback_play_fn):
-        """Mode Keyboard/KIT : joue pad_idx pitché sur la gamme courante."""
+    def play_kit_pitched(self, note_idx, pad_idx, wav_path, fallback_play_fn,
+                         midi=None, volume=1.0):
+        """Mode Keyboard/KIT : joue pad_idx pitché sur la gamme courante (note
+        note_idx du pavé), ou à la note midi (contrôleur, Phase 9 étape
+        12d3)."""
         if not wav_path:
             return
         if self._kit_synth is None:
@@ -1500,8 +1503,9 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
             return
 
         if self._kit_synth.is_loaded():
-            midi = self.kb_notes_input[note_idx]
-            self._kit_synth.play(midi)
+            if midi is None:
+                midi = self.kb_notes_input[note_idx]
+            self._kit_synth.play(midi, *(() if volume == 1.0 else (volume,)))
             self.kb_last_midi = midi
         else:
             fallback_play_fn(pad_idx)
