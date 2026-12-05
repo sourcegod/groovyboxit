@@ -82,6 +82,12 @@ class MenuKeys:
         self.frame = frame
         self.bell = bell or wx.Bell
         self.bar = frame.GetMenuBar()
+        # Élément GTK du menu ouvert en mode barre (sur son titre, au clavier) ;
+        # None hors mode barre ou une fois entré au clavier (Phase 9 étape 12h2)
+        self.bar_item = None
+        # Menus ouverts au clavier (F10, Alt seul, Alt+lettre, lettre, flèches) :
+        # le pointeur est ignoré jusqu'à leur fermeture (12h2)
+        self.keyboard = False
         self.accels = dict(accels or {})
         self.dimmed = set(dimmed)
         self.extra_letters = {i: l.upper() for i, l in (letters or {}).items()}
@@ -103,6 +109,7 @@ class MenuKeys:
         frame, bar = self.frame, self.bar
         gtk_menu.watch_alt(gtk_menu.toplevel(bar), self.alt_state,
                            lambda: wx.CallAfter(self._alt_alone), keep=frame)
+        gtk_menu.ignore_pointer(gtk_menu.menubar_widget(bar), self.pointer_blocked, keep=frame)
         for i, bar_item in enumerate(gtk_menu.bar_items(bar)):
             letter = self.extra_letters.get(i)
             if letter and letter not in self.taken:
@@ -113,6 +120,7 @@ class MenuKeys:
         """top : GtkMenu du menu de la barre au-dessus (lui-même au premier
         niveau)."""
         frame = self.frame
+        gtk_menu.ignore_pointer(gtk_menu.submenu(gtk_parent), self.pointer_blocked, keep=frame)
         gtk_menu.watch_alt(gtk_menu.submenu(gtk_parent), self.alt_state,
                            lambda: wx.CallAfter(self._alt_alone_in_menu), keep=frame)
         gtk_menu.on_menu_alt_letter(gtk_parent, self.open_menu, keep=frame,
@@ -167,8 +175,12 @@ class MenuKeys:
 
     def _open(self, index, select):
         done = gtk_menu.open_item(self.bar, index)
+        self.keyboard = self.keyboard or bool(done)
+        self.bar_item = None
         if done and not select:
             gtk_menu.deselect(self.bar, index)
+            items = gtk_menu.bar_items(self.bar)
+            self.bar_item = items[index] if 0 <= index < len(items) else None
         return done
 
     def open_first(self):
@@ -188,12 +200,24 @@ class MenuKeys:
         """Gauche (-1) / Droite (+1) en mode barre : menu voisin, en boucle,
         toujours en mode barre."""
         opened = self.open_menus()
+        items = gtk_menu.bar_items(self.bar)
+        if self.bar_item in items:          # le menu ouvert au clavier (12h2)
+            opened = [items.index(self.bar_item)] + opened
         count = self.bar.GetMenuCount() if self.bar else 0
         if not opened or not count:
             return False
         return self._open((opened[0] + step) % count, select=False)
 
+    def pointer_blocked(self):
+        """Vrai tant que des menus ouverts au clavier le sont encore ; une
+        fois tout fermé, le pointeur retrouve son rôle (clic sur un titre)."""
+        if self.keyboard and not self.open_menus():
+            self.keyboard = False
+        return self.keyboard
+
     def close(self):
+        self.keyboard = False
+        self.bar_item = None
         gtk_menu.close(self.bar)
 
     def open_menus(self):

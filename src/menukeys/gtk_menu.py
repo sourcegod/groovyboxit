@@ -286,6 +286,10 @@ def on_menu_alt_letter(parent_item, handler, keep, escape_to_parent=False,
       Échap, F10 → bar.close() ; toute autre touche (lettre sans menu,
       chiffre, Tab, Ctrl+…) → bar.bell(), sauf les modificateurs seuls ;
     - un élément sélectionné : Échap revient au mode barre (W3).
+    Mode barre = menu ouvert sur son titre au CLAVIER (bar.bar_item, Phase 9
+    étape 12h2) : un élément sélectionné par le pointeur de la souris (GTK
+    sélectionne l'élément sous le pointeur quand le menu s'ouvre dessous)
+    n'en fait pas sortir ; seuls Bas, Haut et Entrée y entrent.
     Sous-menu (escape_to_parent) : Échap remonte au menu du dessus, comme
     Gauche, si l'on y est entré ; sinon (sous-menu ouvert par GTK seul)
     retour au mode barre dans top_menu, le menu de la barre du dessus."""
@@ -319,8 +323,10 @@ def on_menu_alt_letter(parent_item, handler, keep, escape_to_parent=False,
         if kv in (GDK_KEY_ESCAPE, GDK_KEY_F10) and not mods:
             bar.close()
         elif kv in (GDK_KEY_DOWN, GDK_KEY_KP_DOWN, GDK_KEY_RETURN, GDK_KEY_KP_ENTER):
+            bar.bar_item = None                      # entré au clavier
             g.gtk_menu_shell_select_first(sub, 1)
         elif kv in (GDK_KEY_UP, GDK_KEY_KP_UP):
+            bar.bar_item = None
             _select_last(sub)
         elif kv in (GDK_KEY_LEFT, GDK_KEY_KP_LEFT, GDK_KEY_RIGHT, GDK_KEY_KP_RIGHT):
             bar.bar_move(-1 if kv in (GDK_KEY_LEFT, GDK_KEY_KP_LEFT) else 1)
@@ -338,8 +344,9 @@ def on_menu_alt_letter(parent_item, handler, keep, escape_to_parent=False,
             mods = ev.state & (GDK_MOD1_MASK | GDK_CONTROL_MASK | GDK_SHIFT_MASK)
             mapped = g.gtk_widget_get_mapped(sub)
             entered = mapped and bool(g.gtk_menu_shell_get_selected_item(sub))
-            if bar is not None and mapped and not entered:
-                return _bar_mode_key(ev, mods)
+            if bar is not None and mapped and (
+                    not entered or getattr(bar, "bar_item", None) == parent_item):
+                return _bar_mode_key(ev, mods)       # (un élément sous le pointeur : 12h2)
             if ev.keyval == GDK_KEY_ESCAPE and not mods and mapped:
                 if escape_to_parent:
                     # Entré dans le sous-menu : remonter. Pas entré : GTK l'a
@@ -356,6 +363,8 @@ def on_menu_alt_letter(parent_item, handler, keep, escape_to_parent=False,
                     return 0
                 if entered:                         # retour au titre (W3)
                     g.gtk_menu_shell_deselect(sub)
+                    if bar is not None:
+                        bar.bar_item = parent_item   # de nouveau en mode barre (12h2)
                     return 1
                 return 0
             letter = _alt_letter(ev)
@@ -433,6 +442,37 @@ def watch_alt(widget, alt_state, on_alone, keep):
         keep._gtk_menu_callbacks = []
     keep._gtk_menu_callbacks.append(cb)
     _gobject().g_signal_connect_data(widget, b"event", cb, None, None, 0)
+
+
+def ignore_pointer(widget, blocked, keep):
+    """Entrées et mouvements du pointeur sur widget (la barre, un menu)
+    ignorés tant que blocked() est vrai (Phase 9 étape 12h2) : GTK suit le
+    pointeur dès que la barre est active — un pointeur immobile au-dessus
+    d'un menu rouvrait ce menu et y sélectionnait un élément, en plein mode
+    barre au clavier. Un rappel de signal passe avant le gestionnaire de
+    classe de GtkMenuShell ; 1 arrête l'événement."""
+    if not available() or not widget:
+        return
+
+    def _cb(_widget, _event, _data):
+        try:
+            return 1 if blocked() else 0
+        except Exception:               # jamais d'exception à travers GTK
+            return 0
+    cb = _KEY_CB(_cb)
+    if not hasattr(keep, "_gtk_menu_callbacks"):
+        keep._gtk_menu_callbacks = []
+    keep._gtk_menu_callbacks.append(cb)
+    for signal in (b"enter-notify-event", b"motion-notify-event"):
+        _gobject().g_signal_connect_data(widget, signal, cb, None, None, 0)
+
+
+def menubar_widget(menubar):
+    """GtkMenuBar d'une vraie wx.MenuBar, ou None."""
+    if not available() or not isinstance(menubar, wx.MenuBar):
+        return None
+    widget = menubar.GetGtkWidget()
+    return int(widget) if widget else None
 
 
 def toplevel(menubar):

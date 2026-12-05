@@ -19293,3 +19293,53 @@ un réglage de mixage) ; la fusion des clips des Préférences ne s'applique
 pas ici. `_menu_toggle_effects` (ancien « Appliquer », mots « activés » /
 « retirés ») ; menu : « Activer / retirer les effets » après « Appliquer
 les effets ». Tests de l'ancien Appliquer renommés.
+
+**12h2 — correctif : le pointeur de la souris volait le mode barre
+(2026-12-06, essai de 12h1).**
+
+*Symptômes (pour la reconnaître si elle revient)* : en mode barre (Alt
+seul, F10, Alt+lettre), Droite s'arrête sur « Aller à » et n'avance
+plus ; après Édition, Orca dit tout de suite « Aller à, Mesure
+précédente » au lieu de « Transport » ; Gauche revient aussi sur « Aller
+à » ; Bas arrive au milieu du menu (« Battement suivant ») et non sur le
+premier élément ; Échap revient à « Aller à » ; Alt+G puis Droite reste
+sur « Mesure précédente ». Le menu en cause est celui qui se trouve sous
+le pointeur de la souris, même immobile et jamais touché ; l'utilisateur
+ne s'en sert pas, la régression semble donc venir « du focus du
+clavier ». Elle dépend de la place du pointeur à l'écran : elle peut
+apparaître ou disparaître sans changement du code.
+
+*Cause* (d'avant ce chantier, Phase 9 étape 9) : dès que la barre est
+active, GtkMenuShell suit le pointeur. Quand menukeys ouvre un menu au
+clavier, la barre reçoit enter-notify / motion-notify du pointeur posé
+au-dessus d'un autre titre ou d'un élément : GTK ouvre alors ce menu-là
+de lui-même et y sélectionne l'élément sous le pointeur. Deux effets :
+(1) un élément sélectionné faisait sortir du mode barre (le rappel de
+touches ne prenait les flèches que sans sélection), les flèches allaient
+à GTK ; (2) bar_move partait du menu ouvert par GTK, pas de celui ouvert
+au clavier. Les tests ne le voyaient pas : le pointeur de l'écran
+virtuel reste dans un coin, hors de la barre.
+
+*Diagnostic* : une trace dans `_open`, `bar_move` et le rappel de
+touches de `on_menu_alt_letter` (menus ouverts, élément sélectionné à
+chaque touche) a montré, juste après « OPEN index=2 » (Transport), une
+touche reçue par « Aller à » avec « Mesure précédente » sélectionné,
+sans aucune touche entre les deux. Reproduit sous écran virtuel en
+posant le pointeur sur la barre ou sur un menu par `gdk_device_warp`
+(et en l'y replaçant après chaque touche), puis frappes réelles par
+`wx.UIActionSimulator`.
+
+*Correctif* :
+- `gtk_menu.ignore_pointer(widget, blocked, keep)` : sur la barre
+  (`menubar_widget`) et sur chaque menu, enter-notify-event et
+  motion-notify-event arrêtés tant que `MenuKeys.pointer_blocked()` est
+  vrai, c.-à-d. tant que des menus ouverts au clavier (`keyboard`, posé
+  par `_open`) le sont encore ; tout refermé, le pointeur retrouve son
+  rôle (un clic sur un titre ouvre son menu) ;
+- `MenuKeys.bar_item` : le menu ouvert sur son titre au clavier (`_open`
+  sans sélection, Échap au titre) ; levé par Bas, Haut, Entrée et
+  `close()` ; le rappel de touches reste en mode barre tant qu'il désigne
+  ce menu, élément sélectionné ou non ; `bar_move` part de ce menu.
+Essai de l'utilisateur concluant : Droite et Gauche font le tour complet
+(Alt seul et F10), Alt+G puis Droite → Insertion, Bas → premier élément,
+Échap → titre puis fermeture.
