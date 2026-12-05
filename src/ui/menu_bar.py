@@ -276,7 +276,8 @@ MENUS = [
         Item("A&jouter un effet…", "Ctrl+Shift+F", windows=P),
         Item("&Paramètres des effets…", "Ctrl+F", windows=P),
         SEP,
-        Item("Appli&quer les effets", call="_menu_apply_effects", windows=P),
+        Item("Appli&quer les effets", call="_menu_apply_effects", windows=P),      # 12h1
+        Item("Acti&ver / retirer les effets", call="_menu_toggle_effects", windows=P),
         Item("&Bypass des effets", "F9", windows=P),
     ]),
     # Mixer (Phase 9 étape 3b1, § 3a E6) : Alt+M ; pas des raccourcis ;

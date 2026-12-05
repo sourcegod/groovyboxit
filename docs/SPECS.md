@@ -1426,6 +1426,15 @@ volume général ne sont pas concernés.
   bus de la piste courante (posé par `_sync_effects_chain` et `_play`) ;
   métronome : `voice_bus(MASTER)`, mix général, jamais d'effets.
   Volume et pan avant les effets (Pré-Fader).
+- **Appliquer les effets** (Phase 9 étape 12h1, `audio_process.render_effects`,
+  `effects_changes`, `EffectsMixin._menu_apply_effects`) : chaîne des
+  pistes audio visées gravée dans leurs clips, portée des Traitements
+  (limiteurs, fichiers introuvables, format des Préférences), gain du clip
+  appliqué avant la chaîne (nouveau clip au gain 1), mono → stéréo, queue
+  ajoutée à la suite (−60 dBFS, 5 s au plus, le clip s'allonge) ; un seul
+  point d'Undo ; chaîne ensuite retirée ; pistes MIDI ou de synthé : bip,
+  « à faire avec Geler les pistes ». « Activer / retirer les effets »
+  (`_menu_toggle_effects`) reprend l'ancien rôle d'« Appliquer ».
 - **Export avec les effets** (Phase 9 étape 12f1) : le rendu hors temps
   réel (`audio_export._Session.sync_buses`) a les mêmes bus et chaînes que
   l'écoute — pattern, song (effets de chaque pattern à sa frontière),

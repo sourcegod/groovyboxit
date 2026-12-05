@@ -32,6 +32,12 @@
     piste mixées à leur place en un clip, gains appliqués, silence dans les
     trous ; restes des clips à cheval en place). plan() enchaîne fusion,
     contexte et traitement : Ok et la préécoute l'appellent tous deux.
+    Effets gravés dans les clips (Phase 9 étape 12h1, § Phase 9 étape 12a
+    B5, B6) : render_effects / effects_changes — la chaîne d'effets de la
+    piste appliquée au passage du clip (gain du clip compris, comme à
+    l'écoute ; le nouveau clip repart au gain 1), queue des échos ajoutée à
+    la suite, jusqu'à −60 dBFS, FX_TAIL_MAX_S au plus (le clip s'allonge si
+    besoin) ; clip mono rendu en stéréo.
     Date: Fri, 27/11/2026
     Author: Coolbrother
 """
@@ -40,12 +46,18 @@ import os
 import numpy as np
 import soundfile as sf
 
+import effects
 import process
 from process import fade, normalize
 from pattern import ETYPE_AUDIO, TapeEvent, clip_payload, clip_window
 
 SUBTYPE = "FLOAT"            # fichiers traités : WAV float 32 bits (T4), par défaut
 SUBTYPES = {"float": "FLOAT", "pcm24": "PCM_24"}     # Préférences (7f1, R1)
+
+
+FX_TAIL_MAX_S = 5.0          # queue des échos gravée au plus (12h1, B6)
+FX_TAIL_FLOOR = 10 ** (-60 / 20.0)   # −60 dBFS
+FX_BLOCK      = 512
 
 
 class Options:
@@ -412,3 +424,69 @@ def changed_tape(tape, changes, make_event):
         for payload, time in ch.extras:
             out[ch.track].append(make_event(payload, time))
     return out
+
+
+# ---------------------------------------------------------------------------
+# Effets gravés dans les clips (Phase 9 étape 12h1, § 12a B5, B6)
+# ---------------------------------------------------------------------------
+
+def effect_chain(fx, samplerate):
+    """Chaîne (effects.Chain stéréo) des effets entendus de la description
+    fx (effets en bypass laissés de côté) ; ValueError pour des paramètres
+    refusés."""
+    chain = effects.Chain(samplerate, 2)
+    chain.load([e for e in fx["effects"] if not e["bypass"]])
+    return chain
+
+
+def render_effects(job, fx):
+    """Fenêtre du clip, gain compris, avec la chaîne de fx appliquée à son
+    passage [first, last[ ; la queue des échos (après last, jusqu'à
+    FX_TAIL_FLOOR et FX_TAIL_MAX_S au plus, la mémoire des effets attendue
+    en silence) s'ajoute à ce qui suit, au-delà de la fin si besoin. Stéréo
+    float32."""
+    sr = job.samplerate
+    data = job.read()
+    if data.shape[1] == 1:
+        data = np.repeat(data, 2, axis=1)
+    out = (data[:, :2] * np.float32(job.ev.payload.get("gain", 1.0))).astype(np.float32)
+    chain = effect_chain(fx, sr)
+    part = out[job.first:job.last]
+    for s in range(0, len(part), FX_BLOCK):
+        chain.process(part[s:s + FX_BLOCK])
+    tail, quiet, last_loud, n = [], 0, 0, 0
+    need = max(1, int(round(chain.memory() * sr)))
+    while n < int(FX_TAIL_MAX_S * sr):
+        block = np.zeros((FX_BLOCK, 2), np.float32)
+        chain.process(block)
+        tail.append(block)
+        loud = np.flatnonzero(np.max(np.abs(block), axis=1) > FX_TAIL_FLOOR)
+        if len(loud):
+            last_loud, quiet = n + int(loud[-1]) + 1, 0
+        else:
+            quiet += FX_BLOCK
+        n += FX_BLOCK
+        if quiet >= need:
+            break
+    tail = np.concatenate(tail)[:last_loud] if tail else np.zeros((0, 2), np.float32)
+    end = job.last + len(tail)
+    if end > len(out):
+        out = np.concatenate([out, np.zeros((end - len(out), 2), np.float32)])
+    out[job.last:end] += tail
+    return out
+
+
+def effects_changes(jobs, fx_of, next_file, subtype=SUBTYPE):
+    """Grave la chaîne de chaque piste (fx_of[piste]) dans ses clips, chacun
+    dans un nouveau fichier (next_file comme process_jobs), au gain 1.
+    Paramètres refusés : ValueError avant tout fichier écrit. Retourne
+    ([Change], nombre de clips)."""
+    for job in jobs:
+        effect_chain(fx_of[job.track], job.samplerate)       # vérifiées d'abord
+    done = []
+    for job in jobs:
+        out = render_effects(job, fx_of[job.track])
+        path, rel = next_file(job)
+        write(path, out, job.samplerate, subtype)
+        done.append(Change(job.track, job.ev, clip_payload(rel, 1.0, 0, len(out)), job.ev.time))
+    return done, len(done)

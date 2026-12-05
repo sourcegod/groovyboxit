@@ -474,8 +474,15 @@ Ctrl+F           Paramètres des effets… : liste des effets de la piste, liste
                  la chaîne, boucle, Mute / Solo ; la lecture s'arrête si elle
                  joue (aussi à l'Annuler d'Ajouter un effet…)
 Effets > Appliquer les effets
+                 Graver les effets dans les clips des pistes audio
+                 sélectionnées, sinon de la piste courante, entre les
+                 limiteurs s'ils sont posés : nouveau fichier par clip, échos
+                 de la fin ajoutés (5 s au plus) ; la chaîne est ensuite
+                 retirée ; un seul Ctrl+Z défait le tout. Pistes MIDI ou de
+                 synthé : à faire avec Geler les pistes (à venir)
+Effets > Activer / retirer les effets
                  Appliquer / retirer la chaîne des pistes sélectionnées, sinon
-                 de la piste courante (Ctrl+Z l'annule)
+                 de la piste courante, sans rien graver (Ctrl+Z l'annule)
 F9               Bypass des effets des pistes sélectionnées, sinon de la piste
                  courante : « Effets piste 2 : bypass » / « : actifs » ;
                  gardé dans le projet, sans point d'Undo

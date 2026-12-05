@@ -463,20 +463,22 @@ def test_effect_heard_by_the_monitor_at_once(win):
     assert win._fx_chain.names() == ["amplifier"]
 
 
-def test_apply_effects_toggles_with_undo(win):
-    win._menu_apply_effects()
+def test_toggle_effects_with_undo(win):
+    """Activer / retirer les effets (ce que faisait « Appliquer les effets »
+    avant la Phase 9 étape 12h1)."""
+    win._menu_toggle_effects()
     assert win._router._track_effects[0]["active"] is False
     assert win.undos == ["Effets retirés : piste 1"]
     assert win.statuses[-1] == "Effets retirés : piste 1"
-    win._menu_apply_effects()
+    win._menu_toggle_effects()
     assert win._router._track_effects[0]["active"] is True
-    assert win.undos[-1] == "Effets appliqués : piste 1"
+    assert win.undos[-1] == "Effets activés : piste 1"
 
 
 def test_apply_effects_on_selected_tracks_follows_the_current_one(win):
     win._router._track_effects[2] = _fx(active=False)
     win._track_editor.sel = [1, 2]
-    win._menu_apply_effects()                          # courante (1) appliquée → retirées
+    win._menu_toggle_effects()                         # courante (1) appliquée → retirées
     assert [win._router._track_effects[t]["active"] for t in (0, 1, 2)] == [True, False, False]
     assert win.statuses[-1] == "Effets retirés : pistes 2, 3"
 
@@ -504,7 +506,7 @@ def test_f9_and_apply_reach_the_heard_chain(win):
     win._toggle_effects_bypass()
     assert win._fx_chain.bypass
     win._toggle_effects_bypass()
-    win._menu_apply_effects()
+    win._menu_toggle_effects()
     assert win._fx_chain.bypass
 
 
@@ -619,7 +621,8 @@ def test_effects_menu_layout():
     items = _effects_menu()
     texts = [None if it is menu_bar.SEP else it.text() for it in items]
     assert texts == ["Audio", "Midi", None, "Ajouter un effet…", "Paramètres des effets…",
-                     None, "Appliquer les effets", "Bypass des effets"]
+                     None, "Appliquer les effets", "Activer / retirer les effets",
+                     "Bypass des effets"]
     accels = {it.text(): getattr(it, "accel", None) for it in items if it is not menu_bar.SEP}
     assert accels["Ajouter un effet…"] == "Ctrl+Shift+F"
     assert accels["Paramètres des effets…"] == "Ctrl+F" and accels["Bypass des effets"] == "F9"

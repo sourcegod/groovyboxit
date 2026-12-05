@@ -19274,3 +19274,22 @@ mix. Faux moteurs de deux fichiers de tests adaptés.
 **12g1 — tests (2026-12-04).** `tests/test_export_effects.py`, 25 tests
 sur des impulsions (place et niveau de chaque écho) : aucun défaut trouvé
 dans 12f1. Mutations : 21 détectées sur 21.
+
+**12h1 — Appliquer les effets, Activer / retirer (2026-12-05).**
+`audio_process.render_effects(job, fx)` : fenêtre du clip × son gain
+(comme à l'écoute, Pré-Fader), en stéréo, chaîne des effets entendus
+(bypass propres laissés de côté) appliquée au passage [first, last[ par
+blocs de 512, puis queue rendue sur du silence jusqu'à −60 dBFS (la
+mémoire des effets attendue en silence, 5 s au plus) et ajoutée à ce qui
+suit le passage, le clip s'allongeant au besoin. `effects_changes` :
+paramètres vérifiés avant tout fichier, un nouveau fichier par clip
+(numéro de prise suivant, format des Préférences), clip au gain 1.
+`EffectsMixin._menu_apply_effects` : pistes visées dont la chaîne
+s'entend ; pistes audio traitées, les autres annoncées (« à faire avec
+Geler les pistes ») ; un point d'Undo « Effets appliqués aux clips :
+piste N », puis chaîne retirée (`active` faux) des pistes traitées. Choix
+non demandés, signalés : le volume de la piste reste en dehors (il reste
+un réglage de mixage) ; la fusion des clips des Préférences ne s'applique
+pas ici. `_menu_toggle_effects` (ancien « Appliquer », mots « activés » /
+« retirés ») ; menu : « Activer / retirer les effets » après « Appliquer
+les effets ». Tests de l'ancien Appliquer renommés.

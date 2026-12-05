@@ -5,8 +5,10 @@
     § Phase 9 étape 11a, E4 à E6) :
     - Effets > Audio > Amplifier, Simple Delay, Distortion, Chorus : ajoute
       l'effet à la fin de la chaîne de la piste courante (Undo) ;
-    - Appliquer les effets : chaîne appliquée / retirée des pistes
-      sélectionnées, sinon de la piste courante (Undo) ;
+    - Appliquer les effets (Phase 9 étape 12h1) : chaîne gravée dans les
+      clips des pistes audio visées, puis retirée (Undo) ; Activer / retirer
+      les effets : chaîne appliquée / retirée des pistes sélectionnées, sinon
+      de la piste courante (Undo) ;
     - F9 : bypass des effets des mêmes pistes, annoncé, sauvegardé, sans
       Undo propre (réglage d'écoute) ;
     - Ctrl+Shift+F : dialogue « Ajouter un effet… » (Phase 9 étape 11f1,
@@ -28,7 +30,9 @@ import wx
 
 import effects
 import track_effects
-from pattern import TRACK_AUDIO
+from audio import audio_process, audio_takes
+from pattern import ETYPE_AUDIO, TRACK_AUDIO, TapeEvent
+from .mw_audio_process import clips_text
 from .dialogs_effects import AddEffectDialog, EffectParamsDialog
 
 def tracks_text(tracks):
@@ -145,12 +149,13 @@ class EffectsMixin:
         self._set_track_fx(t, fx)
         self._show_status(f"Effet ajouté : {label}, piste {t + 1}")
 
-    def _menu_apply_effects(self):
-        """Effets > Appliquer les effets : bascule appliquée / retirée de la
-        chaîne des pistes visées (sur l'état de la piste courante), Undo."""
+    def _menu_toggle_effects(self):
+        """Effets > Activer / retirer les effets : bascule appliquée / retirée
+        de la chaîne des pistes visées (sur l'état de la piste courante), Undo
+        (« Appliquer les effets » de 11d1, Phase 9 étape 12h1, B7)."""
         tracks = self._fx_target_tracks()
         on = not self._track_fx(self._player._cur_track)["active"]
-        word = "appliqués" if on else "retirés"
+        word = "activés" if on else "retirés"
         self._add_undo(f"Effets {word} : {tracks_text(tracks)}")
         for t in tracks:
             fx = track_effects.normalize(self._track_fx(t))
@@ -158,6 +163,79 @@ class EffectsMixin:
             self._router._track_effects[t] = fx
         self._sync_effects_chain()
         self._show_status(f"Effets {word} : {tracks_text(tracks)}")
+
+    def _fx_heard_effects(self, t):
+        """Vrai si la piste t a des effets qu'on entend (chaîne appliquée,
+        sans Bypass, au moins un effet sans bypass propre)."""
+        fx = self._track_fx(t)
+        return track_effects.heard(fx) and any(not e["bypass"] for e in fx["effects"])
+
+    def _menu_apply_effects(self):
+        """Effets > Appliquer les effets (Phase 9 étape 12h1, B5, B6) : la
+        chaîne des pistes audio visées gravée dans leurs clips, comme un
+        Traitement — entre les limiteurs s'ils sont posés, nouveau fichier par
+        clip, un seul point d'Undo —, puis retirée (pas d'effets entendus
+        deux fois). Piste MIDI ou de synthé : à faire avec Geler les pistes.
+        Retourne le nombre de clips."""
+        title = "Appliquer les effets"
+        if getattr(self, "_audio_rec", None) is not None:
+            self._alert_beep()
+            self._show_status(f"{title} : impossible pendant une prise audio")
+            return 0
+        tracks = [t for t in self._fx_target_tracks() if self._fx_heard_effects(t)]
+        audio = [t for t in tracks if self._is_audio_track(t)]
+        others = [t for t in tracks if t not in audio]
+        if not audio:
+            self._alert_beep()
+            self._show_status(
+                f"{title} : {tracks_text(others)} non audio — à faire avec Geler les pistes"
+                if others else f"{title} : aucun effet entendu sur les pistes visées")
+            return 0
+        pat = self._player._pattern
+        with pat._lock:
+            clips = [c for t in audio for c in pat.audio_clips(t)]
+        a, b = self._audio_process_range()
+        jobs, missing = audio_process.clip_jobs(
+            clips, self._player.tempo_map().secs,
+            lambda rel: audio_takes.resolve(self._project_path, rel), a, b)
+        if not jobs:
+            self._alert_beep()
+            self._show_status(f"{title} : aucun clip audio à traiter"
+                              + (f" ({len(missing)} fichier(s) introuvable(s))" if missing else ""))
+            return 0
+        pidx = self._cur_pattern_idx
+
+        def next_file(job):
+            return audio_takes.next_take(self._project_path, pidx, job.track, self._audio_dir)
+        try:
+            done, count = audio_process.effects_changes(
+                jobs, {t: self._track_fx(t) for t in audio}, next_file,
+                self._audio_process_options().subtype)
+        except (ValueError, RuntimeError, OSError) as e:
+            self._alert_beep()
+            self._show_status(f"ERREUR {title} : {e}")
+            return 0
+        done_tracks = sorted({j.track for j in jobs})
+        self._add_undo(f"Effets appliqués aux clips : {tracks_text(done_tracks)}")
+        with pat._lock:
+            audio_process.apply_changes(
+                pat._tape, done, lambda p, t: TapeEvent(ETYPE_AUDIO, payload=p, time=t))
+        for t in done_tracks:                      # gravés : chaîne retirée (B5)
+            fx = track_effects.normalize(self._track_fx(t))
+            fx["active"] = False
+            self._router._track_effects[t] = fx
+        self._sync_effects_chain()
+        self._player._wakeup.set()
+        self._update_title()
+        self._refresh_track_list()
+        msg = (f"Effets appliqués : {clips_text(count)}, {tracks_text(done_tracks)} ; "
+               f"effets retirés de la piste" + ("s" if len(done_tracks) > 1 else ""))
+        if others:
+            msg += f" ; {tracks_text(others)} non audio : à faire avec Geler les pistes"
+        if missing:
+            msg += f" ; {len(missing)} fichier(s) introuvable(s)"
+        self._show_status(msg)
+        return count
 
     def _toggle_effects_bypass(self):
         """F9 : bypass des effets des pistes visées (sur l'état de la piste
