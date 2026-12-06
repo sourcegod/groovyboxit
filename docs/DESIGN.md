@@ -19398,3 +19398,11 @@ pistes visées qui ont des effets ; état pris sur la piste courante si
 elle en a, sinon sur la première ; aucune : bip, « Activer / retirer les
 effets : aucun effet, piste N », ni changement ni point d'Undo (comme
 Ctrl+F9). Deux tests adaptés (chaînes avec un effet).
+
+**12j1 — tests (2026-12-06).** 21 tests dans `tests/test_track_effects.py`
+(Ctrl+F9, états des cases, Activer / retirer sans effet, `refresh_checks`
+sur une petite fenêtre avec la vraie barre) et 1 dans
+`tests/test_menu_bar.py` (vraie fenêtre : F9 et Ctrl+F9 par le clavier,
+cases lues dans GTK, remises à l'ouverture par menukeys sur une autre
+piste). Aucun défaut trouvé. Mutations, lancées par `tools/tests.sh -b`
+(règle de 12i2) : 24 détectées sur 24.

@@ -1359,3 +1359,58 @@ def test_songs_items_by_its_keyboard(real, monkeypatch, now):
     menu_bar.run(sw, _find("Enregistrer le song"))            # Ctrl+W de Songs
     sw._on_key(menu_bar.key_event("Ctrl+O"))                  # Fichier : la principale
     assert calls == ["rename", "save song"] and main_keys == ["Ctrl+O"]
+
+
+def _gtk_checks(win):
+    """État des cases du menu Effets tel que GTK le montre (ce que lit
+    Orca), par libellé sans « _ »."""
+    g, _gl = gtk_menu._lib()
+    g.gtk_check_menu_item_get_active.restype = ctypes.c_int
+    g.gtk_check_menu_item_get_active.argtypes = [ctypes.c_void_p]
+    eff = gtk_menu.bar_items(win.GetMenuBar())[TITLES.index("Effets")]
+    out = {}
+    for it in gtk_menu.menu_items(eff):
+        label = (gtk_menu.label(it) or "").replace("_", "")
+        if label in ("Activer / retirer les effets", "Bypass de la chaîne", "Bypass des effets"):
+            out[label] = bool(g.gtk_check_menu_item_get_active(it))
+    return out
+
+
+@pytest.mark.gui
+def test_main_window_effects_check_items(bar_mode, monkeypatch):
+    """Phase 9 étape 12j1 (tests de 12i3, 12i4) : F9 et Ctrl+F9 par le vrai
+    clavier, cases vues par GTK ; menu ouvert au clavier sur une autre
+    piste : cases de cette piste."""
+    import track_effects as tfx
+    win = bar_mode
+    gtk_menu.close(win.GetMenuBar())
+    _yield()
+    monkeypatch.setattr(win, "_show_status", lambda m: None)
+    monkeypatch.setattr(win, "_alert_beep", lambda: None)
+    cur = win._player._cur_track
+    saved = [tfx.normalize(fx) for fx in win._router._track_effects]
+    try:
+        win._player._cur_track = 0
+        win._sync_effects_chain()
+        none = {"Activer / retirer les effets": False, "Bypass de la chaîne": False,
+                "Bypass des effets": False}
+        assert _gtk_checks(win) == none
+        win._menu_add_effect("delay")
+        assert _gtk_checks(win) == dict(none, **{"Activer / retirer les effets": True})
+        win._key_manager.handle(_hook(wx.WXK_F9, 0))
+        win._key_manager.handle(_hook(wx.WXK_F9, 0, ctrl=True))
+        assert _gtk_checks(win) == {"Activer / retirer les effets": True,
+                                    "Bypass de la chaîne": True, "Bypass des effets": True}
+        win._player._cur_track = 5                      # sans changement signalé
+        win._menukeys._open(TITLES.index("Effets"), False)
+        _yield(10)
+        assert _state(win) == ("Effets", None)
+        assert _gtk_checks(win) == none                 # remises à l'ouverture
+        _real_key(win, DOWN)
+        assert _state(win) == ("Effets", "Appliquer les effets")      # en tête (12i3)
+    finally:
+        gtk_menu.close(win.GetMenuBar())
+        _yield()
+        win._router._track_effects[:] = saved
+        win._player._cur_track = cur
+        win._sync_effects_chain()

@@ -1825,3 +1825,198 @@ def test_ctrl_f_help_describes_the_dialog():
     assert "Ctrl+F           Paramètres des effets… : liste des effets de la piste" in doc
     assert "Ctrl+L case Boucle du pattern" in doc
     assert "joue (aussi à l'Annuler d'Ajouter un effet…)" in doc
+
+
+# ----------------------------------------------------------------------
+# Avenant du menu Effets (Phase 9 étape 12j1, tests de 12i3 et 12i4) :
+# Ctrl+F9, cases à cocher, Activer / retirer sans effet
+# ----------------------------------------------------------------------
+
+def _bypasses(win, t):
+    return [e["bypass"] for e in win._router._track_effects[t]["effects"]]
+
+
+def test_ctrl_f9_bypasses_every_effect_then_restores(win):
+    win._router._track_effects[0] = _fx("delay", "chorus")
+    before = win._router._track_effects[0]
+    win._toggle_all_effects_bypass()
+    assert _bypasses(win, 0) == [True, True]
+    assert win._router._track_effects[0]["bypass"] is False        # chaîne inchangée
+    assert win.statuses[-1] == "Effets piste 1 : tous en bypass"
+    assert win.undos == [] and win.modified == 1
+    assert _bypasses(win, 0) and before["effects"][0]["bypass"] is False   # nouvelle description
+    win._toggle_all_effects_bypass()
+    assert _bypasses(win, 0) == [False, False]
+    assert win.statuses[-1] == "Effets piste 1 : tous actifs" and win.modified == 2
+
+
+def test_ctrl_f9_with_some_effects_bypassed_bypasses_all(win):
+    win._router._track_effects[0] = _fx("delay", ("chorus"))
+    win._router._track_effects[0]["effects"][1]["bypass"] = True
+    win._toggle_all_effects_bypass()
+    assert _bypasses(win, 0) == [True, True]
+
+
+def test_ctrl_f9_on_selected_tracks_skips_empty_chains(win):
+    win._router._track_effects[1] = _fx("delay")
+    win._router._track_effects[3] = _fx("chorus")
+    win._track_editor.sel = [1, 2, 3]
+    win._toggle_all_effects_bypass()                   # courante (1) sans effet : bypass
+    assert _bypasses(win, 1) == [True] and _bypasses(win, 3) == [True]
+    assert win._router._track_effects[2] == tfx.default()
+    assert win.statuses[-1] == "Effets pistes 2, 4 : tous en bypass"
+
+
+def test_ctrl_f9_without_effects_beeps(win):
+    win._toggle_all_effects_bypass()
+    assert win.beeps == 1 and win.modified == 0
+    assert win.statuses[-1] == "Bypass des effets : aucun effet, piste 1"
+    assert win._router._track_effects[0] == tfx.default()
+
+
+def test_ctrl_f9_reaches_the_heard_chain(win):
+    win._menu_add_effect("delay")
+    chain = win._audio_driver.bus_chain(0)
+    win._toggle_all_effects_bypass()
+    assert win._audio_driver.bus_chain(0) is chain
+    assert chain.names() == ["delay"] and chain.effect_bypass(0)
+    win._toggle_all_effects_bypass()
+    assert not chain.effect_bypass(0)
+
+
+@pytest.mark.parametrize("fx, active, chain, every", [
+    (tfx.default(), False, False, False),                     # sans effet : rien coché (12i4)
+    (_fx(active=False, bypass=True), False, True, False),
+    (_fx("delay"), True, False, False),
+    (_fx("delay", active=False), False, False, False),
+    (_fx("delay", bypass=True), True, True, False),
+    (_fx(("delay"), "chorus"), True, False, False),
+])
+def test_menu_check_states(win, fx, active, chain, every):
+    win._router._track_effects[0] = fx
+    assert (win._fx_menu_active(), win._fx_menu_chain_bypass(),
+            win._fx_menu_all_bypass()) == (active, chain, every)
+
+
+def test_menu_check_all_bypass_needs_every_effect(win):
+    win._router._track_effects[0] = _fx("delay", "chorus")
+    win._router._track_effects[0]["effects"][0]["bypass"] = True
+    assert not win._fx_menu_all_bypass()
+    win._router._track_effects[0]["effects"][1]["bypass"] = True
+    assert win._fx_menu_all_bypass()
+
+
+def test_menu_checks_follow_the_current_track(win):
+    win._router._track_effects[2] = _fx("delay", bypass=True)
+    assert not win._fx_menu_active()
+    win._player._cur_track = 2
+    assert win._fx_menu_active() and win._fx_menu_chain_bypass()
+
+
+def test_toggle_without_effects_beeps_and_changes_nothing(win):
+    """12i4 : piste sans effet, rien à activer ni retirer."""
+    win._menu_toggle_effects()
+    assert win.beeps == 1 and win.undos == []
+    assert win.statuses[-1] == "Activer / retirer les effets : aucun effet, piste 1"
+    assert win._router._track_effects[0] == tfx.default()
+
+
+def test_toggle_skips_empty_chains_and_follows_the_current_one(win):
+    win._router._track_effects[0] = _fx("delay", active=False)
+    win._router._track_effects[1] = _fx("chorus")
+    win._track_editor.sel = [0, 1, 2]
+    win._menu_toggle_effects()                         # courante retirée → activées
+    assert [win._router._track_effects[t]["active"] for t in (0, 1)] == [True, True]
+    assert win._router._track_effects[2] == tfx.default()
+    assert win.undos == ["Effets activés : pistes 1, 2"]
+
+
+def test_sync_refreshes_the_menu_checks(win, monkeypatch):
+    seen = []
+    monkeypatch.setattr(menu_bar, "refresh_checks", lambda w: seen.append(w))
+    win._sync_effects_chain()
+    assert seen == []                                  # pas de barre : rien
+    win._menu_items = {1: menu_bar.Item("x")}
+    win._menu_add_effect("delay")
+    win._toggle_effects_bypass()
+    win._toggle_all_effects_bypass()
+    assert seen == [win, win, win]
+
+
+def test_toggle_current_without_effects_follows_the_first_with_some(win):
+    """Courante (piste 1) sans effet, piste 2 retirée : activée (12i4)."""
+    win._router._track_effects[1] = _fx("delay", active=False)
+    win._track_editor.sel = [1]
+    win._menu_toggle_effects()
+    assert win._router._track_effects[1]["active"] is True
+    assert win.statuses[-1] == "Effets activés : piste 2"
+
+
+class _CheckFrame(wx.Frame):
+    """Petite fenêtre avec la vraie barre (menu_bar.install) et l'état des
+    cases donné par le test."""
+    def __init__(self, kind=menu_bar.MAIN, on=False):
+        super().__init__(None)
+        self.state = {"_fx_menu_active": on, "_fx_menu_chain_bypass": False,
+                      "_fx_menu_all_bypass": on}
+        for name in self.state:
+            setattr(self, name, lambda n=name: self.state[n])
+        menu_bar.install(self, kind)
+
+    def checks(self):
+        bar = self.GetMenuBar()
+        return {it.text(): bar.FindItemById(mid).IsChecked()
+                for mid, it in self._menu_items.items() if it.check}
+
+    def kinds(self):
+        bar = self.GetMenuBar()
+        return {it.text(): bar.FindItemById(mid).GetKind()
+                for mid, it in self._menu_items.items() if it.text().startswith(("Bypass", "Acti"))}
+
+
+def test_check_items_are_check_menu_items():
+    frame = _CheckFrame()
+    try:
+        assert frame.kinds() == {"Activer / retirer les effets": wx.ITEM_CHECK,
+                                 "Bypass de la chaîne": wx.ITEM_CHECK,
+                                 "Bypass des effets": wx.ITEM_CHECK}
+        normal = [mid for mid, it in frame._menu_items.items() if not it.check]
+        assert all(frame.GetMenuBar().FindItemById(m).GetKind() == wx.ITEM_NORMAL for m in normal)
+    finally:
+        frame.Destroy()
+
+
+def test_checks_set_when_the_bar_is_built():
+    frame = _CheckFrame(on=True)
+    try:
+        assert frame.checks() == {"Activer / retirer les effets": True,
+                                  "Bypass de la chaîne": False, "Bypass des effets": True}
+    finally:
+        frame.Destroy()
+
+
+def test_refresh_checks_follows_the_window_state():
+    frame = _CheckFrame()
+    try:
+        assert set(frame.checks().values()) == {False}
+        frame.state.update(_fx_menu_active=True, _fx_menu_all_bypass=True)
+        menu_bar.refresh_checks(frame)
+        assert frame.checks() == {"Activer / retirer les effets": True,
+                                  "Bypass de la chaîne": False, "Bypass des effets": True}
+        frame.state["_fx_menu_active"] = False
+        frame.ProcessEvent(wx.MenuEvent(wx.wxEVT_MENU_OPEN, 0, None))      # ouverture d'un menu
+        assert frame.checks()["Activer / retirer les effets"] is False
+    finally:
+        frame.Destroy()
+
+
+def test_refresh_checks_unavailable_window_and_no_bar():
+    frame = _CheckFrame(menu_bar.SONGS)                 # éléments indisponibles : non cochés
+    try:
+        frame.state = {n: True for n in frame.state}
+        menu_bar.refresh_checks(frame)
+        assert set(frame.checks().values()) == {False}
+    finally:
+        frame.Destroy()
+    menu_bar.refresh_checks(SimpleNamespace())          # sans barre : rien
+    menu_bar.refresh_checks(SimpleNamespace(_menu_items={}, GetMenuBar=lambda: None))
