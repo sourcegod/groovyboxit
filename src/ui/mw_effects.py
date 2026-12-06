@@ -229,7 +229,8 @@ class EffectsMixin:
         self._update_title()
         self._refresh_track_list()
         msg = (f"Effets appliqués : {clips_text(count)}, {tracks_text(done_tracks)} ; "
-               f"effets retirés de la piste" + ("s" if len(done_tracks) > 1 else ""))
+               + ("effets retirés des pistes" if len(done_tracks) > 1
+                  else "effets retirés de la piste"))
         if others:
             msg += f" ; {tracks_text(others)} non audio : à faire avec Geler les pistes"
         if missing:

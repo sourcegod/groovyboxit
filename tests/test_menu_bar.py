@@ -1212,6 +1212,74 @@ def test_main_window_bar_mode_keys_never_reach_its_keyboard(bar_mode):
     assert win.bells == [1, 1, 1]
 
 
+def _warp(x, y):
+    V = ctypes.c_void_p
+    gdk = ctypes.CDLL("libgdk-3.so.0")
+    gdk.gdk_display_get_default.restype = V
+    gdk.gdk_display_get_default_seat.restype = V
+    gdk.gdk_display_get_default_seat.argtypes = [V]
+    gdk.gdk_seat_get_pointer.restype = V
+    gdk.gdk_seat_get_pointer.argtypes = [V]
+    gdk.gdk_screen_get_default.restype = V
+    gdk.gdk_device_warp.argtypes = [V, V, ctypes.c_int, ctypes.c_int]
+    seat = gdk.gdk_display_get_default_seat(gdk.gdk_display_get_default())
+    gdk.gdk_device_warp(gdk.gdk_seat_get_pointer(seat), gdk.gdk_screen_get_default(), x, y)
+    _yield(10)
+
+
+def _pointer_in_menu(win, index, dy=90):
+    """Pointeur de l'écran posé dans le menu n° index (ouvert), au milieu
+    de ses éléments, comme une souris immobile au-dessus."""
+    V = ctypes.c_void_p
+    g = _lib()
+    g.gtk_widget_get_window.restype = V
+    g.gtk_widget_get_window.argtypes = [V]
+    gdk = ctypes.CDLL("libgdk-3.so.0")
+    gdk.gdk_window_get_origin.argtypes = [V, ctypes.POINTER(ctypes.c_int),
+                                          ctypes.POINTER(ctypes.c_int)]
+    sub = _submenu(gtk_menu.bar_items(win.GetMenuBar())[index])
+    ox, oy = ctypes.c_int(), ctypes.c_int()
+    gdk.gdk_window_get_origin(g.gtk_widget_get_window(sub), ctypes.byref(ox), ctypes.byref(oy))
+    for d in (0, 5):                                     # entrée puis mouvement
+        _warp(ox.value + 40, oy.value + dy + d)
+
+
+@pytest.mark.gui
+def test_main_window_pointer_over_goto_menu(bar_mode):
+    """Régression signalée à l'essai de la Phase 9 étape 12h1 (corrigée en
+    12h2, docs/DESIGN.md § 12h2) : pointeur immobile au-dessus du menu
+    « Aller à » ; Droite y restait bloquée, Orca disait « Mesure
+    précédente », Bas arrivait au milieu du menu, Échap revenait à « Aller
+    à ». Le pointeur est remis dessus après chaque touche."""
+    win = bar_mode
+    goto = TITLES.index("Aller à")
+    try:
+        for _ in range(goto):
+            _real_key(win, RIGHT)
+        _pointer_in_menu(win, goto)
+        assert _state(win) == ("Aller à", None)
+        seq = []
+        for keyval in (RIGHT, RIGHT, LEFT, LEFT, LEFT, LEFT):
+            assert _real_key(win, keyval)
+            _pointer_in_menu(win, goto) if _state(win)[0] == "Aller à" else None
+            seq.append(_state(win))
+        assert seq == [("Insertion", None), ("Piste", None), ("Insertion", None),
+                       ("Aller à", None), ("Transport", None), ("Edition", None)]
+        for _ in range(2):
+            _real_key(win, RIGHT)
+        _pointer_in_menu(win, goto)
+        _real_key(win, DOWN)
+        first = gtk_menu.label(gtk_menu.menu_items(gtk_menu.bar_items(win.GetMenuBar())[goto])[0])
+        assert _state(win) == ("Aller à", first)
+        _real_key(win, ESC)
+        assert _state(win) == ("Aller à", None)
+        _real_key(win, RIGHT)
+        assert _state(win) == ("Insertion", None)
+        assert win.seen == [] and win.bells == []
+    finally:
+        _warp(0, 0)
+
+
 @pytest.mark.gui
 def test_main_window_alt_letter_stays_on_the_title(bar_mode):
     win = bar_mode

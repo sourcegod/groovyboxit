@@ -962,3 +962,262 @@ def test_bar_move_wraps(opened):
     now[:] = []
     calls.clear()
     assert mk.bar_move(1) is False and calls == []
+
+
+# ----------------------------------------------------------------------
+# Mode barre et pointeur de la souris (Phase 9 étape 12i1, tests de 12h2 ;
+# docs/DESIGN.md § 12h2 : GTK suivait le pointeur immobile, rouvrait le
+# menu dessous et y sélectionnait un élément, en plein mode barre)
+# ----------------------------------------------------------------------
+
+@pytest.fixture
+def items(opened, monkeypatch):
+    """opened, avec des éléments de barre factices (un par titre)."""
+    fake = ["fichier", "edition", "affichage", "fenetre", "aide"]
+    monkeypatch.setattr(gtk_menu, "bar_items", lambda bar: fake)
+    return opened + (fake,)
+
+
+def test_open_on_the_title_remembers_the_menu(items):
+    mk, calls, _bells, _now, fake = items
+    assert mk.bar_item is None and mk.keyboard is False
+    mk.open_first()
+    assert mk.bar_item == "fichier" and mk.keyboard
+    mk.open_menu("w")
+    assert mk.bar_item == "fenetre"
+    mk.open_menu("f", select=True)                       # premier élément : plus sur le titre
+    assert mk.bar_item is None and mk.keyboard
+
+
+def test_open_failed_is_not_the_keyboard(items, monkeypatch):
+    mk, _calls, _bells, _now, _fake = items
+    monkeypatch.setattr(gtk_menu, "open_item", lambda bar, i: False)
+    assert not mk.open_first()
+    assert mk.keyboard is False and mk.bar_item is None
+
+
+def test_bar_move_starts_from_the_keyboard_menu(items):
+    """GTK a ouvert « aide » de lui-même (pointeur dessus) : Droite part du
+    menu ouvert au clavier, pas de celui de GTK."""
+    mk, calls, _bells, now, _fake = items
+    mk.open_menu("f")                                    # Fichier (0), au clavier
+    now[:] = [4]
+    calls.clear()
+    assert mk.bar_move(1)
+    assert calls == [("open", 1), ("deselect", 1)] and mk.bar_item == "edition"
+    now[:] = [3]
+    assert mk.bar_move(-1)
+    assert calls[-2:] == [("open", 0), ("deselect", 0)]  # d'Edition, pas de Fenêtre
+
+
+def test_bar_move_without_a_keyboard_menu_uses_the_open_one(items):
+    mk, calls, _bells, now, _fake = items
+    now[:] = [2]
+    assert mk.bar_move(1) and calls[0] == ("open", 3)
+
+
+def test_pointer_blocked_while_keyboard_menus_are_open(items):
+    mk, _calls, _bells, now, _fake = items
+    assert not mk.pointer_blocked()                      # rien d'ouvert au clavier
+    now[:] = [0]
+    assert not mk.pointer_blocked()                      # ouvert à la souris
+    mk.open_first()
+    assert mk.pointer_blocked()
+    now[:] = []                                          # tout refermé (clic, élément choisi)
+    assert not mk.pointer_blocked() and mk.keyboard is False
+    now[:] = [0]
+    assert not mk.pointer_blocked()                      # puis ouvert à la souris : libre
+
+
+def test_close_forgets_the_keyboard(items, monkeypatch):
+    mk, _calls, _bells, now, _fake = items
+    monkeypatch.setattr(gtk_menu, "close", lambda bar: None)
+    mk.open_first()
+    now[:] = [0]
+    mk.close()
+    assert mk.keyboard is False and mk.bar_item is None and not mk.pointer_blocked()
+
+
+def test_ignore_pointer_without_gtk_or_widget(no_gtk):
+    gtk_menu.ignore_pointer(1234, lambda: True, keep=_Frame())          # sans GTK : rien
+    assert gtk_menu.menubar_widget(_Bar(["&Fichier"])) is None
+
+
+def _pointer_on(frame, index, dy=12):
+    """Pointeur de l'écran posé dans le menu n° index ouvert (ou sur son
+    titre si dy < 0), deux fois (entrée puis mouvement)."""
+    g = _lib()
+    V = ctypes.c_void_p
+    gdk = ctypes.CDLL("libgdk-3.so.0")
+    gdk.gdk_display_get_default.restype = V
+    gdk.gdk_display_get_default_seat.restype = V
+    gdk.gdk_display_get_default_seat.argtypes = [V]
+    gdk.gdk_seat_get_pointer.restype = V
+    gdk.gdk_seat_get_pointer.argtypes = [V]
+    gdk.gdk_screen_get_default.restype = V
+    gdk.gdk_device_warp.argtypes = [V, V, ctypes.c_int, ctypes.c_int]
+    gdk.gdk_window_get_origin.argtypes = [V, ctypes.POINTER(ctypes.c_int),
+                                          ctypes.POINTER(ctypes.c_int)]
+    item = gtk_menu.bar_items(frame.GetMenuBar())[index]
+    widget = item if dy < 0 else _menu_of(frame, index)
+    g.gtk_widget_get_window.restype = V
+    g.gtk_widget_get_window.argtypes = [V]
+    ox, oy = ctypes.c_int(), ctypes.c_int()
+    gdk.gdk_window_get_origin(g.gtk_widget_get_window(widget), ctypes.byref(ox), ctypes.byref(oy))
+    if dy < 0:                                           # titre : sa place dans la barre
+        alloc = (ctypes.c_int * 4)()
+        g.gtk_widget_get_allocation.argtypes = [V, V]
+        g.gtk_widget_get_allocation(item, alloc)
+        x, y = ox.value + alloc[0] + 5, oy.value + alloc[1] + 5
+    else:
+        x, y = ox.value + 20, oy.value + dy
+    seat = gdk.gdk_display_get_default_seat(gdk.gdk_display_get_default())
+    for d in (0, 3):
+        gdk.gdk_device_warp(gdk.gdk_seat_get_pointer(seat), gdk.gdk_screen_get_default(),
+                            x, y + d)
+        _pump(5)
+
+
+@pytest.fixture
+def pointer_home(demo):
+    """Pointeur remis dans un coin, hors de la barre, après le test."""
+    yield demo
+    gdk = ctypes.CDLL("libgdk-3.so.0")
+    V = ctypes.c_void_p
+    gdk.gdk_display_get_default.restype = V
+    gdk.gdk_display_get_default_seat.restype = V
+    gdk.gdk_display_get_default_seat.argtypes = [V]
+    gdk.gdk_seat_get_pointer.restype = V
+    gdk.gdk_seat_get_pointer.argtypes = [V]
+    gdk.gdk_screen_get_default.restype = V
+    gdk.gdk_device_warp.argtypes = [V, V, ctypes.c_int, ctypes.c_int]
+    seat = gdk.gdk_display_get_default_seat(gdk.gdk_display_get_default())
+    gdk.gdk_device_warp(gdk.gdk_seat_get_pointer(seat), gdk.gdk_screen_get_default(), 0, 0)
+    _pump(5)
+
+
+@pytest.mark.gui
+def test_pointer_over_a_menu_does_not_steal_the_bar_mode(bar, pointer_home):
+    """Le pointeur, posé dans Affichage puis remis dessus après chaque
+    touche, ne sélectionne rien et n'arrête pas Droite / Gauche."""
+    _key(bar, RIGHT)
+    _key(bar, RIGHT)
+    _pointer_on(bar, 2)
+    assert _where(bar) == ("Affichage", None, True)
+    seen = []
+    for keyval in (RIGHT, RIGHT, LEFT, LEFT, LEFT, LEFT):
+        assert _key(bar, keyval)
+        _pointer_on(bar, 2) if bar.keys.open_menus() == [2] else None
+        seen.append(_where(bar)[:2])
+    assert seen == [("Outils", None), ("Fenêtre", None), ("Outils", None),
+                    ("Affichage", None), ("Edition", None), ("Fichier", None)]
+    assert bar.bells == [] and bar.hooked == []
+
+
+@pytest.mark.gui
+def test_pointer_over_another_title_does_not_open_it(bar, pointer_home):
+    _key(bar, ord("e"))
+    _pointer_on(bar, 3, dy=-1)                            # sur le titre Outils
+    assert _where(bar) == ("Edition", None, True)
+    _key(bar, DOWN)
+    assert _where(bar) == ("Edition", "Annuler", True)    # premier élément, pas celui du pointeur
+    assert _key(bar, ESC)
+    assert _where(bar) == ("Edition", None, True)
+    assert bar.keys.bar_item == gtk_menu.bar_items(bar.GetMenuBar())[1]
+    assert _key(bar, RIGHT)
+    assert _where(bar) == ("Affichage", None, True)
+
+
+@pytest.mark.gui
+def test_pointer_free_again_once_closed(bar, pointer_home):
+    assert bar.keys.pointer_blocked()
+    _key(bar, ESC)
+    assert _where(bar) is None
+    assert not bar.keys.pointer_blocked() and bar.keys.keyboard is False
+
+
+def test_ignore_pointer_stops_entries_and_motions(monkeypatch):
+    """Les deux signaux arrêtés tant que blocked() est vrai, rendus à GTK
+    sinon ; rappel gardé sur keep ; erreur de blocked : rendu à GTK."""
+    connected = []
+
+    class _GObject:
+        def g_signal_connect_data(self, widget, signal, cb, *_a):
+            connected.append((widget, signal, cb))
+    monkeypatch.setattr(gtk_menu, "available", lambda: True)
+    monkeypatch.setattr(gtk_menu, "_gobject", lambda: _GObject())
+    state = {"on": True}
+
+    def blocked():
+        if state["on"] is None:
+            raise RuntimeError("fenêtre détruite")
+        return state["on"]
+    keep = _Frame()
+    gtk_menu.ignore_pointer(1234, blocked, keep=keep)
+    assert [(w, s) for w, s, _cb in connected] == [
+        (1234, b"enter-notify-event"), (1234, b"motion-notify-event")]
+    cb = connected[0][2]
+    assert keep._gtk_menu_callbacks == [cb] and connected[1][2] is cb
+    assert cb(None, None, None) == 1
+    state["on"] = False
+    assert cb(None, None, None) == 0
+    state["on"] = None
+    assert cb(None, None, None) == 0
+    connected.clear()
+    gtk_menu.ignore_pointer(0, blocked, keep=keep)                     # pas de widget
+    assert connected == []
+
+
+@pytest.mark.gui
+def test_bar_and_every_menu_ignore_the_pointer(monkeypatch):
+    """enable branche ignore_pointer sur la barre et sur chaque menu (une
+    petite fenêtre à part : la démonstration reste décorée une seule fois)."""
+    if not gtk_menu.available():
+        pytest.skip("GTK seulement")
+    frame = wx.Frame(None, title="pointeur")
+    mb = wx.MenuBar()
+    for title in ("&Fichier", "&Edition"):
+        menu = wx.Menu()
+        menu.Append(wx.ID_ANY, "Un")
+        mb.Append(menu, title)
+    frame.SetMenuBar(mb)
+    frame.Show()
+    _pump(10)
+    seen = []
+    monkeypatch.setattr(gtk_menu, "ignore_pointer",
+                        lambda widget, blocked, keep: seen.append((widget, blocked)))
+    try:
+        mk = menukeys.enable(frame)
+        _pump(5)
+        widgets = [w for w, _b in seen]
+        assert widgets[0] == gtk_menu.menubar_widget(mb) and widgets[0]
+        assert sorted(widgets[1:]) == sorted(gtk_menu.submenu(it) for it in gtk_menu.bar_items(mb))
+        assert all(b == mk.pointer_blocked for _w, b in seen)
+    finally:
+        frame.Destroy()
+        _pump(5)
+
+
+@pytest.mark.gui
+def test_item_selected_behind_the_keyboard_keeps_the_bar_mode(bar):
+    """Filet de 12h2 : un élément sélectionné par GTK seul (pointeur) dans
+    le menu ouvert sur son titre au clavier — les touches restent celles du
+    mode barre ; Bas y entre pour de bon."""
+    _key(bar, ord("e"))
+    g = _lib()
+    edition = _menu_of(bar, 1)
+    g.gtk_menu_shell_select_item(edition, gtk_menu.menu_items(
+        gtk_menu.bar_items(bar.GetMenuBar())[1])[1])
+    _pump()
+    assert _where(bar) == ("Edition", "Refaire", True)
+    assert _key(bar, RIGHT)
+    assert _where(bar) == ("Affichage", None, True)
+    _key(bar, LEFT)
+    g.gtk_menu_shell_select_item(_menu_of(bar, 1), gtk_menu.menu_items(
+        gtk_menu.bar_items(bar.GetMenuBar())[1])[1])
+    _pump()
+    assert _key(bar, DOWN)
+    assert _where(bar) == ("Edition", "Annuler", True) and bar.keys.bar_item is None
+    _key(bar, DOWN)
+    assert _where(bar) == ("Edition", "Refaire", True)                  # puis GTK
+    assert bar.bells == [] and bar.hooked == []

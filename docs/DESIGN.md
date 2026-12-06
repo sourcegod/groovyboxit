@@ -19343,3 +19343,18 @@ posant le pointeur sur la barre ou sur un menu par `gdk_device_warp`
 Essai de l'utilisateur concluant : Droite et Gauche font le tour complet
 (Alt seul et F10), Alt+G puis Droite → Insertion, Bas → premier élément,
 Échap → titre puis fermeture.
+
+**12i1 — tests (2026-12-06).** `tests/test_apply_effects.py`, 25 tests
+(tests de 12h1) : rendu sur des rampes et des impulsions (place et niveau
+des échos, queue au-delà de la fin, attente bornée à la mémoire des
+effets, plafond, limiteurs), fichiers, mixin sur une fenêtre factice,
+vraie fenêtre avec Ctrl+Z. Défaut trouvé dans 12h1 et corrigé ici : le
+compte rendu de plusieurs pistes disait « effets retirés de la pistes »
+(« des pistes »). Tests de 12h2 : 13 dans `tests/test_menukeys.py` (sans
+GTK : bar_item, keyboard, pointer_blocked, bar_move ; ignore_pointer ;
+démonstration avec le pointeur posé par `gdk_device_warp` dans un menu
+ou sur un titre, puis remis dans un coin) et 1 dans
+`tests/test_menu_bar.py`, le scénario de l'essai dans la vraie fenêtre
+(pointeur au-dessus d'« Aller à ») : il échoue avec le code d'avant 12h2
+(« Mesure suivante » sélectionné). Mutations : 24 détectées sur 24 pour
+12h1, 14 sur 14 pour 12h2.
