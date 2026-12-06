@@ -1414,3 +1414,161 @@ def test_main_window_effects_check_items(bar_mode, monkeypatch):
         win._router._track_effects[:] = saved
         win._player._cur_track = cur
         win._sync_effects_chain()
+
+
+# ----------------------------------------------------------------------
+# Cases à cocher : Espace coche, Entrée valide (Phase 9 étape 13e1, tests
+# de 13d2) — logique sur une barre construite, puis vraies touches GTK
+# ----------------------------------------------------------------------
+
+class _PfFrame(_Frame):
+    """Fenêtre à la case « Volume Post-Fader » : son état, ses exécutions."""
+
+    def __init__(self):
+        super().__init__()
+        self.on, self.runs = False, 0
+
+    def _fx_menu_post_fader(self):
+        return self.on
+
+    def _menu_toggle_post_fader(self):
+        self.on = not self.on
+        self.runs += 1
+
+
+@pytest.fixture
+def pf(monkeypatch):
+    frame = _PfFrame()
+    menu_bar.install(frame, menu_bar.MAIN)
+    monkeypatch.setattr(menu_bar.wx, "CallLater", lambda ms, fn, *a: fn(*a))
+    monkeypatch.setattr(menu_bar.wx, "CallAfter", lambda fn, *a: fn(*a))
+    state = {"open": True}
+    monkeypatch.setattr(menu_bar, "_menu_open", lambda win, mi: state["open"])
+    mid = next(m for m, it in frame._menu_items.items() if it.check == "_fx_menu_post_fader")
+    mi = frame.GetMenuBar().FindItemById(mid)
+
+    def key(open_after):
+        """Activation par GTK : la case basculée, le menu ouvert ou non."""
+        state["open"] = open_after
+        mi.Check(not mi.IsChecked())
+        menu_bar._on_menu(frame, wx.CommandEvent(wx.wxEVT_MENU, mid))
+
+    def close():
+        state["open"] = False
+        menu_bar._settle_pending(frame)
+
+    frame.space, frame.enter, frame.close_menu = (lambda: key(True)), (lambda: key(False)), close
+    frame.case = mi
+    yield frame
+    frame.Destroy()
+
+
+def test_check_space_only_checks(pf):
+    pf.space()
+    assert pf.case.IsChecked() and pf.runs == 0 and pf._menu_pending
+
+
+def test_check_space_then_enter_runs_once(pf):
+    pf.space()
+    pf.enter()                                    # GTK la rebascule
+    assert (pf.runs, pf.on, pf.case.IsChecked()) == (1, True, True)
+    assert pf._menu_pending == {}
+
+
+def test_check_enter_alone_runs_once(pf):
+    pf.enter()
+    assert (pf.runs, pf.on) == (1, True)
+
+
+def test_check_space_twice_then_enter_does_nothing(pf):
+    pf.space()
+    pf.space()
+    pf.enter()
+    assert (pf.runs, pf.on, pf.case.IsChecked()) == (0, False, False)
+
+
+def test_check_space_then_menu_closed_reverts(pf):
+    pf.space()
+    pf.close_menu()                               # Échap, Alt seul, autre menu
+    assert (pf.runs, pf.case.IsChecked()) == (0, False)
+    assert pf._menu_pending == {} and pf._menu_closed_pending
+    pf.ProcessEvent(wx.MenuEvent(wx.wxEVT_MENU_OPEN, 0, None))   # menu rouvert
+    assert pf._menu_closed_pending == {}
+    pf.enter()                                    # puis Entrée seule : une fois
+    assert (pf.runs, pf.on) == (1, True)
+
+
+def test_check_menu_closed_before_the_enter_activation(pf):
+    """GTK referme le menu AVANT d'activer l'élément sur Entrée : la case
+    mise de côté vaut encore pour cette validation."""
+    pf.space()
+    pf.close_menu()
+    pf.enter()
+    assert (pf.runs, pf.on, pf.case.IsChecked()) == (1, True, True)
+
+
+def test_check_space_twice_menu_closed_before_enter_does_nothing(pf):
+    """Espace deux fois puis Entrée, la fermeture du menu arrivée avant
+    l'activation : la case mise de côté empêche Entrée de la rebasculer."""
+    pf.space()
+    pf.space()
+    pf.close_menu()
+    pf.enter()
+    assert (pf.runs, pf.on, pf.case.IsChecked()) == (0, False, False)
+
+
+def test_check_pending_kept_by_refresh(pf):
+    pf.space()
+    menu_bar.refresh_checks(pf)                   # minuterie du monitoring
+    assert pf.case.IsChecked()
+
+
+def test_check_pending_validated_by_another_item(pf):
+    pf.space()
+    other = next(m for m, it in pf._menu_items.items()
+                 if it.call == "_menu_master_mix_reset")
+    calls = []
+    pf._menu_master_mix_reset = lambda: calls.append(1)
+    menu_bar._on_menu(pf, wx.CommandEvent(wx.wxEVT_MENU, other))   # menu refermé
+    assert calls == [1] and (pf.runs, pf.on) == (1, True)
+
+
+SPACE, ENTER, ESCAPE = 0x20, 0xff0d, 0xff1b
+
+
+@pytest.mark.gui
+def test_main_window_check_item_by_real_keys(bar_mode, monkeypatch):
+    """Vraies touches GTK sur Mixer > Volume Post-Fader (essai de 13d1 :
+    Espace puis Entrée exécutaient deux fois). Les deux suites qui
+    dépendent de GTK (fermeture du menu avant l'activation sur Entrée,
+    fermeture par Échap) ; les autres : tests sur la barre construite
+    (environ 1 s par vraie touche sur la vraie fenêtre)."""
+    win = bar_mode
+    monkeypatch.setattr(menu_bar, "MENU_DELAY_MS", 1)
+    state = {"on": False, "n": 0}
+
+    def toggle():
+        state["on"] = not state["on"]
+        state["n"] += 1
+    monkeypatch.setattr(win, "_menu_toggle_post_fader", toggle)
+    monkeypatch.setattr(win, "_fx_menu_post_fader", lambda: state["on"])
+    mid = next(m for m, it in win._menu_items.items() if it.check == "_fx_menu_post_fader")
+    case = win.GetMenuBar().FindItemById(mid)
+    results = []
+    for keys in [(SPACE, ENTER), (SPACE, ESCAPE)]:
+        state.update(on=False, n=0)
+        gtk_menu.close(win.GetMenuBar())
+        _yield()
+        menu_bar.refresh_checks(win)
+        win._menukeys._open(TITLES.index("Mixer"), False)
+        _yield()
+        _real_key(win, 0xff52)                    # Haut : dernier élément
+        assert _state(win) == ("Mixer", "Volume Post-Fader")
+        for k in keys:
+            _real_key(win, k)                     # attend déjà la boucle d'événements
+            menu_bar.refresh_checks(win)          # minuterie du monitoring
+        _yield(5, 0.01)                           # exécutions différées (CallLater)
+        gtk_menu.close(win.GetMenuBar())
+        _yield()
+        results.append((state["n"], case.IsChecked()))
+    assert results == [(1, True), (0, False)]

@@ -19603,3 +19603,25 @@ global, autres bus. Aucun défaut trouvé. Mutations (par `tools/tests.sh`)
 - Essai sous écran virtuel (vraie fenêtre) : points 16 / 48 → fenêtre
   (16, 48), « Boucle (toutes les pistes ; 2:1:1 à 4:1:1) »,
   `Pat_01_boucle.wav`.
+- Essai de l'utilisateur : concluant (six essais).
+
+**13e1 — Tests (2026-12-06).**
+- Nouveau fichier `tests/test_post_fader.py` (54 tests) : réglage et
+  défaut, voix, `bus_fader` (courbe, pan, muette / hors solo),
+  `sync_bus_gains`, mises à jour immédiates du routeur, `set_post_fader`,
+  `render_copy` ; grille (pan du pad gardé, pan global retiré), suivi en
+  temps réel, clips, monitoring ; banques (CC7 / CC10 au neutre, canal
+  partagé) ; Pattern et pattern figé ; export (même niveau qu'en
+  Pré-Fader au pan global près de l'appli, pas de rampe au début, échos
+  baissés avec le volume, bus de la session) ; Mixer > Volume Post-Fader ;
+  source Boucle (13d3).
+- `tests/test_menu_bar.py` (+ 10, 123) : logique des cases sur une barre
+  construite (activation GTK simulée, menu ouvert ou refermé) et un test
+  gui par vraies touches GTK (Espace + Entrée, Espace + Échap). Les cinq
+  suites de l'essai par vraies touches prenaient 81 s (environ 1 s par
+  touche sur la vraie fenêtre) : seules les deux qui dépendent de GTK
+  sont gardées (16 s).
+- Aucun défaut trouvé. Mutations (par `tools/tests.sh`) : 27 détectées sur
+  29, puis deux tests ajoutés (réglage sans rampe pendant une rampe ;
+  Espace deux fois, menu refermé avant l'activation sur Entrée) : 29 sur
+  29.
