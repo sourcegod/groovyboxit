@@ -23,7 +23,7 @@ import soundfile as sf
 import sounddevice as sd
 
 from audio.live_limiter import LiveLimiter
-from audio.mixer_buses import MixerBusesMixin
+from audio.mixer_buses import MixerBusesMixin, pan_gains   # loi du pan : 13b1
 
 
 # ---------------------------------------------------------------------------
@@ -84,13 +84,6 @@ def _init_ramp(v):
     v.step_l = 0.0
     v.step_r = 0.0
     v.ramp   = 0
-
-
-def pan_gains(vol, pan):
-    """(gauche, droite) d'un volume et d'un pan −100..100 : le pan atténue un
-    seul côté (loi de Mixer.play, commune à set_voice_gain, 18b1)."""
-    pan_norm = max(-1.0, min(1.0, pan / 100.0))
-    return vol * (1.0 - max(0.0, pan_norm)), vol * (1.0 + min(0.0, pan_norm))
 
 
 def _block_gains(v, frames):
@@ -197,6 +190,8 @@ class Mixer(MixerBusesMixin):
     set_bus, add_bus_source, add_channel_source, set_channel_bus
                                       bus par piste et chaîne d'effets
                                       (mixer_buses, Phase 9 étape 12b1)
+    set_bus_gain(id, vol, pan)        volume et balance d'un bus, après sa
+                                      chaîne (Post-Fader, Phase 9 étape 13b1)
     mix(out)                          → mélange de frames, sans écrêtage
     voice_count()
     """

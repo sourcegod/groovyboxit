@@ -19493,3 +19493,17 @@ de l'utilisateur avant chaque commit d'implémentation.
 d'effets, volume et pan global sur son étage, affichée à la fin de la
 liste des pistes par une case du menu Affichage, Ctrl+F8 ; non
 enregistrable ; plus tard gelable).
+
+**13b1 — étage de volume des bus (2026-12-06).** `mixer_buses._Fader`,
+champ `fader` de chaque `_Bus`, gardé quand le bus est remplacé
+(`set_bus`, sources) ; `Mixer.set_bus_gain(id, vol, pan)` (crée le bus
+s'il manque ; cible posée en un seul tuple, lue par le callback) et
+`bus_gain(id)` ; appliqué dans `_mix_buses` après la chaîne, avant la
+sortie, par une rampe de `GAIN_RAMP_MS` (441 échantillons à 44,1 kHz),
+gain exact en fin de rampe ; 1 / 1 sans rampe : rien n'est multiplié
+(Pré-Fader, le son d'avant à l'identique). `pan_gains` déplacé dans
+`mixer_buses` (import circulaire évité), toujours importable depuis
+`sound_device_driver`. Essai : son constant 0,5 → volume 0,5 et pan
+100 : (0 ; 0,25) au bout de la rampe, volume 0 : silence ; 16 bus en
+Post-Fader 0,12 ms par bloc de 512 (budget 11,6 ms). Rien ne l'appelle
+encore dans l'appli (13d1).

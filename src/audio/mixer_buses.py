@@ -22,7 +22,12 @@
     - sources par canal MIDI : add_channel_source(fn) — fn(mix, outs), outs
       = 16 tampons (None : le canal va au mix) ; set_channel_bus(canal, id)
       dit quel bus reçoit un canal (moteurs de banque FluidSynth, sfizz) ;
-    - ordre : un bus est traité après tous ceux qui lui envoient.
+    - ordre : un bus est traité après tous ceux qui lui envoient ;
+    - étage de volume (Phase 9 étape 13b1, docs/DESIGN.md § Phase 9 étape
+      13a F4) : set_bus_gain(id, vol, pan) — après la chaîne, gain et
+      balance (pan_gains, la loi des voix), par une rampe de GAIN_RAMP_MS ;
+      1 / 0 par défaut (Pré-Fader : rien n'est multiplié) ; gardé quand le
+      bus change (set_bus, sources).
     Tables remplacées en entier à chaque changement (lecture sans verrou
     dans le callback). Prototype Python, cible C/C++ : tampons alloués au
     premier bloc de chaque taille, aucune allocation ensuite.
@@ -37,6 +42,53 @@ import numpy as np
 NUM_CHANNELS = 16
 MASTER = "master"       # bus « mix général » : voice_bus(MASTER), jamais d'effets
 _UNSET = object()
+RAMP_MS = 10            # rampe de l'étage de volume si le Mixer n'en donne pas
+
+
+def pan_gains(vol, pan):
+    """(gauche, droite) d'un volume et d'un pan −100..100 : le pan atténue un
+    seul côté (loi de Mixer.play, commune à set_voice_gain, 18b1 ; aussi la
+    balance de l'étage de volume des bus, 13b1)."""
+    pan_norm = max(-1.0, min(1.0, pan / 100.0))
+    return vol * (1.0 - max(0.0, pan_norm)), vol * (1.0 + min(0.0, pan_norm))
+
+
+class _Fader:
+    """Étage de volume d'un bus (13b1) : gains courants, rampe en cours,
+    cible posée par un autre fil (un seul tuple, lu par le callback)."""
+    __slots__ = ("gain_l", "gain_r", "step_l", "step_r", "ramp", "target", "applied")
+
+    def __init__(self):
+        self.gain_l = self.gain_r = 1.0
+        self.step_l = self.step_r = 0.0
+        self.ramp = 0
+        self.target = self.applied = (1.0, 1.0)
+
+    def apply(self, buf, ramp_frames):
+        """Gains appliqués à buf (frames, 2) ; une nouvelle cible part du
+        gain courant et y va en ramp_frames échantillons."""
+        target = self.target
+        if target != self.applied:
+            n = max(1, int(ramp_frames))
+            self.step_l = (target[0] - self.gain_l) / n
+            self.step_r = (target[1] - self.gain_r) / n
+            self.ramp, self.applied = n, target
+        frames = len(buf)
+        if self.ramp > 0:
+            n = min(self.ramp, frames)
+            k = np.arange(1, frames + 1, dtype=np.float32)
+            k[n:] = n
+            buf[:, 0] *= (self.gain_l + self.step_l * k).astype(np.float32)
+            buf[:, 1] *= (self.gain_r + self.step_r * k).astype(np.float32)
+            self.ramp -= n
+            if self.ramp:
+                self.gain_l += self.step_l * n
+                self.gain_r += self.step_r * n
+            else:
+                self.gain_l, self.gain_r = self.applied
+        elif (self.gain_l, self.gain_r) != (1.0, 1.0):
+            buf[:, 0] *= np.float32(self.gain_l)
+            buf[:, 1] *= np.float32(self.gain_r)
 
 
 def play_on_master(driver, sound, *args, **kw):
@@ -52,12 +104,13 @@ def play_on_master(driver, sound, *args, **kw):
 
 
 class _Bus:
-    __slots__ = ("bus_id", "chain", "output", "sources", "buf")
+    __slots__ = ("bus_id", "chain", "output", "sources", "buf", "fader")
 
-    def __init__(self, bus_id, chain=None, output=None, sources=()):
+    def __init__(self, bus_id, chain=None, output=None, sources=(), fader=None):
         self.bus_id, self.chain, self.output = bus_id, chain, output
         self.sources = tuple(sources)
         self.buf = np.zeros((0, 2), dtype=np.float32)
+        self.fader = fader if fader is not None else _Fader()
 
 
 class MixerBusesMixin:
@@ -106,7 +159,8 @@ class MixerBusesMixin:
         sortie ferait une boucle d'envois."""
         buses = dict(self._buses)
         old = buses.get(bus_id)
-        bus = _Bus(bus_id, chain, output, old.sources if old else ())
+        bus = _Bus(bus_id, chain, output, old.sources if old else (),
+                   old.fader if old else None)
         if old is not None:
             bus.buf = old.buf
         buses[bus_id] = bus
@@ -120,6 +174,20 @@ class MixerBusesMixin:
         buses = dict(self._buses)
         del buses[bus_id]
         self._buses, self._bus_order = buses, self._order(buses)
+
+    def set_bus_gain(self, bus_id, vol, pan=0):
+        """Volume (≥ 0, 1 = tel quel) et balance (−100..100) du bus, après sa
+        chaîne (Post-Fader, 13b1) ; le mixage y va par une rampe de
+        GAIN_RAMP_MS. Le bus est créé s'il n'existe pas."""
+        if bus_id not in self._buses:
+            self.set_bus(bus_id)
+        tl, tr = pan_gains(max(0.0, float(vol)), pan)
+        self._buses[bus_id].fader.target = (float(tl), float(tr))
+
+    def bus_gain(self, bus_id):
+        """(gauche, droite) visés par l'étage de volume du bus ; None sans bus."""
+        bus = self._buses.get(bus_id)
+        return None if bus is None else bus.fader.target
 
     def bus_ids(self):
         return list(self._buses)
@@ -170,7 +238,7 @@ class MixerBusesMixin:
         bus = buses[bus_id]
         if fn in bus.sources:
             return
-        new = _Bus(bus_id, bus.chain, bus.output, bus.sources + (fn,))
+        new = _Bus(bus_id, bus.chain, bus.output, bus.sources + (fn,), bus.fader)
         new.buf = bus.buf
         buses[bus_id] = new
         self._buses, self._bus_order = buses, self._order(buses)
@@ -180,7 +248,8 @@ class MixerBusesMixin:
         if bus is None or fn not in bus.sources:
             return
         buses = dict(self._buses)
-        new = _Bus(bus_id, bus.chain, bus.output, tuple(f for f in bus.sources if f != fn))
+        new = _Bus(bus_id, bus.chain, bus.output, tuple(f for f in bus.sources if f != fn),
+                   bus.fader)
         new.buf = bus.buf
         buses[bus_id] = new
         self._buses, self._bus_order = buses, self._order(buses)
@@ -242,5 +311,7 @@ class MixerBusesMixin:
             chain = bus.chain
             if chain is not None and not chain.silent():
                 chain.process(buf)
+            bus.fader.apply(buf, getattr(self, "GAIN_RAMP_MS", RAMP_MS) / 1000.0
+                            * getattr(self, "_sr", 44100))
             target = bufs.get(bus.output) if bus.output is not None else None
             (mix if target is None else target)[:] += buf
