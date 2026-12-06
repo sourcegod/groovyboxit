@@ -201,8 +201,10 @@ class Pattern:
         return (num_steps if resolution is None else resolution) / val
     MAX_PATTERNS      = 99
     MAX_BARS          = 999
-    MAX_TRACKS        = 16
     DEFAULT_NUM_TRACKS = 16   # un canal MIDI par piste (Phase 7 étape 10d1)
+    # Nombre de pistes d'un projet (Phase 9 étape 14d1, § 14a2 P2) : 16 à 99
+    MIN_TRACKS = 16
+    MAX_TRACKS = 99
     KIT_CHANNEL        = 9    # canal 10 (batterie GM), 0-based
 
     @staticmethod
@@ -901,6 +903,26 @@ class Pattern:
                 )
         self._migrate_patch_note_bends()
         self._extend_tracks(Pattern.DEFAULT_NUM_TRACKS)
+        # Au-delà de 99 pistes (14d1, P2) : pistes en trop ignorées ;
+        # tracks_cut = leur nombre, annoncé par la fenêtre
+        self.tracks_cut = max(0, self._num_tracks - Pattern.MAX_TRACKS)
+        if self.tracks_cut:
+            self._truncate_tracks(Pattern.MAX_TRACKS)
+
+    # Listes par piste du pattern (une valeur par piste)
+    TRACK_LISTS = ("_track_slots", "_track_mutes", "_track_solos", "_track_volumes",
+                   "_track_pans", "_track_channels", "_track_midi_ins", "_track_midi_outs",
+                   "_track_kinds", "_track_audio_ins", "_track_names", "_track_effects",
+                   "_track_post_fader")
+
+    def _truncate_tracks(self, n):
+        """Ramène le pattern à n pistes (Phase 9 étape 14d1) : _tape et
+        listes par piste coupées (listes reconstruites)."""
+        with self._lock:
+            self._tape = self._tape[:n]
+        for name in Pattern.TRACK_LISTS:
+            setattr(self, name, list(getattr(self, name))[:n])
+        self._num_tracks = min(self._num_tracks, n)
 
     def _extend_tracks(self, n):
         """Porte le pattern à au moins n pistes (migration des presets à 8

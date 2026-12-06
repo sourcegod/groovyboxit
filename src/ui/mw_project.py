@@ -100,6 +100,7 @@ class ProjectMixin:
         self._pattern_cache       = [None] * len(self._pattern_list)
         self._pattern_cache_dirty = set(range(len(self._pattern_list)))
         self._apply_kit_rule()                         # kit → canal 10 (3b1, K2)
+        self._fit_tracks_if_any()                      # 16 pistes (14d1, P1)
         self._song_list       = [Song(i) for i in range(Song.MAX_SONGS)]
         self._cur_song_idx    = 0
         self._player._pattern_list_ref = self._pattern_list
@@ -1342,6 +1343,14 @@ class ProjectMixin:
         is_kit_slot = lambda slot_idx: self._rack.get_slot(slot_idx).type == InstrumentType.KIT
         return sum(len(pat.apply_kit_channels(is_kit_slot)) for pat in self._pattern_list)
 
+    def _fit_tracks_if_any(self):
+        """_fit_project_tracks (PatternMixin, Phase 9 étape 14d1) si la
+        fenêtre l'a et que son routeur suit un nombre de pistes ; 0 sinon."""
+        fit = getattr(self, "_fit_project_tracks", None)
+        if fit is None or not hasattr(getattr(self, "_router", None), "set_num_tracks"):
+            return 0
+        return fit()
+
     def _project_loaded_msg(self):
         """Message de Ctrl+O : fichier, et pistes kit mises au canal 10 s'il
         y en a (3b1, K7)."""
@@ -1349,10 +1358,14 @@ class ProjectMixin:
         n = getattr(self, "_kit_rule_count", 0)
         if n:
             msg += f" — {n} piste{'s' if n > 1 else ''} kit mise{'s' if n > 1 else ''} au canal 10"
+        cut = getattr(self, "_tracks_cut_count", 0)         # au-delà de 99 (14d1, P2)
+        if cut:
+            msg += f" — {cut} piste{'s' if cut > 1 else ''} au-delà de 99 ignorée{'s' if cut > 1 else ''}"
         return msg
 
     def _load_project(self):
         self._kit_rule_count = 0
+        self._tracks_cut_count = 0
         if not os.path.exists(self._project_path):
             # Démarrage sans projet : patterns neufs mis en règle, et le
             # routeur suit le pattern courant (3b1, K2, K5)
@@ -1389,6 +1402,8 @@ class ProjectMixin:
         # Pistes kit restées sur leur canal par défaut → canal 10, pour tous
         # les patterns (Phase 8 étape 3b1, K1, K2 ; remplace 10h7)
         self._kit_rule_count = self._apply_kit_rule()
+        # Un nombre de pistes par projet (Phase 9 étape 14d1, § 14a2 P1, P2)
+        self._tracks_cut_count = self._fit_tracks_if_any()
         # Tous les patterns ont changé : le cache de _capture_state (Undo)
         # ne doit plus servir les dicts du projet précédent (Phase 7 étape 10h9)
         self._pattern_cache_dirty = set(range(len(self._pattern_list)))
@@ -1619,6 +1634,7 @@ class ProjectMixin:
         """Restaure l'état de l'application depuis un snapshot undo/redo."""
         for i, pd in enumerate(state["patterns"]):
             self._pattern_list[i].from_dict(pd)
+        self._fit_tracks_if_any()                      # 14d1, P1 : Undo d'un ajout de pistes
         # Les dicts du state sont déjà la sérialisation à jour — on les réutilise
         # comme cache pour le prochain _capture_state().
         self._pattern_cache = list(state["patterns"])

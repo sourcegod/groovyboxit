@@ -179,6 +179,7 @@ class _FakeEditRouter:
     """Routeur minimal (17h1) : pistes sur slot Banque (slot à canaux depuis
     la Phase 8 étape 7d1), canal et poursuite."""
     NUM_TRACKS = 16
+    num_tracks = 16          # nombre de pistes du routeur (Phase 9 étape 14d1)
 
     def __init__(self, bank_tracks=()):
         self.bank_tracks = set(bank_tracks)

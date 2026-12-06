@@ -175,7 +175,7 @@ class TrackMidiOutMixin:
         """Départ de la lecture (chase) : banque, programme, volume et pan de
         chaque piste externe, à l'état de la poursuite (canal courant, CC0,
         CC32, programme)."""
-        for t in range(self.NUM_TRACKS):
+        for t in range(self.num_tracks):          # 14d1
             ext = self._ext_port(t)
             if ext is None:
                 continue

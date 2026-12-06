@@ -156,6 +156,11 @@ class SongMixin:
         self._cur_pattern_idx = next_pat_idx
         self._pattern_listbox.SetSelection(next_pat_idx)
         self._player.voice_manager.from_list(new._voices)
+        n = getattr(self._router, "num_tracks", None)       # 14d1, P1
+        if n is not None and new._num_tracks < n:
+            new._extend_tracks(n)
+        elif n is not None and new._num_tracks > n:
+            self._router.set_num_tracks(new._num_tracks)
         self._router._track_slots[:]   = new._track_slots
         self._router._track_mutes[:]   = new._track_mutes
         self._router._track_solos[:]   = new._track_solos

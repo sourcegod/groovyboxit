@@ -136,6 +136,9 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
         self._driver     = driver   # propagé aux SynthEngine
         self._schedule   = schedule or self._timer_schedule
 
+        # Nombre de pistes de ce routeur (Phase 9 étape 14d1, § 14a2 P3) :
+        # celui du projet, NUM_TRACKS par défaut ; set_num_tracks le change
+        self.num_tracks      = self.NUM_TRACKS
         self._track_slots    = [0] * self.NUM_TRACKS
         self._track_mutes    = [False] * self.NUM_TRACKS
         self._track_solos    = [False] * self.NUM_TRACKS
@@ -204,6 +207,38 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
         """Ordonnanceur par défaut : fn(*args) dans delay_ms, horloge murale."""
         threading.Timer(delay_ms / 1000.0, fn, args).start()
 
+    def set_num_tracks(self, n):
+        """Porte le routeur à n pistes (Phase 9 étape 14d1, § 14a2 P3) :
+        chaque liste par piste étendue avec ses défauts ou coupée ; voix et
+        clips des pistes retirées arrêtés. Listes remplacées, pas changées
+        en place (lues par d'autres fils)."""
+        n = int(n)
+        old = self.num_tracks
+        if n == old and len(self._track_slots) == n:
+            return
+        for t in range(n, min(old, len(self._track_slots))):
+            self.cut_track_notes(t)                  # pistes retirées : silence
+
+        def fit(lst, default):
+            lst = list(lst[:n])
+            return lst + [default(t) for t in range(len(lst), n)]
+        self._track_slots    = fit(self._track_slots, lambda t: 0)
+        self._track_mutes    = fit(self._track_mutes, lambda t: False)
+        self._track_solos    = fit(self._track_solos, lambda t: False)
+        self._track_volumes  = fit(self._track_volumes, lambda t: 100)
+        self._track_pans     = fit(self._track_pans, lambda t: 0)
+        self._track_channels = fit(self._track_channels, Pattern.default_channel)
+        self._track_cur_channels = fit(self._track_cur_channels,
+                                       lambda t: self._track_channels[t])
+        self._track_kinds     = fit(self._track_kinds, lambda t: "midi")
+        self._track_audio_ins = fit(self._track_audio_ins, lambda t: "")
+        self._track_effects   = fit(self._track_effects, lambda t: track_effects.default())
+        self._track_post_fader = fit(self._track_post_fader,
+                                     lambda t: self.DEFAULT_POST_FADER)
+        self._track_midi_outs = fit(self._track_midi_outs, lambda t: "")
+        self._track_midi_ins  = fit(self._track_midi_ins, lambda t: "")
+        self.num_tracks = n
+
     def render_copy(self, driver, bank_engine=None, schedule=None, status_cb=None,
                     sfz_engine=None):
         """Copie du routeur pour le rendu hors temps réel de l'export WAV
@@ -221,6 +256,7 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
                         status_cb or (lambda msg: None), driver=driver,
                         bank_engine=bank_engine, schedule=schedule,
                         sfz_engine=sfz_engine, sfz_dir=self.sfz_dir)
+        r.set_num_tracks(self.num_tracks)                     # 14d1, P3
         r._track_slots        = list(self._track_slots)
         r._track_mutes        = list(self._track_mutes)
         r._track_solos        = list(self._track_solos)
@@ -240,6 +276,8 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
         r._track_audio_ins    = list(self._track_audio_ins)
         r._track_effects      = track_effects.copy_list(self._track_effects)   # 11d1
         r._track_post_fader   = list(self._track_post_fader)                  # 13d1
+        r._track_midi_outs    = list(self._track_midi_outs)
+        r._track_midi_ins     = list(self._track_midi_ins)
         r.audio_resolver      = self.audio_resolver
         r._clip_cache         = self._clip_cache              # fichiers déjà lus
         copies = {}                     # un même moteur partagé par deux slots : une copie
@@ -359,7 +397,7 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
         """Canaux joués par les pistes non vides de tape en mode Rack : leur
         canal, et celui de chacun de leurs Program Change (O3), triés."""
         chans = set()
-        for t, events in enumerate(tape[:self.NUM_TRACKS]):
+        for t, events in enumerate(tape[:self.num_tracks]):
             if not events:
                 continue
             chans.add(self._track_channels[t])
@@ -789,7 +827,7 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
         if driver is None or not hasattr(driver, "set_bus_gain"):
             return
         buses = set(driver.bus_ids())
-        for t in range(self.NUM_TRACKS):
+        for t in range(self.num_tracks):
             if t in buses or self.post_fader(t):
                 vol, pan = self.bus_fader(t)
                 driver.set_bus_gain(t, vol, pan, ramp=ramp)
@@ -803,7 +841,7 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
     def _refresh_track_mix(self, track_idx=None):
         """Volume et pan de la piste (de toutes sans piste) renvoyés aux
         canaux de banque, aux voix en cours et aux bus."""
-        tracks = range(self.NUM_TRACKS) if track_idx is None else [track_idx]
+        tracks = range(self.num_tracks) if track_idx is None else [track_idx]
         for t in tracks:
             if self._chan_slot_of(t) is not None:
                 self._send_bank_mix(t)
@@ -886,7 +924,7 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
         if force:
             self._chan_sel = [None] * len(self._chan_sel)
         owners = {}
-        for t in range(self.NUM_TRACKS):
+        for t in range(self.num_tracks):
             slot = self._chan_slot_of(t)
             if slot is None:
                 continue
@@ -901,7 +939,7 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
             owners[ch] = (t, slot)
         for ch, (t, slot) in owners.items():
             self._select_channel(ch, slot, t)
-        for t in range(self.NUM_TRACKS):
+        for t in range(self.num_tracks):
             if self._chan_slot_of(t) is not None:
                 self._send_bank_mix(t)
 
@@ -929,7 +967,7 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
         chan_cc   = {cc: [0] * 16 for cc in self._CHASED_CCS}
         chan_bend = [0] * 16
         found = []
-        for t, events in enumerate(tape[:self.NUM_TRACKS]):
+        for t, events in enumerate(tape[:self.num_tracks]):
             if not self.rack_mode and self._chan_slot_of(t) is None \
                     and self._ext_port(t) is None:     # port externe aussi (12b1)
                 continue
@@ -976,7 +1014,7 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
         if engine is None:
             return
         wanted = {}                                  # (canal, slot) → programmes
-        for t, events in enumerate(tape[:self.NUM_TRACKS]):
+        for t, events in enumerate(tape[:self.num_tracks]):
             slot = self._chan_slot_of(t)
             if slot is not None and slot.type == InstrumentType.SFZ:
                 ch = self._track_cur_channels[t]
@@ -1100,7 +1138,7 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
 
     def unmute_all_tracks(self):
         """Démute toutes les pistes."""
-        self._track_mutes = [False] * self.NUM_TRACKS
+        self._track_mutes = [False] * len(self._track_mutes)
         self.sync_bus_gains()
 
     def toggle_track_solo(self, track_idx):
@@ -1111,7 +1149,7 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
 
     def unsolo_all_tracks(self):
         """Désactive le solo sur toutes les pistes."""
-        self._track_solos = [False] * self.NUM_TRACKS
+        self._track_solos = [False] * len(self._track_solos)
         self.sync_bus_gains()
 
     def _track_is_audible(self, track_idx):
@@ -1231,7 +1269,7 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
         for engine in engines:
             engine.reset_controllers()
         if engines:
-            for t in range(self.NUM_TRACKS):
+            for t in range(self.num_tracks):
                 if self._chan_slot_of(t) is not None:
                     self._send_bank_mix(t)
         seen = set()

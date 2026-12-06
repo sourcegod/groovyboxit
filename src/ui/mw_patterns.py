@@ -85,8 +85,30 @@ class PatternMixin:
         pat._track_effects   = track_effects.copy_list(self._router._track_effects)  # 11d1
         pat._track_post_fader = self._router._track_post_fader[:]                    # 13d1
 
+    def _fit_project_tracks(self):
+        """Un nombre de pistes par projet (Phase 9 étape 14d1, § 14a2 P1,
+        P2) : le plus grand des patterns, entre 16 et 99 ; les patterns plus
+        courts complétés, le routeur porté à ce nombre. Retourne le nombre de
+        pistes du projet ignorées au-delà de 99."""
+        pats = self._pattern_list
+        cut = max([0] + [getattr(p, "tracks_cut", 0) for p in pats])
+        n = max([Pattern.MIN_TRACKS] + [p._num_tracks for p in pats])
+        n = min(n, Pattern.MAX_TRACKS)
+        for p in pats:
+            if p._num_tracks < n:
+                p._extend_tracks(n)
+            p.tracks_cut = 0
+        self._router.set_num_tracks(n)
+        return cut
+
     def _apply_pattern_from_store(self, new):
         """Charge un Pattern du store dans le player et le router."""
+        # pattern neuf (16 pistes) d'un projet qui en a plus : complété (14d1)
+        n = getattr(self._router, "num_tracks", None)
+        if n is not None and new._num_tracks < n:
+            new._extend_tracks(n)
+        elif n is not None and new._num_tracks > n:
+            self._router.set_num_tracks(new._num_tracks)
         live = self._player._pattern
         live.copy_from(new)
         self._player.set_bpm(new._bpm)

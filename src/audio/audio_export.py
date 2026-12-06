@@ -292,6 +292,8 @@ class _PatternState:
 
     def apply(self, router, load=False):
         p = self.pattern
+        if hasattr(router, "set_num_tracks"):
+            router.set_num_tracks(len(p._track_slots))       # 14d1, P1
         router._track_slots[:]    = p._track_slots
         router._track_mutes[:]    = p._track_mutes
         router._track_solos[:]    = p._track_solos

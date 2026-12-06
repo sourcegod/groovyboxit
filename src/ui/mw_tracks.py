@@ -349,7 +349,7 @@ class TrackMixin:
             if is_bank and program is not None and key != orig_key:
                 live._tape[tidx] = with_bank_header(saved_tape[tidx], channel, program, msb, lsb)
                 for t, events in enumerate(saved_tape):
-                    if t == tidx or t >= r.NUM_TRACKS or r._chan_slot_of(t) is None:
+                    if t == tidx or t >= r.num_tracks or r._chan_slot_of(t) is None:
                         continue
                     header = bank_header(events)
                     if header is not None and header[0] == channel \
@@ -447,6 +447,17 @@ class TrackMixin:
         return label
 
     def _refresh_track_list(self):
+        """Libellés des pistes ; liste refaite si le nombre de pistes du
+        projet a changé (Phase 9 étape 14d1, § 14a2 P4 : Ctrl+N, Ctrl+O,
+        Undo), piste courante gardée ou ramenée à la dernière."""
+        n = getattr(self._router, "num_tracks", self._track_list.GetCount())
+        if self._track_list.GetCount() != n:
+            if self._player._cur_track >= n:
+                self._player._cur_track = n - 1
+            self._track_list.Set([self._track_label(i) for i in range(n)])
+            from ui.gtk_listbox import select_with_cursor
+            select_with_cursor(self._track_list, self._player._cur_track)
+            return
         for i in range(self._track_list.GetCount()):
             self._track_list.SetString(i, self._track_label(i))
 

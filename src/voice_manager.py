@@ -32,6 +32,10 @@ class VoiceManager:
         return self._voices[pad_idx].volume / 100.0
 
     def get_name(self, pad_idx):
+        """Nom du pad ; "" hors des pads (repli du nom des pistes au-delà de
+        la 16e, Phase 9 étape 14d1)."""
+        if not 0 <= pad_idx < len(self._voices):
+            return ""
         return self._voices[pad_idx].name
 
     def get_pan(self, pad_idx):

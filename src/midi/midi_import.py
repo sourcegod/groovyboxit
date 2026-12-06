@@ -238,7 +238,7 @@ def build_pattern_from_midi(mid, *, name=""):
     ppq       = mid.ticks_per_beat
 
     groups, tempos, sigs, end, conductor_name = _read_tracks(mid, report)
-    if len(groups) > Pattern.MAX_TRACKS:
+    if len(groups) > Pattern.DEFAULT_NUM_TRACKS:       # 16 canaux : fusion (Phase 9 étape 14d1 : MAX_TRACKS vaut 99)
         groups = _merge_by_channel(groups)
         report.merged = True
 

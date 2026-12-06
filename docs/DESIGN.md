@@ -19800,3 +19800,21 @@ piste, quel qu'en soit le nombre.
 | 14f1 / 14g1 | Ligne Master dans l'appli (14a M1, M3, M4, M8) ; tests |
 | 14h1 / 14i1 | Export via le Master (14a M7) ; tests |
 | 14j1 | Clôture : changeLog, tag |
+
+### Notes de réalisation 14d1
+
+- `Pattern.MIN_TRACKS = 16`, `MAX_TRACKS = 99` (l'ancien `MAX_TRACKS = 16`,
+  seuil de fusion de l'import MIDI, devient `DEFAULT_NUM_TRACKS` : la
+  fusion par canal au-delà de 16 pistes ne change pas) ; `tracks_cut`,
+  `_truncate_tracks`, `TRACK_LISTS`.
+- `TrackRouter.num_tracks` et `set_num_tracks(n)` (notes des pistes
+  retirées coupées) ; `render_copy` garde le nombre et les ports MIDI.
+- `_fit_project_tracks` (PatternMixin) : Ctrl+N, Ctrl+O, Undo ; pattern
+  neuf complété au chargement dans le routeur (pattern, song, export).
+- `_refresh_track_list` refait la liste quand le nombre change.
+- `VoiceManager.get_name` : "" hors des pads (repli du nom des pistes).
+- Essai de l'utilisateur (projets à 24 et 120 pistes écrits par script) :
+  concluant ; Fin sur la liste des pistes reste « aller au limiteur » ;
+  volume de départ 100 au lieu de 42 sur Track_21 signalé une fois, non
+  reproduit (le test par la vraie fenêtre donne 42 → 43) : à revoir à
+  l'essai de 14f1.
