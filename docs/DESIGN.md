@@ -19507,3 +19507,11 @@ gain exact en fin de rampe ; 1 / 1 sans rampe : rien n'est multiplié
 100 : (0 ; 0,25) au bout de la rampe, volume 0 : silence ; 16 bus en
 Post-Fader 0,12 ms par bloc de 512 (budget 11,6 ms). Rien ne l'appelle
 encore dans l'appli (13d1).
+
+**13c1 — tests (2026-12-06).** 15 tests de plus dans
+`tests/test_mixer_buses.py` (51) : loi du pan partagée, défaut et
+création, neutre à l'identique, gain et balance, rampe (forme, blocs,
+taux), cible changée en cours de rampe, gain après une chaîne non
+linéaire, échos tus à volume 0, gain gardé, bus de groupe, volume
+global, autres bus. Aucun défaut trouvé. Mutations (par `tools/tests.sh`)
+: 18 détectées sur 18.

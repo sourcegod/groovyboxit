@@ -495,3 +495,185 @@ def test_sfizz_other_channels_stay_in_out(eng, sfz):
     for i in range(0, frames, 512):
         eng.render(out[i:i + 512], [o[i:i + 512] if o is not None else None for o in outs])
     assert _rms(out) > 0.01 and not outs[2].any()
+
+
+# ----------------------------------------------------------------------
+# Étage de volume des bus (Phase 9 étape 13c1, tests de 13b1 ; docs/DESIGN.md
+# § Phase 9 étape 13a F4) : gain et balance après la chaîne, rampe
+# ----------------------------------------------------------------------
+
+RAMP = int(Mixer.GAIN_RAMP_MS / 1000 * SR)          # 441 échantillons
+
+
+def _held(m, bus, value=0.5):
+    """Voix constante de 2 s sur le bus."""
+    m.set_bus(bus) if bus not in m.bus_ids() else None
+    m.play(SdSound(np.full((2 * SR, 2), value, np.float32), SR), 1.0, 0, bus=bus)
+
+
+class _Clip:
+    """« Chaîne » non linéaire : écrête à ±0,3 (montre où vient le gain)."""
+    def silent(self):
+        return False
+
+    def process(self, buf):
+        np.clip(buf, -0.3, 0.3, out=buf)
+
+
+def test_pan_gains_shared_with_the_voices():
+    from audio import mixer_buses, sound_device_driver
+    assert sound_device_driver.pan_gains is mixer_buses.pan_gains
+    assert mixer_buses.pan_gains(0.5, 0) == (0.5, 0.5)
+    assert mixer_buses.pan_gains(0.5, 100) == (0.0, 0.5)
+    assert mixer_buses.pan_gains(0.5, -50) == (0.5, 0.25)
+    assert mixer_buses.pan_gains(1.0, 300) == (0.0, 1.0)            # borné
+
+
+def test_bus_gain_default_and_creation():
+    m = Mixer(SR)
+    assert m.bus_gain(4) is None
+    m.set_bus(4)
+    assert m.bus_gain(4) == (1.0, 1.0)
+    m.set_bus_gain(6, 0.5, -50)                                     # crée le bus
+    assert m.bus_ids() == [4, 6] and m.bus_gain(6) == (0.5, 0.25)
+    assert m.bus_chain(6) is None and m.bus_output(6) is None
+    m.set_bus_gain(6, -2.0)
+    assert m.bus_gain(6) == (0.0, 0.0)                              # jamais négatif
+
+
+def test_neutral_stage_leaves_the_sound_alone():
+    a, b = Mixer(SR), Mixer(SR)
+    for m in (a, b):
+        _held(m, 2, 0.37)
+        m.set_bus(2, chain=_gain_chain(3))
+    b.set_bus_gain(2, 1.0, 0)
+    for _ in range(3):
+        assert np.array_equal(_mix(a, 512), _mix(b, 512))
+
+
+def test_gain_and_balance_after_the_ramp():
+    m = Mixer(SR)
+    _held(m, 1)
+    m.set_bus_gain(1, 0.5, 100)
+    _mix(m, 512)
+    out = _mix(m, 512)
+    assert np.allclose(out[:, 0], 0.0) and np.allclose(out[:, 1], 0.25)
+    m.set_bus_gain(1, 0.5, -50)
+    _mix(m, 512)
+    out = _mix(m, 512)
+    assert np.allclose(out[:, 0], 0.25) and np.allclose(out[:, 1], 0.125)
+
+
+def test_ramp_is_linear_over_ten_ms_across_blocks():
+    m = Mixer(SR)
+    _held(m, 1)
+    m.set_bus_gain(1, 0.0)
+    out = np.concatenate([_mix(m, 256), _mix(m, 256)])
+    left = out[:, 0]
+    expected = 0.5 * (1.0 - np.minimum(np.arange(1, 513), RAMP) / RAMP)
+    assert np.allclose(left, expected, atol=1e-5)
+    assert left[RAMP - 1] == 0.0 and not left[RAMP:].any()          # exact au bout
+    assert np.all(np.diff(left[:RAMP]) < 0)
+
+
+def test_ramp_length_follows_the_samplerate():
+    m = Mixer(48000)
+    m.set_bus(0)
+    m.play(SdSound(np.full((48000, 2), 0.5, np.float32), 48000), 1.0, 0, bus=0)
+    m.set_bus_gain(0, 0.0)
+    out = np.zeros((1024, 2), np.float32)
+    m.mix(out)
+    assert out[478, 0] > 0 and not out[480:].any()                  # 480 échantillons
+
+
+def test_new_target_during_a_ramp_starts_from_where_it_is():
+    m = Mixer(SR)
+    _held(m, 1)
+    m.set_bus_gain(1, 0.0)
+    first = _mix(m, 200)[:, 0]
+    m.set_bus_gain(1, 1.0)
+    second = _mix(m, 600)[:, 0]
+    jump = abs(second[0] - first[-1])
+    assert jump < 0.5 / RAMP * 2                                    # pas de saut
+    assert np.allclose(second[RAMP:], 0.5)
+
+
+def test_gain_comes_after_the_chain():
+    """Chaîne qui écrête à 0,3, voix à 0,5, volume 0,5 : 0,15 (après) et
+    non 0,25 (avant la chaîne)."""
+    m = Mixer(SR)
+    _held(m, 1)
+    m.set_bus(1, chain=_Clip())
+    m.set_bus_gain(1, 0.5)
+    _mix(m, 512)
+    assert np.allclose(_mix(m, 512), 0.15)
+
+
+def test_zero_gain_silences_the_tails_too():
+    """Piste muette en Post-Fader (F6) : les échos en cours se taisent."""
+    m = Mixer(SR)
+    m.set_bus(1, chain=effects.Chain(SR, 2))
+    m.bus_chain(1).load([{"name": "delay", "params": {"time_ms": 20.0, "feedback": 80.0,
+                                                       "mix": 100.0}}])
+    m.play(SdSound(np.full((256, 2), 0.5, np.float32), SR), 1.0, 0, bus=1)
+    _mix(m, 512)
+    assert np.abs(_mix(m, 512)).max() > 0.05                        # échos qui sonnent
+    m.set_bus_gain(1, 0.0)
+    _mix(m, 512)
+    assert not _mix(m, 4096).any()
+    m.set_bus_gain(1, 1.0)
+    _mix(m, 512)
+    assert np.abs(_mix(m, 512)).max() > 0.0                         # la chaîne a continué
+
+
+@pytest.mark.parametrize("change", ["set_bus", "add_source", "remove_source"])
+def test_gain_kept_when_the_bus_changes(change):
+    m = Mixer(SR)
+    src = _source(0.0)
+    m.add_bus_source(1, src)
+    m.set_bus_gain(1, 0.25, 30)
+    target = m.bus_gain(1)
+    if change == "set_bus":
+        m.set_bus(1, chain=_gain_chain(0), output=None)
+    elif change == "add_source":
+        m.add_bus_source(1, _source(0.0))
+    else:
+        m.remove_bus_source(1, src)
+    assert m.bus_gain(1) == target
+    m.remove_bus(1)
+    m.set_bus(1)
+    assert m.bus_gain(1) == (1.0, 1.0)                              # bus neuf : neutre
+
+
+def test_gain_applies_before_the_group_bus():
+    m = Mixer(SR)
+    m.set_bus(9)                                                    # bus de groupe
+    m.set_bus(1, output=9)
+    m.set_bus(9, chain=_Clip())
+    _held(m, 1)
+    m.set_bus_gain(1, 0.4)                                          # 0,2 : sous l'écrêtage
+    _mix(m, 512)
+    assert np.allclose(_mix(m, 512), 0.2)
+    m.set_bus_gain(9, 0.5)
+    _mix(m, 512)
+    assert np.allclose(_mix(m, 512), 0.1)
+
+
+def test_master_volume_after_the_bus_gain():
+    m = Mixer(SR)
+    _held(m, 1)
+    m.set_bus_gain(1, 0.5)
+    m.set_master_volume(50)
+    _mix(m, 512)
+    assert np.allclose(_mix(m, 512), 0.125)
+
+
+def test_other_buses_and_the_mix_untouched():
+    m = Mixer(SR)
+    _held(m, 1)
+    _held(m, 2, 0.25)
+    m.play(SdSound(np.full((2 * SR, 2), 0.125, np.float32), SR), 1.0, 0, bus=None)
+    m.live_bus = None
+    m.set_bus_gain(1, 0.0)
+    _mix(m, 512)
+    assert np.allclose(_mix(m, 512), 0.375)                         # bus 2 + mix
