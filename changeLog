@@ -17,6 +17,42 @@ Rubriques :
 
 # Phase 9 — Interface
 
+## Phase 9 étape 13 — Volume Pré-Fader / Post-Fader
+
+2026-12-06 · tag `Phase_9_Etape_13_Pre_Post_Fader_Complet`
+
+### Ajouté
+- **Volume Pré-Fader / Post-Fader par piste** : case à cocher « Volume
+  Post-Fader » du menu Mixer (pistes sélectionnées, sinon la courante ;
+  Ctrl+Z l'annule ; annoncé « Volume piste 2 : Post-Fader »). En
+  Post-Fader, le volume et le pan de la piste, et le pan global, viennent
+  après sa chaîne d'effets : baisser le volume baisse aussi les échos en
+  cours, le volume ne change plus la saturation d'une Distortion, une
+  piste muette ou hors solo coupe aussi ses échos. Pré-Fader : comme
+  avant. Pistes neuves (Ctrl+N, nouveaux patterns) en Post-Fader ; les
+  projets enregistrés avant s'ouvrent en Pré-Fader et sonnent comme
+  avant. L'export (pattern, song, pistes séparées, préécoute) suit le
+  même réglage, au même niveau qu'à l'écoute.
+- **Source « Boucle » de « Exporter en audio »** (après Sélection) : les
+  points de boucle du pattern courant, un passage, sans rien régler
+  (« Boucle (2:1:1 à 4:1:1) ») ; bip et message si aucune boucle n'est
+  posée.
+
+### Corrigé
+- **Cases à cocher des menus** (Effets, Mixer) : Espace puis Entrée
+  exécutait l'action deux fois (deux points d'Undo, réglage revenu au
+  départ). Désormais Espace coche sans rien appliquer, Entrée valide une
+  seule fois ; Entrée seule coche et valide ; Échap, Alt seul ou un autre
+  menu : la case reprend son état.
+
+### Technique
+- Étage de volume des bus du Mixer (`set_bus_gain` : gain et balance
+  après la chaîne, rampe de 10 ms, ou tout de suite pour l'export) ;
+  `TrackRouter` : `_track_post_fader`, `voice_volume` / `voice_pan`,
+  `bus_fader` (linéaire pour une piste audio, courbe GM sinon),
+  `sync_bus_gains` ; clé `track_post_fader` du `.gvp` ; nouveau
+  `tests/test_post_fader.py` ; 5817 + 268 + 28 tests.
+
 ## Phase 9 étape 12 — Effets sur toutes les pistes
 
 2026-12-06 · tag `Phase_9_Etape_12_Effets_Toutes_Pistes_Complet`

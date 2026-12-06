@@ -19625,3 +19625,11 @@ global, autres bus. Aucun défaut trouvé. Mutations (par `tools/tests.sh`)
   29, puis deux tests ajoutés (réglage sans rampe pendant une rampe ;
   Espace deux fois, menu refermé avant l'activation sur Entrée) : 29 sur
   29.
+
+**13f1 — Clôture (2026-12-06).** Entrée du changeLog (tag
+`Phase_9_Etape_13_Pre_Post_Fader_Complet`) ; `check_changelog`,
+`check_specs_tests` ; Avancé vert (5817 + 268 + 28), code 0. Suites
+notées : piste Master (étape 14 : case « Afficher la piste Master » du
+menu Affichage, Ctrl+F8, chaîne et volume / pan globaux, plus tard
+gelable) ; export de la boucle avec ses répétitions (un passage
+aujourd'hui) ; Geler les pistes, envois, bus de groupe.
