@@ -19414,3 +19414,82 @@ puis `git gc`. Suites notées : Geler les pistes (en stems / en une seule
 piste), envois et bus de groupe, dupliquer une piste avec ses effets,
 volume Pré-Fader / Post-Fader (menu Mixer), notes transposées d'un Kit
 enregistrées en mode Clavier, effets MIDI, Reverb, VST.
+
+## Phase 9 étape 13a — Volume Pré-Fader / Post-Fader (plan)
+
+**Origine (utilisateur, 2026-12-03 et 2026-12-06).** Noté au plan 12a
+(B3) : une option du menu Mixer « Volume Pré-Fader / Post-Fader ». La
+piste Master (affichée par une case du menu Affichage, Ctrl+F8, à la fin
+de la liste des pistes ; plus tard gelable) n'est pas nécessaire pour ce
+chantier : elle fera l'étape suivante, en réutilisant l'étage de volume
+des bus construit ici.
+
+**Constat en code (2026-12-06, 5747 + 258 + 28 tests verts).**
+- Tout est Pré-Fader : le volume et le pan de piste sont appliqués à
+  chaque voix (clips, Kit, Wave : `live_gain` — volume de piste par la
+  courbe GM, pan de base + pan de piste + pan global, borné à ±100 ;
+  rampe de 10 ms par `Mixer.set_voice_gain`), au canal des banques
+  (CC7 / CC10, `_send_bank_mix`) et à l'entrée monitorée
+  (`_monitor_gain`), donc **avant** la chaîne d'effets du bus.
+- La loi de pan du Mixer (`pan_gains`) n'atténue qu'un côté : c'est déjà
+  une balance, applicable telle quelle à un bus stéréo.
+- Volume global : appliqué à la toute fin du mélange (bien placé) ; pan
+  global : ajouté au pan de chaque piste (il ira au bus Master à l'étape
+  suivante).
+- Mute / Solo : la piste muette ne lance plus de voix et coupe les
+  siennes (Phase 8 étape 6).
+- Export : `audio_export._Session.sync_buses` refait les bus de l'écoute.
+
+**Ce que change le Post-Fader** (la chaîne de la piste reçoit le son à
+plein niveau, le volume et le pan de la piste viennent après) :
+- baisser le volume baisse aussi les échos et queues déjà en cours ;
+- Distortion : le volume de piste ne change plus la saturation ;
+- Chorus : la balance vient après l'élargissement stéréo.
+
+### Décisions (réponses de l'utilisateur, 2026-12-06)
+
+- **F1 — Un réglage par piste**, gardé dans le `.gvp` (clé de piste).
+- **F2 — Défaut : Post-Fader** pour les nouvelles pistes (nouveau
+  projet, Ctrl+N, pattern neuf), comme la plupart des tables de mixage.
+  Un projet enregistré avant ce chantier (clé absente) reste en
+  Pré-Fader : il sonne comme avant ; on bascule ses pistes à la main.
+- **F3 — Menu Mixer, case à cocher « Volume &Post-Fader »** : agit sur
+  les pistes sélectionnées, sinon la courante, sur l'état de la piste
+  courante (comme F9) ; cochée si la piste courante est en Post-Fader ;
+  annonce « Volume piste 2 : Post-Fader » / « : Pré-Fader » ; **avec
+  Undo** (« Volume Post-Fader : piste 2 »).
+- **F4 — Étage de volume des bus** (`Mixer.set_bus_gain(id, vol, pan)`) :
+  après la chaîne, gain et balance (`pan_gains`), rampe de 10 ms ; en
+  Pré-Fader il reste à 1 / 0. Piste en Post-Fader : voix, CC7 / CC10 du
+  canal et entrée monitorée au neutre (volume 100, pan de base seul — le
+  pan d'un pad reste sur sa voix : c'est la place du son, pas le fader) ;
+  volume (courbe GM) et pan de piste + pan global sur son bus.
+- **F5 — Canal de banque partagé (B2)** : le canal va au bus de la
+  première piste ; en Post-Fader, c'est le volume de cette piste qui
+  s'applique au canal (comme la chaîne), signalé de la même façon.
+- **F6 — Mute / Solo** : coupure des voix comme aujourd'hui ; **en
+  Post-Fader, une piste muette (ou hors solo) coupe aussi ses échos et
+  queues en cours** (gain du bus à 0, par la rampe) ; démutée, elle
+  reprend au volume de piste.
+- **F7 — Export** : le même étage dans le rendu hors temps réel (pattern,
+  song, stems, préécoute des Traitements). Export MIDI inchangé (CC7 /
+  CC10 de la piste, pas d'effets en MIDI).
+- **F8 — Pas de raccourci** pour l'instant.
+
+### Étapes
+
+| Étape | Contenu |
+|---|---|
+| 13a | ce plan |
+| 13b1 / 13c1 | étage de volume des bus du `Mixer` (gain, balance, rampe) ; tests |
+| 13d1 / 13e1 | appli : réglage par piste dans le `.gvp` (défaut F2), voix / CC7-CC10 / monitoring au neutre en Post-Fader, bus réglé, Mute / Solo (F6), menu Mixer et Undo, canal partagé ; aide F1 ; tests |
+| 13f1 / 13g1 | export et préécoute avec l'étage de volume (F7) ; tests |
+| 13h1 | clôture : `changeLog`, `check_changelog`, `check_specs_tests`, commit, `git tag …`, `git gc` |
+
+Paires implémentation → tests ; `13b2`… pour un commit imprévu ; essai
+de l'utilisateur avant chaque commit d'implémentation.
+
+**Suite notée.** Phase 9 étape 14 : piste Master (bus master avec chaîne
+d'effets, volume et pan global sur son étage, affichée à la fin de la
+liste des pistes par une case du menu Affichage, Ctrl+F8 ; non
+enregistrable ; plus tard gelable).
