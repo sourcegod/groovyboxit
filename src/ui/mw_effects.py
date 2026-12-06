@@ -84,8 +84,13 @@ class EffectsMixin:
 
     def _sync_effects_chain(self):
         """Bus et chaînes des pistes remis au niveau (_sync_effect_buses),
-        puis cases à cocher du menu Effets (Phase 9 étape 12i3)."""
+        étage de volume des bus (Pré / Post-Fader, Phase 9 étape 13d1), puis
+        cases à cocher des menus (Phase 9 étape 12i3)."""
         self._sync_effect_buses()
+        driver = getattr(self, "_audio_driver", None)
+        sync_gains = getattr(self._router, "sync_bus_gains", None)
+        if driver is not None and hasattr(driver, "set_bus") and sync_gains is not None:
+            sync_gains(driver)                       # Pré / Post-Fader (13d1)
         if getattr(self, "_menu_items", None):
             from . import menu_bar
             menu_bar.refresh_checks(self)
@@ -277,6 +282,25 @@ class EffectsMixin:
             msg += f" ; {len(missing)} fichier(s) introuvable(s)"
         self._show_status(msg)
         return count
+
+    def _fx_menu_post_fader(self):
+        """Case « Volume Post-Fader » du menu Mixer (Phase 9 étape 13d1) :
+        piste courante en Post-Fader."""
+        post = getattr(self._router, "post_fader", None)
+        return bool(post and post(self._player._cur_track))
+
+    def _menu_toggle_post_fader(self):
+        """Mixer > Volume Post-Fader (Phase 9 étape 13d1, § 13a F3) : volume
+        et pan des pistes visées après (Post) ou avant (Pré) leur chaîne
+        d'effets, sur l'état de la piste courante ; avec Undo."""
+        tracks = self._fx_target_tracks()
+        on = not self._fx_menu_post_fader()
+        word = "Post-Fader" if on else "Pré-Fader"
+        self._add_undo(f"Volume {word} : {tracks_text(tracks)}")
+        for t in tracks:
+            self._router.set_post_fader(t, on)
+        self._sync_effects_chain()
+        self._show_status(f"Volume {tracks_text(tracks)} : {word}")
 
     def _toggle_effects_bypass(self):
         """F9 : Bypass de la chaîne des pistes visées (sur l'état de la piste

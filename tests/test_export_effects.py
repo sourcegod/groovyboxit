@@ -106,9 +106,19 @@ def test_live_router_and_descriptions_untouched(live):
 
 
 def test_no_bus_without_effects(live):
+    """Pré-Fader : aucun bus sans effet (le rendu d'avant) ; Post-Fader
+    (Phase 9 étape 13d1) : un bus par piste, sans chaîne, pour son étage de
+    volume."""
+    live.router._track_post_fader[:] = [False] * len(live.router._track_post_fader)
     s = ax._Session(live.router, SR, 1.0)
     s.sync_buses()
     assert s.mixer.bus_ids() == [] and s.fx_memory() == 0
+    s.close()
+    live.router._track_post_fader[:] = [True] * len(live.router._track_post_fader)
+    s = ax._Session(live.router, SR, 1.0)
+    s.sync_buses()
+    assert sorted(s.mixer.bus_ids()) == list(range(16)) and s.fx_memory() == 0
+    assert all(s.mixer.bus_chain(t) is None for t in range(16))
     s.close()
 
 
@@ -196,7 +206,8 @@ def test_stem_makes_only_the_chains_it_needs(live):
     live.router._track_effects[1] = _amp(-6)
     s = ax._Session(live.router, SR, 1.0, tracks={1})
     s.sync_buses()
-    assert s.mixer.bus_ids() == [1]
+    # Post-Fader (13d1) : toutes les pistes ont leur bus ; une seule chaîne
+    assert [t for t in s.mixer.bus_ids() if s.mixer.bus_chain(t) is not None] == [1]
     s.close()
     assert s.mixer.bus_ids() == []
 

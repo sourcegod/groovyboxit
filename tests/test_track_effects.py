@@ -277,7 +277,7 @@ def _flush_win(router_fx):
                              _track_pans=[0] * n, _track_channels=[0] * n,
                              _track_midi_outs=[""] * n, _track_midi_ins=[""] * n,
                              _track_kinds=["midi"] * n, _track_audio_ins=[""] * n,
-                             _track_effects=router_fx)
+                             _track_effects=router_fx, _track_post_fader=[True] * n)
     return SimpleNamespace(_router=router, _player=SimpleNamespace(_pattern=Pattern(), bpm=120))
 
 
@@ -1958,7 +1958,8 @@ class _CheckFrame(wx.Frame):
     def __init__(self, kind=menu_bar.MAIN, on=False):
         super().__init__(None)
         self.state = {"_fx_menu_active": on, "_fx_menu_chain_bypass": False,
-                      "_fx_menu_all_bypass": on}
+                      "_fx_menu_all_bypass": on,
+                      "_fx_menu_post_fader": False}                  # menu Mixer (13d1)
         for name in self.state:
             setattr(self, name, lambda n=name: self.state[n])
         menu_bar.install(self, kind)
@@ -1990,7 +1991,8 @@ def test_checks_set_when_the_bar_is_built():
     frame = _CheckFrame(on=True)
     try:
         assert frame.checks() == {"Activer / retirer les effets": True,
-                                  "Bypass de la chaîne": False, "Bypass des effets": True}
+                                  "Bypass de la chaîne": False, "Bypass des effets": True,
+                                  "Volume Post-Fader": False}
     finally:
         frame.Destroy()
 
@@ -2002,7 +2004,8 @@ def test_refresh_checks_follows_the_window_state():
         frame.state.update(_fx_menu_active=True, _fx_menu_all_bypass=True)
         menu_bar.refresh_checks(frame)
         assert frame.checks() == {"Activer / retirer les effets": True,
-                                  "Bypass de la chaîne": False, "Bypass des effets": True}
+                                  "Bypass de la chaîne": False, "Bypass des effets": True,
+                                  "Volume Post-Fader": False}
         frame.state["_fx_menu_active"] = False
         frame.ProcessEvent(wx.MenuEvent(wx.wxEVT_MENU_OPEN, 0, None))      # ouverture d'un menu
         assert frame.checks()["Activer / retirer les effets"] is False

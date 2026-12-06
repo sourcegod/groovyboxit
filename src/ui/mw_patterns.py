@@ -83,6 +83,7 @@ class PatternMixin:
         pat._track_kinds     = self._router._track_kinds[:]       # 14b1
         pat._track_audio_ins = self._router._track_audio_ins[:]
         pat._track_effects   = track_effects.copy_list(self._router._track_effects)  # 11d1
+        pat._track_post_fader = self._router._track_post_fader[:]                    # 13d1
 
     def _apply_pattern_from_store(self, new):
         """Charge un Pattern du store dans le player et le router."""
@@ -111,6 +112,7 @@ class PatternMixin:
         self._router._track_kinds[:]     = new._track_kinds          # 14b1
         self._router._track_audio_ins[:] = new._track_audio_ins
         self._router._track_effects[:]   = track_effects.copy_list(new._track_effects)  # 11d1
+        self._router._track_post_fader[:] = new._track_post_fader                       # 13d1
         self._router.rack_mode = new._rack_mode        # Phase 8 étape 5b1, M13
         self._router.set_playback_kb(new._kb_scale, new._kb_root_midi)
         self._set_kb_play_root(new._kb_root_midi)       # Phase 8 étape 9b2

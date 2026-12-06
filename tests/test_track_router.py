@@ -23,6 +23,15 @@ NUM_TRACKS = TrackRouter.NUM_TRACKS   # 16 depuis la Phase 7 étape 10d1
 from audio.synth_engine import scale_midi_notes
 
 
+@pytest.fixture(autouse=True)
+def _pre_fader(monkeypatch):
+    """Ces tests décrivent le volume et le pan de piste portés par les voix
+    et le CC7 / CC10 : le Pré-Fader (avant la Phase 9 étape 13d1, qui met
+    les pistes neuves en Post-Fader ; Post-Fader : test_post_fader.py)."""
+    monkeypatch.setattr(TrackRouter, "DEFAULT_POST_FADER", False)
+
+
+
 # ---------------------------------------------------------------------------
 # Stubs
 # ---------------------------------------------------------------------------

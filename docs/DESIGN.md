@@ -19483,7 +19483,7 @@ plein niveau, le volume et le pan de la piste viennent après) :
 | 13a | ce plan |
 | 13b1 / 13c1 | étage de volume des bus du `Mixer` (gain, balance, rampe) ; tests |
 | 13d1 / 13e1 | appli : réglage par piste dans le `.gvp` (défaut F2), voix / CC7-CC10 / monitoring au neutre en Post-Fader, bus réglé, Mute / Solo (F6), menu Mixer et Undo, canal partagé ; aide F1 ; tests |
-| 13f1 / 13g1 | export et préécoute avec l'étage de volume (F7) ; tests |
+| 13f1 / 13g1 | export et préécoute avec l'étage de volume (F7) ; tests (avancé en 13d1, voir plus bas) |
 | 13h1 | clôture : `changeLog`, `check_changelog`, `check_specs_tests`, commit, `git tag …`, `git gc` |
 
 Paires implémentation → tests ; `13b2`… pour un commit imprévu ; essai
@@ -19515,3 +19515,39 @@ taux), cible changée en cours de rampe, gain après une chaîne non
 linéaire, échos tus à volume 0, gain gardé, bus de groupe, volume
 global, autres bus. Aucun défaut trouvé. Mutations (par `tools/tests.sh`)
 : 18 détectées sur 18.
+
+**13d1 — Pré / Post-Fader dans l'appli (2026-12-06).**
+- `TrackRouter` : `_track_post_fader` (défaut `DEFAULT_POST_FADER =
+  True`), `post_fader(t)`, `voice_volume` / `voice_pan` /
+  `voice_master_pan` (100 / 0 / 0 en Post-Fader : ce que portent les voix
+  du Kit, de la Wave, des synthés, des clips, le suivi en temps réel
+  `refresh_track_voices` et le monitoring `_monitor_gain`) ; `on_play`
+  retire le pan global que l'appelant a ajouté au pan du pad ;
+  `bus_fader(t)` (volume linéaire pour une piste audio comme ses clips et
+  son entrée, courbe GM sinon comme les voix et le CC7 ; 0 muette ou hors
+  solo, F6) ; `sync_bus_gains(driver, ramp)` ; `set_post_fader` ;
+  `_send_bank_mix` au neutre si la piste du bus du canal (B2) est en
+  Post-Fader (F5) ; volume, pan, pan global, Mute / Solo du routeur
+  remettent les bus au niveau tout de suite.
+- Fenêtre : `_sync_effects_chain` appelle aussi `sync_bus_gains` (la
+  minuterie du monitoring, 100 ms, couvre Mute / Solo exclusifs, le
+  dialogue des propriétés, les changements de pattern, Ctrl+Z) ; menu
+  Mixer, case « Volume Post-&Fader » (la lettre P est prise par le
+  sous-menu Pan), `_menu_toggle_post_fader` (Undo « Volume Post-Fader :
+  piste 2 »), `_fx_menu_post_fader`.
+- Données : `Pattern._track_post_fader` (True pour un pattern neuf,
+  clé `track_post_fader` absente → Pré-Fader), recopié par
+  `_flush_pattern_to_store`, `_apply_pattern_from_store`, le song,
+  `frozen_pattern`, `render_copy`.
+- Export (avancé de 13f1 : sans lui, une piste en Post-Fader perdait son
+  volume à l'export) : `_Session.sync_buses` donne un bus à chaque piste
+  en Post-Fader et règle les étages sans rampe (`set_bus_gain(…,
+  ramp=False)`) ; `close` retire tous ses bus.
+- Tests touchés : cinq fichiers du Pré-Fader (`test_track_router`,
+  `test_live_volume_pan`, `test_audio_clips_playback`, `test_bank_slot`,
+  `test_sfz_slot`) le disent par une fixture (`DEFAULT_POST_FADER =
+  False`) ; faux routeurs, menus, deux tests d'export adaptés.
+- Essai sous écran virtuel (vraie fenêtre) : projet ouvert en Pré-Fader ;
+  case → bus de la piste à (0,25 ; 0,15) pour volume 50 et pan −40, voix
+  à 100 ; Ctrl+Z la défait.
+- Étapes renumérotées : 13e1 tests (appli et export), 13f1 clôture.

@@ -15,6 +15,7 @@ from rack import InstrumentType
 from pattern import Pattern, ETYPE_CC, ETYPE_PGM, ETYPE_BEND
 from bend_log import bend_log
 from midi.midi_export import volume_to_cc7, pan_to_cc10
+from midi.midi_constants import gm_gain
 from midi.track_midi_out import TrackMidiOutMixin
 from audio.track_audio_clips import TrackAudioMixin
 from audio.track_live_mix import TrackLiveMixMixin
@@ -192,6 +193,9 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
         # Chaîne d'effets de chaque piste (Phase 9 étape 11d1, § 11a E4) :
         # entendue au monitoring de l'entrée (fenêtre principale)
         self._track_effects   = track_effects.normalize_list(None, self.NUM_TRACKS)
+        # Volume Pré-Fader / Post-Fader de chaque piste (Phase 9 étape 13d1,
+        # § 13a F1, F2) : True = Post-Fader (défaut des pistes neuves)
+        self._track_post_fader = [self.DEFAULT_POST_FADER] * self.NUM_TRACKS
         self._init_audio_clips()          # lecture des clips audio (14d1)
         self._init_live_mix()             # volume et pan en temps réel (18b1)
 
@@ -235,6 +239,7 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
         r._track_kinds        = list(self._track_kinds)       # clips audio (14d1)
         r._track_audio_ins    = list(self._track_audio_ins)
         r._track_effects      = track_effects.copy_list(self._track_effects)   # 11d1
+        r._track_post_fader   = list(self._track_post_fader)                  # 13d1
         r.audio_resolver      = self.audio_resolver
         r._clip_cache         = self._clip_cache              # fichiers déjà lus
         copies = {}                     # un même moteur partagé par deux slots : une copie
@@ -726,19 +731,98 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
             return self.DRUM_GRID_BASE + pad_idx
         return self.kb_notes_input[pad_idx]
 
+    DEFAULT_POST_FADER = True   # pistes neuves (13d1, F2) ; tests du Pré-Fader : False
+
     def _note_pan(self, track_idx):
         """Pan d'une note KIT / PATCH sur le Mixer (kit, Wave) : pan de piste +
         pan global, borné à ±100, comme la grille, les banques et les clips
-        (Phase 8 étape 18b1, essai : le pan global ne touchait que la grille)."""
-        return max(-100, min(100, self._track_pans[track_idx] + self.master_pan))
+        (Phase 8 étape 18b1, essai : le pan global ne touchait que la grille) ;
+        0 en Post-Fader (sur le bus, 13d1)."""
+        return max(-100, min(100, self.voice_pan(track_idx) + self.voice_master_pan(track_idx)))
+
+    # ------------------------------------------------------------------
+    # Volume Pré-Fader / Post-Fader (Phase 9 étape 13d1, § 13a F1-F6)
+    # ------------------------------------------------------------------
+
+    def post_fader(self, track_idx):
+        """Vrai si le volume et le pan de la piste viennent après sa chaîne
+        d'effets (sur son bus)."""
+        pf = getattr(self, "_track_post_fader", None)
+        return bool(pf) and 0 <= track_idx < len(pf) and bool(pf[track_idx])
+
+    def voice_volume(self, track_idx):
+        """Volume de piste porté par les voix (et le CC7) : celui de la piste
+        en Pré-Fader, 100 en Post-Fader (le bus le porte)."""
+        return 100 if self.post_fader(track_idx) else self._track_volumes[track_idx]
+
+    def voice_pan(self, track_idx):
+        """Pan de piste porté par les voix : 0 en Post-Fader."""
+        return 0 if self.post_fader(track_idx) else self._track_pans[track_idx]
+
+    def voice_master_pan(self, track_idx):
+        """Pan global porté par les voix : 0 en Post-Fader (sur le bus)."""
+        return 0 if self.post_fader(track_idx) else self.master_pan
+
+    def bus_fader(self, track_idx):
+        """(volume, pan) de l'étage de volume du bus de la piste : (1, 0) en
+        Pré-Fader ; en Post-Fader, volume de piste (linéaire pour une piste
+        audio, comme ses clips et son entrée ; courbe GM sinon, comme ses
+        voix et le CC7), pan de piste + pan global, 0 si la piste est muette
+        ou hors solo (ses queues se taisent aussi, F6)."""
+        if not self.post_fader(track_idx):
+            return 1.0, 0
+        if not self._track_is_audible(track_idx):
+            return 0.0, 0
+        vol = self._track_volumes[track_idx] / 100.0
+        kinds = getattr(self, "_track_kinds", None)
+        if not (kinds and kinds[track_idx] == "audio"):
+            vol = gm_gain(vol)
+        pan = max(-100, min(100, self._track_pans[track_idx] + self.master_pan))
+        return vol, pan
+
+    def sync_bus_gains(self, driver=None, ramp=True):
+        """Étage de volume des bus des pistes au niveau (pilote du gestionnaire
+        de sons par défaut) ; pistes en Pré-Fader : neutre."""
+        if driver is None:
+            driver = getattr(getattr(self, "_snd", None), "_driver", None)
+        if driver is None or not hasattr(driver, "set_bus_gain"):
+            return
+        buses = set(driver.bus_ids())
+        for t in range(self.NUM_TRACKS):
+            if t in buses or self.post_fader(t):
+                vol, pan = self.bus_fader(t)
+                driver.set_bus_gain(t, vol, pan, ramp=ramp)
+
+    def set_post_fader(self, track_idx, on):
+        """Bascule Pré / Post-Fader de la piste : voix, CC7 / CC10 et bus
+        remis au niveau."""
+        self._track_post_fader[track_idx] = bool(on)
+        self._refresh_track_mix(track_idx)
+
+    def _refresh_track_mix(self, track_idx=None):
+        """Volume et pan de la piste (de toutes sans piste) renvoyés aux
+        canaux de banque, aux voix en cours et aux bus."""
+        tracks = range(self.NUM_TRACKS) if track_idx is None else [track_idx]
+        for t in tracks:
+            if self._chan_slot_of(t) is not None:
+                self._send_bank_mix(t)
+        self.refresh_track_voices(track_idx)
+        self.sync_bus_gains()
 
     def _send_bank_mix(self, track_idx):
         """CC7 (volume de piste) et CC10 (pan de piste + pan global) au canal
-        courant de la piste (D11, D13), dans le moteur de son slot."""
+        courant de la piste (D11, D13), dans le moteur de son slot. Canal
+        dont la piste du bus (B2) est en Post-Fader : CC7 / CC10 au neutre,
+        le bus porte le volume et le pan (13d1, F5)."""
         engine = self._track_engine(track_idx)
         if engine is None:
             return
         ch = self._track_cur_channels[track_idx]
+        owner = self.channel_owner(ch)
+        if self.post_fader(track_idx if owner is None else owner):
+            engine.cc(ch, 7, volume_to_cc7(100))
+            engine.cc(ch, 10, pan_to_cc10(0))
+            return
         pan = max(-100, min(100, self._track_pans[track_idx] + self.master_pan))
         engine.cc(ch, 7, volume_to_cc7(self._track_volumes[track_idx]))
         engine.cc(ch, 10, pan_to_cc10(pan))
@@ -934,10 +1018,7 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
         """Pan global, ajouté au CC10 des canaux de banque (D13), et aux voix
         en cours qui l'avaient au départ : grille, clips (Phase 8 étape 18b1)."""
         self.master_pan = max(-100, min(100, int(pan)))
-        for t in range(self.NUM_TRACKS):
-            if self._chan_slot_of(t) is not None:
-                self._send_bank_mix(t)
-        self.refresh_track_voices()
+        self._refresh_track_mix()                    # Post-Fader : sur les bus (13d1)
 
     def program_change(self, track_idx, program, channel=None):
         """Program Change d'une piste (rejeu de _tape et réception live).
@@ -1009,20 +1090,24 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
     def toggle_track_mute(self, track_idx):
         """Bascule le mute de la piste track_idx. Retourne le nouvel état."""
         self._track_mutes[track_idx] = not self._track_mutes[track_idx]
+        self.sync_bus_gains()                        # Post-Fader : queues tues (13d1, F6)
         return self._track_mutes[track_idx]
 
     def unmute_all_tracks(self):
         """Démute toutes les pistes."""
         self._track_mutes = [False] * self.NUM_TRACKS
+        self.sync_bus_gains()
 
     def toggle_track_solo(self, track_idx):
         """Bascule le solo de la piste track_idx. Retourne le nouvel état."""
         self._track_solos[track_idx] = not self._track_solos[track_idx]
+        self.sync_bus_gains()
         return self._track_solos[track_idx]
 
     def unsolo_all_tracks(self):
         """Désactive le solo sur toutes les pistes."""
         self._track_solos = [False] * self.NUM_TRACKS
+        self.sync_bus_gains()
 
     def _track_is_audible(self, track_idx):
         """Vrai si la piste doit être entendue (solo / mute pris en compte)."""
@@ -1049,9 +1134,7 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
         self._track_volumes[track_idx] = max(0, min(100, vol))
         if self.ext_mix(track_idx):                  # port externe : CC7 / CC10 (12b1)
             return
-        if self._chan_slot_of(track_idx) is not None:
-            self._send_bank_mix(track_idx)
-        self.refresh_track_voices(track_idx)         # Wave, Kit, clips (18b1)
+        self._refresh_track_mix(track_idx)           # Wave, Kit, clips (18b1), bus (13d1)
 
     def get_track_pan(self, track_idx):
         return self._track_pans[track_idx]
@@ -1060,9 +1143,7 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
         self._track_pans[track_idx] = max(-100, min(100, pan))
         if self.ext_mix(track_idx):                  # port externe : CC7 / CC10 (12b1)
             return
-        if self._chan_slot_of(track_idx) is not None:
-            self._send_bank_mix(track_idx)
-        self.refresh_track_voices(track_idx)         # Wave, Kit, clips (18b1)
+        self._refresh_track_mix(track_idx)           # Wave, Kit, clips (18b1), bus (13d1)
 
     # ------------------------------------------------------------------
     # Canal MIDI par piste (Phase 7 étape 10f1, docs/DESIGN.md § 10a1 D5)
@@ -1277,8 +1358,10 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
                                duration_ms if duration_ms > 0 else 500, engine)
             return
         base_vol, base_pan = vol_factor, pan          # hors piste : suivi (18b1)
-        vol_factor = vol_factor * (self._track_volumes[track_idx] / 100.0)
-        pan = max(-100, min(100, pan + self._track_pans[track_idx]))
+        vol_factor = vol_factor * (self.voice_volume(track_idx) / 100.0)
+        # pan reçu = pad + pan global ; Post-Fader : pad seul (13d1)
+        pan = max(-100, min(100, pan + self.voice_pan(track_idx)
+                            + self.voice_master_pan(track_idx) - self.master_pan))
         if slot.type == InstrumentType.SYNTH:
             engine = self._slot_synths.get(slot_idx)
             if engine and engine.is_loaded() and pad_idx < len(self._kb_notes_play):
@@ -1316,7 +1399,7 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
                 return
             if slot.type != InstrumentType.KIT:
                 return
-        vol = min(1.0, self._track_volumes[track_idx] / 100.0 * velocity / 127.0)
+        vol = min(1.0, self.voice_volume(track_idx) / 100.0 * velocity / 127.0)
         with self._on_bus(getattr(self._snd, "_driver", None), track_idx):
             voice = self._snd.play_note(midi_note, vol, self._note_pan(track_idx))
         self._track_voice(track_idx, getattr(self._snd, "_driver", None), voice,
@@ -1341,7 +1424,7 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
                                duration_ms if duration_ms > 0 else 500, engine)
             return
         if slot.type == InstrumentType.KIT:                    # M11
-            vol = min(1.0, self._track_volumes[track_idx] / 100.0 * velocity / 127.0)
+            vol = min(1.0, self.voice_volume(track_idx) / 100.0 * velocity / 127.0)
             with self._on_bus(getattr(self._snd, "_driver", None), track_idx):
                 voice = self._snd.play_note(self._snd.kit_note_of_gm(midi_note), vol,
                                             self._note_pan(track_idx))     # 18b1
@@ -1357,7 +1440,7 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
         après duration_ms (500 ms par défaut)."""
         engine = self._slot_synths.get(slot_idx)
         if engine and engine.is_loaded():
-            vol = min(1.0, self._track_volumes[track_idx] / 100.0 * velocity / 127.0)
+            vol = min(1.0, self.voice_volume(track_idx) / 100.0 * velocity / 127.0)
             pan = self._note_pan(track_idx)
             dur = duration_ms if duration_ms > 0 else 500
             bend_log(f"PLAY note={midi_note} bend={engine.pitch_bend} "

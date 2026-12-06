@@ -29,6 +29,15 @@ from midi.midi_constants import gm_gain
 from rack import Rack, InstrumentType
 from track_router import TrackRouter
 
+
+@pytest.fixture(autouse=True)
+def _pre_fader(monkeypatch):
+    """Ces tests décrivent le volume et le pan de piste portés par les voix
+    et le CC7 / CC10 : le Pré-Fader (avant la Phase 9 étape 13d1, qui met
+    les pistes neuves en Post-Fader ; Post-Fader : test_post_fader.py)."""
+    monkeypatch.setattr(TrackRouter, "DEFAULT_POST_FADER", False)
+
+
 SR = 44100
 RAMP = int(Mixer.GAIN_RAMP_MS / 1000 * SR)          # 441 échantillons
 

@@ -145,7 +145,9 @@ class _Session:
         rendu, frontière d'un song, changement de canal), comme
         EffectsMixin._sync_effects_chain à l'écoute. Une chaîne naît quand sa
         piste a des effets audibles, sans fondu d'entrée. Sans aucun effet,
-        pas de bus : le rendu ne change pas."""
+        pas de bus pour une piste en Pré-Fader : le rendu ne change pas ; une
+        piste en Post-Fader a toujours son bus et son étage de volume
+        (13d1)."""
         r = self.router
         key = (tuple(r._track_cur_channels), tuple(r._track_slots), r.rack_mode)
         moved, self._chan_key = key != self._chan_key, key
@@ -165,6 +167,13 @@ class _Session:
             except (ValueError, KeyError):           # fichier abîmé : sans effet, comme
                 if chain is not None:                # à l'écoute
                     chain.load([])
+        # Post-Fader (Phase 9 étape 13d1, § 13a F7) : la piste a son bus, même
+        # sans effet (ses voix y vont au neutre), réglé tout de suite (pas de
+        # rampe au début du fichier ni aux frontières d'un song)
+        for t in range(len(r._track_effects)):
+            if r.post_fader(t) and t not in self.mixer.bus_ids():
+                self.mixer.set_bus(t, chain=self._chains.get(t))
+        r.sync_bus_gains(self.mixer, ramp=False)
         if moved:
             for c in range(16):
                 self.mixer.set_channel_bus(c, r.channel_owner(c))
@@ -239,9 +248,10 @@ class _Session:
 
     def close(self):
         self.mixer.stop_all()
-        for t, chain in self._chains.items():
-            self.mixer.remove_bus(t)
+        for chain in self._chains.values():
             chain.close()
+        for t in self.mixer.bus_ids():               # bus des chaînes et du Post-Fader (13d1)
+            self.mixer.remove_bus(t)
         self._chains = {}
         if self.bank is not None:
             self.mixer.remove_channel_source(self.bank.render)
@@ -289,6 +299,7 @@ class _PatternState:
         router._track_kinds[:]     = p._track_kinds         # 14b1
         router._track_audio_ins[:] = p._track_audio_ins
         router._track_effects[:]   = p._track_effects       # Phase 9 étape 12f1
+        router._track_post_fader[:] = p._track_post_fader   # 13d1
         router.rack_mode          = p._rack_mode     # Phase 8 étape 5b1, M13
         router.set_playback_kb(p._kb_scale, p._kb_root_midi)
         if load:

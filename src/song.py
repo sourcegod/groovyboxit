@@ -57,6 +57,7 @@ def frozen_pattern(pat):
     out._track_kinds     = list(pat._track_kinds)          # 14b1
     out._track_audio_ins = list(pat._track_audio_ins)
     out._track_effects   = track_effects.copy_list(pat._track_effects)   # Phase 9 étape 12f1
+    out._track_post_fader = list(pat._track_post_fader)                 # 13d1
     out._voices         = copy.deepcopy(pat._voices)
     out._kb_scale       = pat._kb_scale
     out._kb_root_midi   = pat._kb_root_midi

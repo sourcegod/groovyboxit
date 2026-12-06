@@ -175,14 +175,21 @@ class MixerBusesMixin:
         del buses[bus_id]
         self._buses, self._bus_order = buses, self._order(buses)
 
-    def set_bus_gain(self, bus_id, vol, pan=0):
+    def set_bus_gain(self, bus_id, vol, pan=0, ramp=True):
         """Volume (≥ 0, 1 = tel quel) et balance (−100..100) du bus, après sa
         chaîne (Post-Fader, 13b1) ; le mixage y va par une rampe de
-        GAIN_RAMP_MS. Le bus est créé s'il n'existe pas."""
+        GAIN_RAMP_MS ; ramp=False : tout de suite (rendu hors temps réel,
+        début d'un export, 13d1). Le bus est créé s'il n'existe pas."""
         if bus_id not in self._buses:
             self.set_bus(bus_id)
         tl, tr = pan_gains(max(0.0, float(vol)), pan)
-        self._buses[bus_id].fader.target = (float(tl), float(tr))
+        fader = self._buses[bus_id].fader
+        target = (float(tl), float(tr))
+        if not ramp:
+            fader.gain_l, fader.gain_r = target
+            fader.ramp = 0
+            fader.applied = target
+        fader.target = target
 
     def bus_gain(self, bus_id):
         """(gauche, droite) visés par l'étage de volume du bus ; None sans bus."""

@@ -262,6 +262,9 @@ class Pattern:
         # Chaîne d'effets de chaque piste (Phase 9 étape 11d1, § 11a E4) :
         # recopiée du routeur, qui fait foi en direct (track_effects.py)
         self._track_effects   = track_effects.normalize_list(None, self._num_tracks)
+        # Volume Post-Fader de chaque piste (Phase 9 étape 13d1, § 13a F1,
+        # F2) : True par défaut (pistes neuves), recopié du routeur
+        self._track_post_fader = [True] * self._num_tracks
         # Pistes sur un kit : canal 10, posé par apply_kit_channels (le
         # Pattern ne connaît pas le Rack), Phase 8 étape 3b1
         # Mode Rack 16 canaux : le canal N joue le slot N (Phase 8 étape
@@ -753,6 +756,7 @@ class Pattern:
             "track_audio_ins": self._track_audio_ins,
             "track_names":     list(self._track_names),        # 14f1 (copie : état de l'Undo)
             "track_effects":   track_effects.copy_list(self._track_effects),   # 11d1, E4
+            "track_post_fader": list(self._track_post_fader),              # 13d1, F1
             "rack_mode":     self._rack_mode,                  # 5b1, M13
             "voices":        self._voices,
             "kb_scale":      self._kb_scale,
@@ -866,6 +870,10 @@ class Pattern:
         # Clé absente (projets d'avant 11d1) : pistes sans effet
         self._track_effects   = track_effects.normalize_list(d.get("track_effects"),
                                                              self._num_tracks)
+        # Clé absente (projets d'avant 13d1) : Pré-Fader, le son d'avant (F2)
+        pf = d.get("track_post_fader")
+        pf = [v is True for v in pf] if isinstance(pf, list) else []
+        self._track_post_fader = (pf + [False] * self._num_tracks)[:self._num_tracks]
         if "voices"        in d: self._voices        = d["voices"]
         # Clé absente (projets d'avant 5b1) : mode normal (M13)
         self._rack_mode    = d.get("rack_mode") is True
@@ -919,6 +927,7 @@ class Pattern:
         self._track_audio_ins = pad(self._track_audio_ins, "")
         self._track_names     = pad(self._track_names, "")           # 14f1
         self._track_effects   = track_effects.normalize_list(self._track_effects, nt)  # 11d1
+        self._track_post_fader = pad(self._track_post_fader, True)    # 13d1 : pistes neuves
 
     def is_audio_track(self, track):
         """Vrai si la piste est une piste audio (Phase 8 étape 14b1)."""

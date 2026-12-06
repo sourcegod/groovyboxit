@@ -1475,7 +1475,19 @@ volume général ne sont pas concernés.
   Bypass de la chaîne inchangé ; comme F9, sans point d'Undo ; bip sans
   effet). Ces trois éléments sont des cases à cocher (`Item.check`,
   `menu_bar.refresh_checks`) à l'état de la piste courante, remises à
-  l'ouverture d'un menu et après chaque changement (`_sync_effects_chain`). Raccourcis
+  l'ouverture d'un menu et après chaque changement (`_sync_effects_chain`).
+- **Volume Pré-Fader / Post-Fader** (Phase 9 étape 13d1, `TrackRouter`
+  `_track_post_fader`, `post_fader`, `voice_volume` / `voice_pan` /
+  `voice_master_pan`, `bus_fader`, `sync_bus_gains`, `set_post_fader` ;
+  clé `track_post_fader` du `.gvp`) : par piste ; Post-Fader — voix,
+  CC7 / CC10 du canal (si la piste du bus du canal l'est) et entrée
+  monitorée au neutre, volume (linéaire pour une piste audio, courbe GM
+  sinon) et pan de piste + pan global sur l'étage de volume de son bus
+  (`Mixer.set_bus_gain`), 0 si la piste est muette ou hors solo (queues
+  coupées) ; Pré-Fader : comme avant. Pistes neuves en Post-Fader, clé
+  absente (projets d'avant) : Pré-Fader. Mixer > Volume Post-Fader : case
+  à cocher, pistes visées, Undo. Export (pattern, song, stems, préécoute) :
+  bus et étage de volume réglés sans rampe (`_Session.sync_buses`). Raccourcis
   déplacés : filtre des événements Alt+Shift+F, Doubler Ctrl+H, Diviser
   Shift+H.
 

@@ -89,6 +89,9 @@ class AudioMonitorMixin:
         r = self._router
         if not r._track_is_audible(t):
             return 0.0, 0
+        if hasattr(r, "voice_volume"):              # Post-Fader : sur le bus (13d1)
+            return r.voice_volume(t) / 100.0, max(-100, min(100, r.voice_pan(t)
+                                                            + r.voice_master_pan(t)))
         pan = r._track_pans[t] + getattr(r, "master_pan", 0)
         return r._track_volumes[t] / 100.0, max(-100, min(100, pan))
 

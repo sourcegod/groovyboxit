@@ -42,6 +42,15 @@ from audio.engines.sfizz_engine import SfzEngine, sfizz_available
 from test_bank_slot import (FakeBankEngine, FakeSoundManager, FakeTimer,
                             _fake_timer_and_synth, _tape, _pgm, _ev)
 
+
+@pytest.fixture(autouse=True)
+def _pre_fader(monkeypatch):
+    """Ces tests décrivent le volume et le pan de piste portés par les voix
+    et le CC7 / CC10 : le Pré-Fader (avant la Phase 9 étape 13d1, qui met
+    les pistes neuves en Post-Fader ; Post-Fader : test_post_fader.py)."""
+    monkeypatch.setattr(TrackRouter, "DEFAULT_POST_FADER", False)
+
+
 NUM_TRACKS = TrackRouter.NUM_TRACKS
 KIT_CH     = Pattern.KIT_CHANNEL
 SFZ_DIR    = "/fake/sfz"

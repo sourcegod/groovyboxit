@@ -391,6 +391,14 @@ Shift+Retour arrière  Volume de la piste à 100 et Pan à 0 (depuis la liste de
                  Volume et pan de piste, et pan global, s'entendent tout de
                  suite sur ce qui sonne déjà (clips, notes Wave et Kit), Ctrl+Z
                  compris
+Mixer > Volume Post-Fader
+                 Case à cocher (piste courante) : le volume et le pan de la
+                 piste viennent après sa chaîne d'effets (Post-Fader : baisser
+                 le volume baisse aussi les échos en cours ; une piste muette
+                 ou hors solo coupe aussi ses échos) ou avant (Pré-Fader) ;
+                 pistes sélectionnées, sinon la courante ; Ctrl+Z l'annule ;
+                 « Volume piste 2 : Post-Fader ». Pistes neuves en
+                 Post-Fader ; projets enregistrés avant : en Pré-Fader
 
   -- Sélection multi-pistes --
   Ctrl+A           Sélectionner toutes les pistes + limiteurs sur plage complète

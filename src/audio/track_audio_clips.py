@@ -163,9 +163,13 @@ class TrackAudioMixin:
         if playing is not None:               # nouveau départ : l'ancienne voix s'arrête
             driver.stop_voice(playing[1])
         factor = max(0.0, float(gain))
-        vol = factor * self._track_volumes[track_idx] / 100.0
-        master = getattr(self, "master_pan", 0)          # pan global (18b1, V2)
-        pan = max(-100, min(100, self._track_pans[track_idx] + master))
+        if hasattr(self, "voice_volume"):                # Post-Fader : sur le bus (13d1)
+            vol = factor * self.voice_volume(track_idx) / 100.0
+            pan = self.voice_pan(track_idx) + self.voice_master_pan(track_idx)
+        else:
+            vol = factor * self._track_volumes[track_idx] / 100.0
+            pan = self._track_pans[track_idx] + getattr(self, "master_pan", 0)   # 18b1, V2
+        pan = max(-100, min(100, pan))
         voice_bus = getattr(driver, "voice_bus", None)       # bus de la piste (12d1)
         if voice_bus is not None:
             with voice_bus(track_idx):

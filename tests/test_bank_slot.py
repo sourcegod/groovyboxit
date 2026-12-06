@@ -31,6 +31,15 @@ from midi.midi_export import build_pattern_midi, volume_to_cc7, pan_to_cc10
 from audio.synth_engine import scale_midi_notes
 from player.drum_player import DrumPlayer
 
+
+@pytest.fixture(autouse=True)
+def _pre_fader(monkeypatch):
+    """Ces tests décrivent le volume et le pan de piste portés par les voix
+    et le CC7 / CC10 : le Pré-Fader (avant la Phase 9 étape 13d1, qui met
+    les pistes neuves en Post-Fader ; Post-Fader : test_post_fader.py)."""
+    monkeypatch.setattr(TrackRouter, "DEFAULT_POST_FADER", False)
+
+
 NUM_TRACKS = TrackRouter.NUM_TRACKS
 KIT_CH     = Pattern.KIT_CHANNEL
 

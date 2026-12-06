@@ -98,9 +98,14 @@ class TrackLiveMixMixin:
                 self._live_voices[t] = voices
                 work.append((t, voices))
         for t, voices in work:
-            vol_t, pan_t = self._track_volumes[t], self._track_pans[t]
+            # Post-Fader : volume 100, pans à 0 — le bus les porte (13d1)
+            if hasattr(self, "voice_volume"):
+                vol_t, pan_t = self.voice_volume(t), self.voice_pan(t)
+                master = self.voice_master_pan(t)
+            else:
+                vol_t, pan_t, master = self._track_volumes[t], self._track_pans[t], self.master_pan
             for e in voices:
-                vol, pan = live_gain(e, vol_t, pan_t, self.master_pan)
+                vol, pan = live_gain(e, vol_t, pan_t, master)
                 e.mixer.set_voice_gain(e.voice, vol, pan)
 
     def forget_track_voices(self, track_idx=None):
