@@ -17,6 +17,61 @@ Rubriques :
 
 # Phase 9 — Interface
 
+## Phase 9 étape 12 — Effets sur toutes les pistes
+
+2026-12-06 · tag `Phase_9_Etape_12_Effets_Toutes_Pistes_Complet`
+
+### Ajouté
+- **Effets sur toutes les pistes** : la chaîne d'effets de chaque piste
+  s'entend sur tout ce qu'elle joue — clips audio, Kit, Wave, synthés
+  (banque FluidSynth, SFZ), entrée monitorée —, en lecture comme au jeu
+  en direct (pads au pavé, contrôleur MIDI, Note Repeat). Bips d'alerte,
+  sons de test et métronome n'y passent jamais. Deux pistes de banque sur
+  le même canal partagent la chaîne de la première (annoncé).
+- **Export avec les effets** : pattern, song et pistes séparées sont
+  rendus avec les effets, comme à l'écoute ; les échos continuent après
+  la fin jusqu'au dernier audible, ou se replient dans la boucle ; Bypass
+  ou chaîne retirée : fichier sans effet. La préécoute des Traitements
+  les entend aussi.
+- **Appliquer les effets** (en tête du menu Effets) : la chaîne des
+  pistes audio visées est gravée dans leurs clips (entre les limiteurs
+  s'ils sont posés), échos de la fin compris (5 s au plus), puis retirée ;
+  un seul Ctrl+Z. Pistes MIDI ou de synthé : à faire avec « Geler les
+  pistes » (à venir).
+- **Bypass des effets** (Ctrl+F9) : chacun des effets de la chaîne en
+  bypass, ou tous de nouveau actifs.
+- **Note Repeat en mode Clavier**, au pavé et au contrôleur (notes
+  aiguës comprises, Kit transposé), coups enregistrés à leur note.
+
+### Modifié
+- Menu Effets : « Activer / retirer les effets » (l'ancien « Appliquer »),
+  « Bypass de la chaîne » (F9, l'ancien « Bypass des effets ») et
+  « Bypass des effets » sont des cases à cocher, à l'état de la piste
+  courante, lues par Orca. Annonces : « Chaîne piste 2 : bypass ».
+- Kit joué au contrôleur en mode Clavier : transposé comme au pavé (sauf
+  en enregistrement ou effacement).
+
+### Corrigé
+- Note Repeat au pavé en mode Pad sur une piste de synthé : jouait le
+  Kit au lieu de la note du synthé.
+- Barre de menus en mode barre (Alt seul, F10) : un pointeur de souris
+  immobile au-dessus d'un menu (« Aller à ») bloquait Droite / Gauche et
+  sélectionnait un élément (« Mesure précédente ») ; la barre ignore
+  désormais le pointeur tant que les menus sont ouverts au clavier.
+- Tests : l'accessibilité est coupée pour tout lancement de pytest
+  (Orca montait à 100 % du processeur).
+
+**Technique** : `src/audio/mixer_buses.py` (bus par piste, chaîne,
+sortie, sources par bus et par canal MIDI, `voice_bus` par fil,
+`live_bus`, `play_on_master`) ; moteurs FluidSynth (16 sorties) et sfizz
+rendus par canal ; `EffectsMixin._sync_effects_chain` ;
+`audio_export._Session.sync_buses`, `effects.Chain.memory` ;
+`audio_process.render_effects` / `effects_changes` ; menukeys
+`ignore_pointer`, `bar_item` ; `menu_bar.Item(check=…)`,
+`refresh_checks` ; tests `test_mixer_buses.py`, `test_track_buses.py`,
+`test_export_effects.py`, `test_apply_effects.py`. 5747 + 258 + 28
+tests verts.
+
 ## Phase 9 étape 11 — Effets en temps réel
 
 2026-12-03 · tag `Phase_9_Etape_11_Effets_Temps_Reel_Complet`

@@ -19406,3 +19406,11 @@ sur une petite fenêtre avec la vraie barre) et 1 dans
 cases lues dans GTK, remises à l'ouverture par menukeys sur une autre
 piste). Aucun défaut trouvé. Mutations, lancées par `tools/tests.sh -b`
 (règle de 12i2) : 24 détectées sur 24.
+
+**12k1 — clôture (2026-12-06).** Entrée du `changeLog`,
+`check_changelog`, `check_specs_tests`, Avancé vert (5747 + 258 + 28) ;
+tag `Phase_9_Etape_12_Effets_Toutes_Pistes_Complet` posé après le commit,
+puis `git gc`. Suites notées : Geler les pistes (en stems / en une seule
+piste), envois et bus de groupe, dupliquer une piste avec ses effets,
+volume Pré-Fader / Post-Fader (menu Mixer), notes transposées d'un Kit
+enregistrées en mode Clavier, effets MIDI, Reverb, VST.
