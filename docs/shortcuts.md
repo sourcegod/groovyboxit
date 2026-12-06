@@ -480,12 +480,22 @@ Effets > Appliquer les effets
                  de la fin ajoutés (5 s au plus) ; la chaîne est ensuite
                  retirée ; un seul Ctrl+Z défait le tout. Pistes MIDI ou de
                  synthé : à faire avec Geler les pistes (à venir)
+                 (en tête du menu Effets)
 Effets > Activer / retirer les effets
                  Appliquer / retirer la chaîne des pistes sélectionnées, sinon
-                 de la piste courante, sans rien graver (Ctrl+Z l'annule)
-F9               Bypass des effets des pistes sélectionnées, sinon de la piste
-                 courante : « Effets piste 2 : bypass » / « : actifs » ;
-                 gardé dans le projet, sans point d'Undo
+                 de la piste courante, sans rien graver (Ctrl+Z l'annule) ;
+                 case à cocher : cochée si la chaîne de la piste courante est
+                 appliquée
+F9               Bypass de la chaîne des pistes sélectionnées, sinon de la
+                 piste courante : « Chaîne piste 2 : bypass » / « : active » ;
+                 gardé dans le projet, sans point d'Undo ; case à cocher du
+                 menu Effets
+Ctrl+F9          Bypass des effets : chacun des effets de la chaîne des mêmes
+                 pistes passe en bypass, ou tous redeviennent actifs s'ils
+                 l'étaient tous sur la piste courante (« Effets piste 2 : tous
+                 en bypass » / « : tous actifs ») ; Bypass de la chaîne
+                 inchangé ; gardé dans le projet, sans point d'Undo ; case à
+                 cocher du menu Effets ; bip sans effet
 
 --- MIDI ---
 Shift+F12        Connecter / déconnecter les entrées MIDI cochées dans les Préférences
@@ -681,7 +691,8 @@ Alt+lettre       Ouvrir un menu, sur son titre : F Fichier / Effets, E Edition,
 F3 / F4          Mute exclusif / Solo exclusif (voir « Pistes »)
 F5               Réinitialiser tous les Mute et Solo de piste
 F8               Monitoring de l'entrée audio On / Off
-F9               Bypass des effets des pistes visées (voir « Effets en temps réel »)
+F9               Bypass de la chaîne des pistes visées (voir « Effets en temps réel »)
+Ctrl+F9          Bypass des effets de la chaîne des pistes visées (idem)
 F2               Renommer l'élément courant :
                    focus liste des pistes  → renommer la piste
                    focus ailleurs          → renommer le pattern courant

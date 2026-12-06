@@ -159,7 +159,7 @@ groovyboxit/
 │       ├── midi_handler_window.py # Logique MIDI (séparée de MainWindow)
 │       ├── mw_devices.py       # Mixin MainWindow : périphériques MIDI (démarrage, F12, tests), HardwareAccess
 │       ├── mw_audio_monitor.py # Mixin MainWindow : monitoring de l'entrée audio, F8 (Phase 8 étape 20d1)
-│       ├── mw_effects.py # Mixin MainWindow : menu Effets (Audio, Appliquer les effets, F9 bypass), chaîne de la piste monitorée (Phase 9 étape 11d1)
+│       ├── mw_effects.py # Mixin MainWindow : menu Effets (Appliquer, Audio, cases Activer / Bypass F9 / Ctrl+F9), chaîne de la piste monitorée (Phase 9 étape 11d1)
 │       ├── mw_audio_process.py # Mixin MainWindow : menu Traitement > Audio (pistes visées, limiteurs, Undo ; éléments directs 6d1, dialogues et préécoute AudioPreview 6f1)
 │       ├── mw_audio_rec.py     # Mixin MainWindow : enregistrement d'une prise audio sur la piste audio courante (Phase 8 étape 14f1)
 │       ├── mw_record_options.py # Mixin MainWindow : Options de l'enregistrement, Ctrl+Shift+R (Phase 8 étape 16b1)
@@ -1439,12 +1439,13 @@ volume général ne sont pas concernés.
 - **Export avec les effets** (Phase 9 étape 12f1) : le rendu hors temps
   réel (`audio_export._Session.sync_buses`) a les mêmes bus et chaînes que
   l'écoute — pattern, song (effets de chaque pattern à sa frontière),
-  stems, préécoute des Traitements ; Bypass F9 et chaînes retirées : fichier
+  stems, préécoute des Traitements ; Bypass de la chaîne et chaînes retirées : fichier
   identique au rendu sans effet. Fin « résonance » : jusqu'au dernier écho
   au-dessus de −80 dBFS, 30 s au plus (`EffectType.memory`, `Chain.memory` :
   silence à attendre avant de croire les échos finis) ; fin « boucle » :
   échos repliés dans la boucle. `END_CUT` : longueur exacte (préécoute).
-- **Menu Effets** (fenêtre principale) : Audio > Amplifier, Simple Delay,
+- **Menu Effets** (fenêtre principale) : Appliquer les effets en tête
+  (Phase 9 étape 12i3) ; Audio > Amplifier, Simple Delay,
   Distortion, Chorus (ajout à la fin de la chaîne de la piste courante,
   Undo ; la remarque « entendu seulement sur l'entrée monitorée pour
   l'instant » des pistes non audio a disparu en 12d1) ; Midi > « Aucun effet MIDI pour l'instant » (indisponible) ;
@@ -1466,9 +1467,15 @@ volume général ne sont pas concernés.
   actions retirés) — et lecture arrêtée si elle joue (avenant 11h2, aussi à
   l'Annuler d'Ajouter un effet… ; dialogues des Traitements : case Boucle
   du pattern, Annuler défait la boucle et F5) ; les points d'Undo des
-  actions gardent la chaîne d'avant le dialogue ; `effects.check_value`) ; Appliquer les effets (chaîne appliquée / retirée des
-  pistes sélectionnées, sinon de la courante, Undo) ; Bypass des effets
-  (F9 : mêmes pistes, annoncé, sauvegardé, sans point d'Undo). Raccourcis
+  actions gardent la chaîne d'avant le dialogue ; `effects.check_value`) ; Activer / retirer les effets (chaîne appliquée / retirée des
+  pistes sélectionnées, sinon de la courante, Undo) ; Bypass de la chaîne
+  (F9 : mêmes pistes, annoncé, sauvegardé, sans point d'Undo) ; Bypass des
+  effets (Ctrl+F9, Phase 9 étape 12i3 : chacun des effets de la chaîne en
+  bypass, ou tous actifs s'ils l'étaient tous sur la piste courante ;
+  Bypass de la chaîne inchangé ; comme F9, sans point d'Undo ; bip sans
+  effet). Ces trois éléments sont des cases à cocher (`Item.check`,
+  `menu_bar.refresh_checks`) à l'état de la piste courante, remises à
+  l'ouverture d'un menu et après chaque changement (`_sync_effects_chain`). Raccourcis
   déplacés : filtre des événements Alt+Shift+F, Doubler Ctrl+H, Diviser
   Shift+H.
 
@@ -2972,7 +2979,7 @@ Liste complète dans `docs/shortcuts.md`.
 Catégories principales :
 - Projet (Ctrl+N/O/S/Shift+S)
 - Pattern (Ctrl+W/D/H, Shift+H, Ctrl+Shift+W)
-- Effets en temps réel (Ctrl+Shift+F, Ctrl+F, F9, menu Effets)
+- Effets en temps réel (Ctrl+Shift+F, Ctrl+F, F9, Ctrl+F9, menu Effets)
 - Quantisation (Ctrl+E/Q, Shift+E/Q, Ctrl+Shift+Q, Ctrl+Shift+G)
 - Lecture (Espace, P, V, Ctrl+Space, g, Shift+G, l, U)
 - Transport (PageUp/Down, Ctrl+PageUp/Down, Shift+PageUp/Down, w, b, Ctrl+G)

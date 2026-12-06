@@ -487,17 +487,17 @@ def test_f9_bypass_without_undo_marks_modified(win):
     win._toggle_effects_bypass()
     assert win._router._track_effects[0]["bypass"] is True
     assert win.undos == [] and win.modified == 1
-    assert win.statuses[-1] == "Effets piste 1 : bypass"
+    assert win.statuses[-1] == "Chaîne piste 1 : bypass"
     win._toggle_effects_bypass()
     assert win._router._track_effects[0]["bypass"] is False
-    assert win.statuses[-1] == "Effets piste 1 : actifs"
+    assert win.statuses[-1] == "Chaîne piste 1 : active"
 
 
 def test_f9_on_selected_tracks(win):
     win._track_editor.sel = [1, 2]
     win._toggle_effects_bypass()
     assert [win._router._track_effects[t]["bypass"] for t in (0, 1, 2)] == [False, True, True]
-    assert win.statuses[-1] == "Effets pistes 2, 3 : bypass"
+    assert win.statuses[-1] == "Chaîne pistes 2, 3 : bypass"
 
 
 def test_f9_and_apply_reach_the_heard_chain(win):
@@ -580,13 +580,15 @@ def _km_calls(*names):
 
 
 def test_f9_through_key_manager():
+    """F9 : Bypass de la chaîne ; Ctrl+F9 : Bypass des effets (12i3)."""
     from test_key_manager import FakeEvent
-    fake, km, seen = _km_calls("_toggle_effects_bypass")
+    fake, km, seen = _km_calls("_toggle_effects_bypass", "_toggle_all_effects_bypass")
     km.handle(FakeEvent(key=wx.WXK_F9))
-    assert seen == ["_toggle_effects_bypass"]
-    for mods in ({"ctrl": True}, {"shift": True}, {"alt": True}):
+    km.handle(FakeEvent(key=wx.WXK_F9, ctrl=True))
+    assert seen == ["_toggle_effects_bypass", "_toggle_all_effects_bypass"]
+    for mods in ({"shift": True}, {"alt": True}, {"ctrl": True, "shift": True}):
         km.handle(FakeEvent(key=wx.WXK_F9, **mods))
-    assert seen == ["_toggle_effects_bypass"]
+    assert seen == ["_toggle_effects_bypass", "_toggle_all_effects_bypass"]
 
 
 def test_ctrl_f_and_ctrl_shift_f_open_the_effect_dialogs():
@@ -620,25 +622,31 @@ def _effects_menu():
 def test_effects_menu_layout():
     items = _effects_menu()
     texts = [None if it is menu_bar.SEP else it.text() for it in items]
-    assert texts == ["Audio", "Midi", None, "Ajouter un effet…", "Paramètres des effets…",
-                     None, "Appliquer les effets", "Activer / retirer les effets",
-                     "Bypass des effets"]
+    assert texts == ["Appliquer les effets", None, "Audio", "Midi", None, "Ajouter un effet…",
+                     "Paramètres des effets…", None, "Activer / retirer les effets",
+                     "Bypass de la chaîne", "Bypass des effets"]       # 12i3
     accels = {it.text(): getattr(it, "accel", None) for it in items if it is not menu_bar.SEP}
     assert accels["Ajouter un effet…"] == "Ctrl+Shift+F"
-    assert accels["Paramètres des effets…"] == "Ctrl+F" and accels["Bypass des effets"] == "F9"
+    assert accels["Paramètres des effets…"] == "Ctrl+F"
+    assert accels["Bypass de la chaîne"] == "F9" and accels["Bypass des effets"] == "Ctrl+F9"
+    checks = {it.text(): getattr(it, "check", None) for it in items if it is not menu_bar.SEP}
+    assert {t: c for t, c in checks.items() if c} == {
+        "Activer / retirer les effets": "_fx_menu_active",
+        "Bypass de la chaîne": "_fx_menu_chain_bypass",
+        "Bypass des effets": "_fx_menu_all_bypass"}
     assert all(it.windows == (menu_bar.MAIN,) for it in items
                if it is not menu_bar.SEP and it.text() != "Midi")
 
 
 def test_audio_submenu_lists_the_registered_effects():
-    audio = _effects_menu()[0]
+    audio = _effects_menu()[2]
     assert [it.text() for it in audio.items] == [effects.label_of(n) for n in effects.names("audio")]
     assert [it.args for it in audio.items] == [(n,) for n in effects.names("audio")]
     assert {it.call for it in audio.items} == {"_menu_add_effect"}
 
 
 def test_midi_submenu_is_a_waiting_item():
-    (only,) = _effects_menu()[1].items
+    (only,) = _effects_menu()[3].items
     assert only.text() == "Aucun effet MIDI pour l'instant"
     assert only.windows == () and only.call is None and only.accel is None
 
@@ -662,7 +670,8 @@ def test_help_lists_the_effects_shortcuts():
                encoding="utf-8").read()
     assert "--- Effets en temps réel" in doc
     for text in ("Ctrl+Shift+F     Ajouter un effet", "Ctrl+F           Paramètres des effets",
-                 "F9               Bypass des effets", "Ctrl+H           Doubler le pattern",
+                 "F9               Bypass de la chaîne", "Ctrl+F9          Bypass des effets",
+                 "Ctrl+H           Doubler le pattern",
                  "Shift+H          Diviser le pattern",
                  "Alt+Shift+F      Ouvrir l'éditeur MIDI"):
         assert text in doc, text

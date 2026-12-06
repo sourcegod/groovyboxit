@@ -9,8 +9,11 @@
       clips des pistes audio visées, puis retirée (Undo) ; Activer / retirer
       les effets : chaîne appliquée / retirée des pistes sélectionnées, sinon
       de la piste courante (Undo) ;
-    - F9 : bypass des effets des mêmes pistes, annoncé, sauvegardé, sans
-      Undo propre (réglage d'écoute) ;
+    - F9 : Bypass de la chaîne des mêmes pistes ; Ctrl+F9 : Bypass des
+      effets, chacun de ceux de la chaîne (Phase 9 étape 12i3) ; annoncés,
+      sauvegardés, sans Undo propre (réglages d'écoute) ;
+    - Activer / retirer, Bypass de la chaîne et Bypass des effets : cases à
+      cocher du menu, à l'état de la piste courante (12i3) ;
     - Ctrl+Shift+F : dialogue « Ajouter un effet… » (Phase 9 étape 11f1,
       E7) : chaque ajout ou suppression s'entend tout de suite ; Ok pose un
       point d'Undo par opération, dans l'ordre ; Annuler remet la chaîne ;
@@ -80,6 +83,29 @@ class EffectsMixin:
     # ------------------------------------------------------------------
 
     def _sync_effects_chain(self):
+        """Bus et chaînes des pistes remis au niveau (_sync_effect_buses),
+        puis cases à cocher du menu Effets (Phase 9 étape 12i3)."""
+        self._sync_effect_buses()
+        if getattr(self, "_menu_items", None):
+            from . import menu_bar
+            menu_bar.refresh_checks(self)
+
+    def _fx_menu_active(self):
+        """Case « Activer / retirer les effets » : chaîne de la piste
+        courante appliquée."""
+        return bool(self._track_fx(self._player._cur_track)["active"])
+
+    def _fx_menu_chain_bypass(self):
+        """Case « Bypass de la chaîne » (F9)."""
+        return bool(self._track_fx(self._player._cur_track)["bypass"])
+
+    def _fx_menu_all_bypass(self):
+        """Case « Bypass des effets » (Ctrl+F9) : la piste courante a des
+        effets, tous en bypass."""
+        fx = self._track_fx(self._player._cur_track)
+        return bool(fx["effects"]) and all(e["bypass"] for e in fx["effects"])
+
+    def _sync_effect_buses(self):
         """Un bus par piste au pilote, avec sa chaîne mise au niveau de sa
         description (une chaîne par piste, gardée tant que le taux du pilote
         ne change pas : mémoires et queues continuent) ; canaux des moteurs
@@ -239,7 +265,7 @@ class EffectsMixin:
         return count
 
     def _toggle_effects_bypass(self):
-        """F9 : bypass des effets des pistes visées (sur l'état de la piste
+        """F9 : Bypass de la chaîne des pistes visées (sur l'état de la piste
         courante) ; projet modifié, pas de point d'Undo (E6)."""
         tracks = self._fx_target_tracks()
         on = not self._track_fx(self._player._cur_track)["bypass"]
@@ -249,7 +275,30 @@ class EffectsMixin:
             self._router._track_effects[t] = fx
         self._sync_effects_chain()
         self._mark_modified()
-        state = "bypass" if on else "actifs"
+        state = "bypass" if on else "active"
+        self._show_status(f"Chaîne {tracks_text(tracks)} : {state}")
+
+    def _toggle_all_effects_bypass(self):
+        """Ctrl+F9 : Bypass des effets (Phase 9 étape 12i3) — chacun des effets
+        de la chaîne des pistes visées passe en bypass, ou tous redeviennent
+        actifs s'ils l'étaient tous sur la piste courante ; Bypass de la
+        chaîne inchangé. Projet modifié, pas de point d'Undo (comme F9).
+        Aucun effet sur les pistes visées : bip."""
+        tracks = [t for t in self._fx_target_tracks() if self._track_fx(t)["effects"]]
+        if not tracks:
+            self._alert_beep()
+            self._show_status(f"Bypass des effets : aucun effet, "
+                              f"{tracks_text(self._fx_target_tracks())}")
+            return
+        on = not self._fx_menu_all_bypass()
+        for t in tracks:
+            fx = track_effects.normalize(self._track_fx(t))
+            for e in fx["effects"]:
+                e["bypass"] = on
+            self._router._track_effects[t] = fx
+        self._sync_effects_chain()
+        self._mark_modified()
+        state = "tous en bypass" if on else "tous actifs"
         self._show_status(f"Effets {tracks_text(tracks)} : {state}")
 
     _add_effect_dialog_class = AddEffectDialog       # remplacé en test

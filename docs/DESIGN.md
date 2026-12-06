@@ -19369,3 +19369,23 @@ chaque menu de test se déclaraient sur le bus d'accessibilité du bureau.
 Correctif : `tests/conftest.py` pose ces deux variables (setdefault) avant
 tout import de wx ; règle de travail : tests, mutations comprises,
 seulement par `tools/tests.sh` (écran virtuel compris).
+
+**12i3 — avenant du menu Effets (2026-12-06, demandes de l'essai de
+12h1).** « Appliquer les effets » en tête du menu, suivi d'un séparateur.
+Cases à cocher (`Item(check=méthode)` : `wx.ITEM_CHECK`, Orca lit
+« cochée ») pour « Activer / retirer les effets » (`_fx_menu_active`),
+« Bypass de la chaîne » F9 (`_fx_menu_chain_bypass`, ancien « Bypass des
+effets ») et le nouveau « Bypass des effets » Ctrl+F9
+(`_fx_menu_all_bypass` : des effets, tous en bypass). État de la piste
+courante, remis par `menu_bar.refresh_checks` à l'ouverture d'un menu
+(`EVT_MENU_OPEN`, aussi quand menukeys l'ouvre au clavier : vérifié sous
+écran virtuel) et après chaque changement (`_sync_effects_chain` ;
+l'ancien corps devient `_sync_effect_buses`) ; indisponible dans la
+fenêtre : non coché. `_toggle_all_effects_bypass` (Ctrl+F9) : effets des
+pistes visées qui en ont, tous en bypass, ou tous actifs s'ils l'étaient
+tous sur la piste courante ; Bypass de la chaîne inchangé ; projet
+modifié, sans point d'Undo, comme F9 (réglages d'écoute) ; aucun effet :
+bip. Annonces : F9 « Chaîne piste 2 : bypass / active », Ctrl+F9
+« Effets piste 2 : tous en bypass / tous actifs ». Choix non demandés,
+signalés : pas d'Undo pour Ctrl+F9 ; le dialogue Paramètres des effets
+garde Ctrl+B (un effet) et F9 (la chaîne), sans Ctrl+F9.

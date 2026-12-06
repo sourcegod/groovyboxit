@@ -32,11 +32,14 @@ class Item:
     raccourci est rejoué), windows (fenêtres où il est actif), main (le
     raccourci est rejoué par le clavier de la fenêtre principale, depuis
     toutes les fenêtres : essai de 1d1, Fichier accessible de partout), args
-    (arguments de la méthode : Phase 9 étape 3b1, pas des volumes)."""
+    (arguments de la méthode : Phase 9 étape 3b1, pas des volumes), check
+    (nom d'une méthode de la fenêtre qui rend l'état : élément à case à
+    cocher, Phase 9 étape 12i3 ; Orca lit « cochée » / « non cochée »)."""
 
-    def __init__(self, label, accel=None, call=None, windows=ALL, main=False, args=()):
+    def __init__(self, label, accel=None, call=None, windows=ALL, main=False, args=(),
+                 check=None):
         self.label, self.accel, self.call, self.windows = label, accel, call, tuple(windows)
-        self.main, self.args = main, tuple(args)
+        self.main, self.args, self.check = main, tuple(args), check
 
     def text(self):
         """Libellé sans « & »."""
@@ -263,6 +266,9 @@ MENUS = [
     # Effets (Phase 9 étape 11d1, § 11a E6) : fenêtre principale ; chaîne
     # de la piste, entendue au monitoring de l'entrée
     ("Effets", "F", [
+        # en tête (Phase 9 étape 12i3, demande de l'utilisateur à l'essai de 12h1)
+        Item("Appli&quer les effets", call="_menu_apply_effects", windows=P),
+        SEP,
         Submenu("&Audio", [
             Item("&Amplifier", call="_menu_add_effect", args=("amplifier",), windows=P),
             Item("&Simple Delay", call="_menu_add_effect", args=("delay",), windows=P),
@@ -276,9 +282,11 @@ MENUS = [
         Item("A&jouter un effet…", "Ctrl+Shift+F", windows=P),
         Item("&Paramètres des effets…", "Ctrl+F", windows=P),
         SEP,
-        Item("Appli&quer les effets", call="_menu_apply_effects", windows=P),      # 12h1
-        Item("Acti&ver / retirer les effets", call="_menu_toggle_effects", windows=P),
-        Item("&Bypass des effets", "F9", windows=P),
+        # cases à cocher : état de la piste courante (Phase 9 étape 12i3)
+        Item("Acti&ver / retirer les effets", call="_menu_toggle_effects", windows=P,
+             check="_fx_menu_active"),
+        Item("&Bypass de la chaîne", "F9", windows=P, check="_fx_menu_chain_bypass"),
+        Item("Bypass &des effets", "Ctrl+F9", windows=P, check="_fx_menu_all_bypass"),
     ]),
     # Mixer (Phase 9 étape 3b1, § 3a E6) : Alt+M ; pas des raccourcis ;
     # piste courante par méthode, quel que soit le focus
@@ -371,8 +379,38 @@ def install(win, kind):
         bar.Append(_build_menu(win, kind, items), title_label(title, letter, kind))
     win.SetMenuBar(bar)
     win.Bind(wx.EVT_MENU, lambda evt: _on_menu(win, evt))
+
+    def _opened(evt):
+        refresh_checks(win)
+        evt.Skip()
+    win.Bind(wx.EVT_MENU_OPEN, _opened)
     _decorate(win, bar, kind)
+    refresh_checks(win)
     return bar
+
+
+def refresh_checks(win):
+    """Cases à cocher de la barre de win remises à l'état de la fenêtre
+    (méthode Item.check) ; à l'ouverture d'un menu et après chaque
+    changement (Phase 9 étape 12i3). Élément indisponible dans la fenêtre :
+    non coché."""
+    items = getattr(win, "_menu_items", None)
+    bar = win.GetMenuBar() if items and hasattr(win, "GetMenuBar") else None
+    if bar is None:
+        return
+    kind = getattr(win, "_menu_kind", None)
+    for mid, item in items.items():
+        if not getattr(item, "check", None):
+            continue
+        mi = bar.FindItemById(mid)
+        if mi is None:
+            continue
+        on = False
+        if kind in item.windows:
+            fn = getattr(win, item.check, None)
+            on = bool(fn()) if fn is not None else False
+        if mi.IsChecked() != on:
+            mi.Check(on)
 
 
 UNAVAILABLE = " (Indisponible)"
@@ -393,7 +431,8 @@ def _build_menu(win, kind, items):
         if isinstance(item, Submenu):
             mi = menu.AppendSubMenu(_build_menu(win, kind, item.items), label)
         else:
-            mi = menu.Append(wx.ID_ANY, label)
+            kind_item = wx.ITEM_CHECK if getattr(item, "check", None) else wx.ITEM_NORMAL
+            mi = menu.Append(wx.ID_ANY, label, kind=kind_item)
             win._menu_items[mi.GetId()] = item
         if kind not in item.windows:
             win._menu_unavailable.add(mi.GetId())
