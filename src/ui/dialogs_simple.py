@@ -359,7 +359,8 @@ class AudioExportDialog(wx.Dialog):
     """Export audio WAV — un seul dialogue (Phase 8 étape 15b1, docs/DESIGN.md
     § Phase 8 étape 15a, X1-X5 ; avant : 1h1, 1h15, 2l1, 4b1), suivi du nom
     du fichier :
-    Source (Pattern courant, Song courant, Sélection, Presse-papier) ;
+    Source (Pattern courant, Song courant, Sélection, Boucle — points de
+    boucle du pattern, Phase 9 étape 13d3 —, Presse-papier) ;
     « Exporter les pistes sélectionnées » (grisée pour le presse-papier) ;
     « Tenir compte des Mutes », « Tenir compte des Solos » ; Début et Fin de
     la sélection en mesure:temps:pas (source Sélection seulement) ; puis
@@ -369,8 +370,8 @@ class AudioExportDialog(wx.Dialog):
     créés avant leur champ (lus par Orca). Ok valide la sélection : champs
     invalides ou fin avant début → message, le dialogue reste ouvert."""
 
-    SOURCE_PATTERN, SOURCE_SONG, SOURCE_SELECTION, SOURCE_CLIPBOARD = range(4)
-    SOURCE_UNITS = ["Pattern", "Song", "Sélection", "Presse-papier"]
+    SOURCE_PATTERN, SOURCE_SONG, SOURCE_SELECTION, SOURCE_LOOP, SOURCE_CLIPBOARD = range(5)
+    SOURCE_UNITS = ["Pattern", "Song", "Sélection", "Boucle", "Presse-papier"]
     END_LABELS     = ["Fin : Boucle exacte (résonance repliée)",
                       "Fin : Pattern + résonance"]
     FORMAT_LABELS  = ["Format : 16 bits", "Format : 24 bits", "Format : 32 bits flottant"]

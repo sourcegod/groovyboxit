@@ -19580,3 +19580,26 @@ global, autres bus. Aucun défaut trouvé. Mutations (par `tools/tests.sh`)
 - Essai sous écran virtuel, vraies touches GTK sur « Volume Post-Fader » :
   Espace+Entrée 1 exécution ; Entrée 1 ; Espace+Espace+Entrée 0 ;
   Espace+Échap 0 ; Espace+Gauche 0.
+- Essai de l'utilisateur : concluant (sept essais, menus Mixer et Effets).
+
+**13d3 — Avenant : source « Boucle » de « Exporter en audio » (2026-12-06).**
+- Demande de l'utilisateur à l'essai de 13d1 : après Sélection, pour ne
+  pas avoir à régler les valeurs de la boucle.
+- `AudioExportDialog` : `SOURCE_LOOP` = 3 (Presse-papier passe à 4 ; la
+  dernière source n'est gardée que pour la session) ; champs comme
+  Pattern (pistes sélectionnées actives, début / fin grisés), « Fin :
+  Boucle + résonance ».
+- `ProjectMixin._loop_export_window` : fenêtre de `LoopManager.
+  compute_window` (fin de boucle exclue, comme à l'écoute), None sans
+  point de boucle ; libellé « Boucle (2:1:1 à 4:1:1) » (fin exclue,
+  `_lim_end_bbt`) ou « Boucle (aucune boucle posée) » ; `_audio_export_job`
+  reprend `_selection_job` (label « Boucle (toutes les pistes ; …) »,
+  unit « boucle », `…_boucle.wav`) ; sans boucle : bip et « Aucune boucle
+  posée — Ctrl+L, Shift+L ou Ctrl+Shift+L pour la poser ».
+- Un seul passage, pas le nombre de répétitions de la boucle : le rendu
+  d'une fenêtre ne se répète pas ; avec « Fin : Boucle exacte », le fichier
+  boucle sans raccord (proposé ainsi à l'utilisateur).
+- Tests touchés : sources du dialogue (indices, libellés).
+- Essai sous écran virtuel (vraie fenêtre) : points 16 / 48 → fenêtre
+  (16, 48), « Boucle (toutes les pistes ; 2:1:1 à 4:1:1) »,
+  `Pat_01_boucle.wav`.

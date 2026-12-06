@@ -120,7 +120,7 @@ class Dialogs:
             def Destroy(self):   pass
 
         class OptsDlg:
-            SOURCE_PATTERN, SOURCE_SONG, SOURCE_SELECTION, SOURCE_CLIPBOARD = range(4)
+            SOURCE_PATTERN, SOURCE_SONG, SOURCE_SELECTION, SOURCE_LOOP, SOURCE_CLIPBOARD = range(5)
             def __init__(self, parent, *args, **kw):
                 d.order.append("paramètres")
                 d.opts_args = (parent, args, kw)
@@ -445,7 +445,7 @@ def test_empty_clipboard(tmp_path, env, editor):
 # ---------------------------------------------------------------------------
 
 SOURCES = ["Pattern courant (Pat_02 Intro A)", "Song courant (Song_01, vide)",
-           "Sélection", "Presse-papier"]
+           "Sélection", "Boucle (aucune boucle posée)", "Presse-papier"]      # 13d3
 
 
 def _dialog(**kw):
@@ -503,7 +503,8 @@ def test_dialog_checkboxes():
 
 @pytest.mark.parametrize("source, tracks, selection, unit", [
     (0, True, False, "Pattern"), (1, True, False, "Song"),
-    (2, True, True, "Sélection"), (3, False, False, "Presse-papier")])
+    (2, True, True, "Sélection"), (3, True, False, "Boucle"),            # 13d3
+    (4, False, False, "Presse-papier")])
 def test_dialog_fields_follow_the_source(source, tracks, selection, unit):
     dlg = _dialog(source_idx=0)
     try:
@@ -599,7 +600,7 @@ def test_dialog_values_bounded():
     dlg = _dialog(source_idx=9, end_idx=5, format_idx=7, output_idx=4, level_db=10,
                   level_min=-24, level_max=0)
     try:
-        assert dlg.get_source_idx() == 3
+        assert dlg.get_source_idx() == 4                       # Presse-papier (13d3)
         assert (dlg.get_end_idx(), dlg.get_format_idx(), dlg.get_output_idx()) == (1, 2, 2)
         assert dlg.get_level_db() == 0
     finally:
@@ -693,7 +694,7 @@ def test_dialog_receives_the_sources_and_the_session_choices(tmp_path, env):
     kw = d.opts_args[2]
     assert kw["source_labels"] == ["Pattern courant (Pat_02 Intro A)",
                                    "Song courant (Song_01 Fin, vide)", "Sélection",
-                                   "Presse-papier"]
+                                   "Boucle (aucune boucle posée)", "Presse-papier"]
     assert (kw["selected_tracks"], kw["use_mutes"], kw["use_solos"]) == (False, True, True)
     d2 = env.install(Dialogs(file_ok=False))
     win._export_audio()

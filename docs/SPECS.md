@@ -2100,7 +2100,9 @@ plans et leurs avenants sont dans `docs/DESIGN.md` (§ Phase 8 étape 1a,
    un rendu est refusé (« Export audio déjà en cours »).
 2. Dialogue « **Exporter en audio** », focus sur la source :
    - **Source** : « Pattern courant (Pat_02 Intro) », « Song courant
-     (Song_01 Mon song, 3 patterns) », « Sélection », « Presse-papier ».
+     (Song_01 Mon song, 3 patterns) », « Sélection », « Boucle (2:1:1 à
+     4:1:1) » (Phase 9 étape 13d3 ; « Boucle (aucune boucle posée) »),
+     « Presse-papier ».
      Alt+Shift+W ouvre sur la dernière source utilisée ; la fenêtre Songs,
      sur son song ; dans l'éditeur MIDI, le presse-papier est celui des
      notes ;
@@ -2126,9 +2128,10 @@ plans et leurs avenants sont dans `docs/DESIGN.md` (§ Phase 8 étape 1a,
      par défaut) et **Niveau visé** de −24 à 0 dB (−14 par défaut).
 
    Entrée sur une liste valide. Song vide ou presse-papier vide : refusés
-   après ce dialogue (« Song vide — … », « Presse-papier vide »).
+   après ce dialogue (« Song vide — … », « Presse-papier vide ») ; source
+   Boucle sans point de boucle : bip, « Aucune boucle posée — … ».
 3. Dialogue du fichier : `Pat_NN[_nom].wav`, `Song_NN[_nom].wav`,
-   `…_selection.wav` ou `…_presse-papier.wav`. Le dossier proposé est le
+   `…_selection.wav`, `…_boucle.wav` ou `…_presse-papier.wav`. Le dossier proposé est le
    dernier choisi dans la session, sinon `exports_dir`. Les choix du
    dialogue sont gardés pour la session une fois le fichier choisi :
    Annuler à l'un ou l'autre dialogue ne change rien.
@@ -2165,12 +2168,17 @@ l'appli. Ce sont des copies (sons, synthés, FluidSynth) branchées sur un
   50 ms, stéréo liée, circulaire en boucle exacte. Hors des crêtes, le
   fichier garde le niveau du mixage.
 
-**Sources Sélection et Presse-papier** :
+**Sources Sélection, Boucle et Presse-papier** :
 - **Sélection** : les pistes sélectionnées (case cochée) ou toutes les
   pistes, entre « Début » et « Fin de la sélection » (les modifier ne
   déplace pas les limiteurs). Le pas de fin est compris en entier. Les
   instruments des banques sont réglés comme à la position de début ; les
   notes commencées avant sont ignorées.
+- **Boucle** (Phase 9 étape 13d3, `_loop_export_window`) : comme
+  Sélection, entre les points de boucle du pattern courant (fin de boucle
+  exclue, comme à l'écoute ; un point absent : début ou fin du pattern),
+  un seul passage ; « Fin : Boucle exacte » donne un fichier qui boucle
+  sans raccord. Aucun point de boucle posé : refusé (bip).
 - **Presse-papier** : celui de la fenêtre.
   - Fenêtre principale, presse-papier des pistes : rendu depuis 0, au
     tempo du pattern courant, sur les pistes d'origine (leur état

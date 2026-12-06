@@ -22,6 +22,7 @@ from devices import audio_device as audio_devices
 from .dialogs import AudioExportDialog, ExportTargetDialog, \
     ImportModeDialog
 from tempo_map import format_bpm
+from loop_manager import LoopManager
 
 
 class ProjectMixin:
@@ -443,8 +444,23 @@ class ProjectMixin:
         n = len(song._sequence)
         count = "vide" if n == 0 else f"{n} pattern{'s' if n > 1 else ''}"
         name = f"Song_{song_idx + 1:02d}" + (f" {song._name}" if song._name else "")
+        loop = self._loop_export_window()
+        if loop is None:
+            loop_label = "Boucle (aucune boucle posée)"
+        else:
+            loop_label = f"Boucle ({self._lim_bbt(loop[0])} à {self._lim_end_bbt(loop[1])})"   # fin exclue
         return [f"Pattern courant ({pattern})", f"Song courant ({name}, {count})",
-                "Sélection", "Presse-papier"]
+                "Sélection", loop_label, "Presse-papier"]
+
+    def _loop_export_window(self):
+        """(premier pas, dernier pas) des points de boucle du pattern courant
+        (Phase 9 étape 13d3, source Boucle de l'export audio), fin de boucle
+        exclue comme à l'écoute ; None si aucun point de boucle n'est posé."""
+        pat = self._player._pattern
+        if pat._loop_start is None and pat._loop_end is None:
+            return None
+        win = LoopManager().compute_window(pat)
+        return win.lp_start, win.lp_end
 
     def _export_audio_dialog(self, source, parent=None, status=None, editor=False,
                              song_idx=None):
@@ -525,6 +541,17 @@ class ProjectMixin:
             job = self._selection_job(window, all_tracks=not only)
             return job, "Exporter la sélection en WAV…", \
                 self._midi_export_filename("_selection.wav")
+        if source == AudioExportDialog.SOURCE_LOOP:              # 13d3
+            loop = self._loop_export_window()
+            if loop is None:
+                ui_beep.alert(self)
+                status("Aucune boucle posée — Ctrl+L, Shift+L ou Ctrl+Shift+L pour la poser")
+                return None, "", ""
+            job = self._selection_job(loop, all_tracks=not only)
+            job["label"] = "Boucle" + job["label"][len("Sélection"):]
+            job["unit"] = "boucle"
+            return job, "Exporter la boucle en WAV…", \
+                self._midi_export_filename("_boucle.wav")
         if source == AudioExportDialog.SOURCE_CLIPBOARD:
             job = self._clipboard_job(editor)
             if job is None:

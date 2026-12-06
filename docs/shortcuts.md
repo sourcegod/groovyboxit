@@ -37,6 +37,8 @@ Alt+Shift+E      Exporter en fichier MIDI (.mid), dossier EXPORTS : choix d'abor
                  « Pattern courant » ou « Song courant » (dernier choix gardé)
 Alt+Shift+W      Exporter en audio (.wav) : un dialogue, puis le nom du fichier.
                  Dialogue : Source (Pattern courant, Song courant, Sélection,
+                 Boucle — les points de boucle du pattern, un passage, sans
+                 rien régler ; bip « Aucune boucle posée » sinon —,
                  Presse-papier ; ouvert sur la dernière utilisée) ;
                  « Exporter les pistes sélectionnées » (sinon toutes les pistes ;
                  pistes sélectionnées ou piste courante, appliquées à chaque pattern
