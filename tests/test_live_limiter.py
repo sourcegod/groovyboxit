@@ -372,9 +372,10 @@ def test_main_window_passes_live_limiter_key(monkeypatch, enabled):
 def test_export_session_uses_volume_200():
     from audio import audio_export as ax
     router = types.SimpleNamespace(
-        bank_engine=None, sfz_engine=None,
+        bank_engine=None, sfz_engine=None, master_pan=0,             # 14b1
         render_copy=lambda mixer, bank, schedule, status_cb=None, sfz_engine=None:
-            types.SimpleNamespace(_slot_synths={}))
+            types.SimpleNamespace(_slot_synths={},
+                                  set_master_pan=lambda pan, ramp=True: None))
     session = ax._Session(router, SR, 200)
     assert session.mixer._master_vol == pytest.approx(2.0)
     session = ax._Session(router, SR, 1.0)                 # réel : rapport

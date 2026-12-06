@@ -381,14 +381,14 @@ def test_bank_select_kept_but_not_sent_for_sfz():
     assert not sfz.ccs(5, 0) and not sfz.ccs(5, 32) and not bank.calls
 
 
-def test_volume_pan_and_master_pan_to_sfz():
+def test_volume_and_pan_to_sfz_without_master_pan():
     router, sfz, *_ = _make_router()
     _on_sfz(router, 0, SFZ_A, channel=1)
     router.set_track_volume(0, 50)
     router.set_track_pan(0, -40)
-    router.set_master_pan(20)
+    router.set_master_pan(20)                  # balance du mix (14b1, M6)
     assert sfz.ccs(1, 7)[-1] == ("cc", 1, 7, volume_to_cc7(50))
-    assert sfz.ccs(1, 10)[-1] == ("cc", 1, 10, pan_to_cc10(-20))
+    assert sfz.ccs(1, 10)[-1] == ("cc", 1, 10, pan_to_cc10(-40))
 
 
 def test_program_change_selects_program_and_moves_channel():

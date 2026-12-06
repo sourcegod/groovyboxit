@@ -88,7 +88,8 @@ def test_what_the_voices_carry(live):
     r._track_volumes[2], r._track_pans[2], r.master_pan = 40, 30, -20
     assert (r.voice_volume(2), r.voice_pan(2), r.voice_master_pan(2)) == (100, 0, 0)
     r._track_post_fader[2] = False
-    assert (r.voice_volume(2), r.voice_pan(2), r.voice_master_pan(2)) == (40, 30, -20)
+    # pan global : balance du mix, jamais sur les voix (Phase 9 étape 14b1)
+    assert (r.voice_volume(2), r.voice_pan(2), r.voice_master_pan(2)) == (40, 30, 0)
 
 
 # ----------------------------------------------------------------------
@@ -113,8 +114,9 @@ def test_bus_fader_law_by_track_kind(live, kind, vol, expected):
 
 
 @pytest.mark.parametrize("track_pan, master, expected", [
-    (-40, 0, -40), (30, 20, 50), (80, 60, 100), (-90, -50, -100)])
-def test_bus_fader_pan_is_track_plus_master_bounded(live, track_pan, master, expected):
+    (-40, 0, -40), (30, 20, 30), (80, 60, 80), (-90, -50, -90)])
+def test_bus_fader_pan_is_the_track_pan(live, track_pan, master, expected):
+    """Pan de piste seul ; le pan global est la balance du mix (14b1)."""
     r = live.router
     r._track_pans[1], r.master_pan = track_pan, master
     assert r.bus_fader(1)[1] == expected
@@ -183,7 +185,6 @@ def test_set_bus_gain_without_ramp_drops_a_ramp_under_way():
 @pytest.mark.parametrize("change", [
     lambda r: r.set_track_volume(0, 50),
     lambda r: r.set_track_pan(0, -40),
-    lambda r: r.set_master_pan(30),
     lambda r: r.toggle_track_mute(0),
     lambda r: r.toggle_track_solo(1)])
 def test_router_changes_reach_the_bus_at_once(live, change):
@@ -240,7 +241,7 @@ def test_grid_voice_keeps_the_pad_pan_and_drops_the_master_in_post(live, post):
     if post:
         assert (v.tgt_l, v.tgt_r) == pytest.approx(pan_gains(gm_gain(1.0), 30))
     else:
-        assert (v.tgt_l, v.tgt_r) == pytest.approx(pan_gains(gm_gain(0.5), 30 - 40 + 20))
+        assert (v.tgt_l, v.tgt_r) == pytest.approx(pan_gains(gm_gain(0.5), 30 - 40))
 
 
 def test_live_refresh_follows_post_fader(live):
@@ -261,7 +262,7 @@ def test_clip_voice_neutral_in_post(env):
     assert _level(v) == pytest.approx((0.8, 0.8))
     r._track_post_fader[1] = False
     v = r.on_audio_clip(1, "voix.wav", 0.8, clip_id=2)
-    assert _level(v) == pytest.approx(pan_gains(0.4, -60))
+    assert _level(v) == pytest.approx(pan_gains(0.4, -100))    # sans pan global (14b1)
 
 
 class _MonWin:
@@ -278,7 +279,7 @@ def test_monitor_gain(live):
     w = _MonWin(r)
     assert w._monitor_gain(0) == (1.0, 0)
     r._track_post_fader[0] = False
-    assert w._monitor_gain(0) == (0.5, -30)
+    assert w._monitor_gain(0) == (0.5, -40)                # sans pan global (14b1)
     r._track_mutes[0] = True
     assert w._monitor_gain(0) == (0.0, 0)
 

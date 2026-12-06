@@ -60,4 +60,7 @@ class LivePlayMixin:
         self.pan = max(-100, min(100, int(pan)))
 
     def _mix_pan(self, pad_pan):
-        return max(-100, min(100, self.pan + pad_pan))
+        """Pan d'un pad joué en direct : le sien. Le pan global (self.pan)
+        est la balance du mix, sur l'étage Master du Mixer (Phase 9 étape
+        14b1, § 14a M6) ; avant, il était ajouté ici."""
+        return max(-100, min(100, pad_pan))

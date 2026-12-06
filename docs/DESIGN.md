@@ -19710,3 +19710,32 @@ Reaper (demande de l'utilisateur, réponses du 2026-12-06).
 | 14d1 / 14e1 | Appli : ligne Master, Ctrl+F8, case du menu Affichage, touches (M3, M4, M8), chaîne Master dans le `.gvp` (M1) ; tests |
 | 14f1 / 14g1 | Export : chaîne Master sur le mix et les pistes séparées, case « via le Master » (M7) ; tests |
 | 14h1 | Clôture : changeLog, tag |
+
+Réponse de l'utilisateur sur M6 (2026-12-06) : « comme Reaper » — pan
+global en balance sur le mix.
+
+**14b1 — Étage Master du Mixer, pan global en balance (2026-12-07).**
+- `MixerBusesMixin` : `set_master_chain` / `master_chain`,
+  `set_master_pan(pan, ramp)` / `master_pan` (un `_Fader` de 13b1, loi
+  `pan_gains` à volume 1), `_master_active`, `_direct_buffer`,
+  `_master_stage`. `Mixer.mix` : quand l'étage agit (chaîne posée,
+  balance non neutre ou en rampe), les voix du bus MASTER (`play_on_master`
+  : bips, sons de test, métronome) vont dans un tampon à part, ajouté après
+  la chaîne et la balance — elles gardent le seul volume global, comme
+  avant ; sinon rien ne change (aucun tampon de plus).
+- `TrackRouter` : `voice_master_pan` → 0 ; `bus_fader` : pan de piste
+  seul ; `_send_bank_mix` : CC10 = pan de piste ; `set_master_pan(pan,
+  ramp)` → `driver.set_master_pan` (le même pilote reste quand la sortie
+  change) ; la grille et les pads ajoutent encore le pan global au pan du
+  pad (`grid_hit`), `on_play` le retire comme en 13d1.
+- `LivePlayMixin._mix_pan` : pan du pad seul (pavé, contrôleur MIDI, Note
+  Repeat jouaient hors du routeur avec le pan global : il aurait compté
+  deux fois).
+- Export : `_Session(…, master_pan)` règle la balance de sa copie du
+  routeur sans rampe (`set_master_pan(pan, ramp=False)`), le pan passé au
+  rendu (player.pan) — celui que la grille ajoute et que on_play retire.
+- Chaîne Master : posée par `set_master_chain`, pas encore branchée dans
+  l'appli (14d1) ni dans l'export (14f1).
+- Tests touchés : pan global sur les voix, le CC10 et les bus (live
+  volume/pan dont la vraie fenêtre, banques, SFZ, Post-Fader, export
+  `test_master_pan_and_pad_pan`, faux routeur de `test_live_limiter`).

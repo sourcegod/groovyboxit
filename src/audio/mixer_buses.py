@@ -27,7 +27,14 @@
       13a F4) : set_bus_gain(id, vol, pan) — après la chaîne, gain et
       balance (pan_gains, la loi des voix), par une rampe de GAIN_RAMP_MS ;
       1 / 0 par défaut (Pré-Fader : rien n'est multiplié) ; gardé quand le
-      bus change (set_bus, sources).
+      bus change (set_bus, sources) ;
+    - étage Master (Phase 9 étape 14b1, docs/DESIGN.md § Phase 9 étape 14a
+      M5, M6) : set_master_chain(chain) — chaîne d'effets du mix général ;
+      set_master_pan(pan) — balance du mix (pan_gains, rampe), comme le pan
+      de la piste Master de Reaper ; mix → chaîne Master → balance → volume
+      global (Mixer.mix) ; les voix du bus MASTER (bips, sons de test,
+      métronome : play_on_master) n'y passent pas, elles sont ajoutées
+      après, avec le seul volume global, comme avant.
     Tables remplacées en entier à chaque changement (lecture sans verrou
     dans le callback). Prototype Python, cible C/C++ : tampons alloués au
     premier bloc de chaque taille, aucune allocation ensuite.
@@ -127,6 +134,60 @@ class MixerBusesMixin:
         self._channel_sources = ()
         self._voice_bus_local = threading.local()
         self.live_bus = None                # bus du jeu en direct (piste courante)
+        self._master_chain = None           # chaîne Master (14b1, M5)
+        self._master_fader = _Fader()       # balance du mix (14b1, M6)
+        self._master_pan = 0
+        self._direct_buf = np.zeros((0, 2), dtype=np.float32)   # voix du bus MASTER
+
+    # -- étage Master (Phase 9 étape 14b1) -------------------------------------
+
+    def set_master_chain(self, chain):
+        """Chaîne d'effets du mix général (effects.Chain ou None)."""
+        self._master_chain = chain
+
+    @property
+    def master_chain(self):
+        return self._master_chain
+
+    def set_master_pan(self, pan, ramp=True):
+        """Pan global (−100..100) : balance du mix, après la chaîne Master,
+        par une rampe de GAIN_RAMP_MS ; ramp=False : tout de suite (export)."""
+        self._master_pan = max(-100, min(100, int(pan)))
+        target = tuple(float(g) for g in pan_gains(1.0, self._master_pan))
+        fader = self._master_fader
+        if not ramp:
+            fader.gain_l, fader.gain_r = target
+            fader.ramp = 0
+            fader.applied = target
+        fader.target = target
+
+    @property
+    def master_pan(self):
+        return self._master_pan
+
+    def _master_active(self):
+        """Vrai si l'étage Master change quelque chose à ce bloc."""
+        f = self._master_fader
+        return (self._master_chain is not None or f.ramp > 0
+                or f.target != f.applied or (f.gain_l, f.gain_r) != (1.0, 1.0))
+
+    def _direct_buffer(self, frames):
+        """Tampon à zéro des voix du bus MASTER pour ce bloc."""
+        if len(self._direct_buf) != frames:
+            self._direct_buf = np.zeros((frames, 2), dtype=np.float32)
+        else:
+            self._direct_buf.fill(0.0)
+        return self._direct_buf
+
+    def _master_stage(self, mix, direct):
+        """Chaîne Master puis balance sur mix ; voix du bus MASTER ajoutées
+        ensuite (sans effet ni balance)."""
+        chain = self._master_chain
+        if chain is not None and not chain.silent():
+            chain.process(mix)
+        self._master_fader.apply(mix, getattr(self, "GAIN_RAMP_MS", RAMP_MS) / 1000.0
+                                 * getattr(self, "_sr", 44100))
+        mix += direct
 
     # -- bus des voix lancées par ce fil --------------------------------------
 

@@ -1483,7 +1483,8 @@ volume général ne sont pas concernés.
   clé `track_post_fader` du `.gvp`) : par piste ; Post-Fader — voix,
   CC7 / CC10 du canal (si la piste du bus du canal l'est) et entrée
   monitorée au neutre, volume (linéaire pour une piste audio, courbe GM
-  sinon) et pan de piste + pan global sur l'étage de volume de son bus
+  sinon) et pan de piste (sans le pan global depuis la Phase 9 étape
+  14b1) sur l'étage de volume de son bus
   (`Mixer.set_bus_gain`), 0 si la piste est muette ou hors solo (queues
   coupées) ; Pré-Fader : comme avant. Pistes neuves en Post-Fader, clé
   absente (projets d'avant) : Pré-Fader. Mixer > Volume Post-Fader : case
@@ -1832,7 +1833,7 @@ rien.
 
 ### Global
 - Volume global : 0..200 (Ctrl+↑/↓, `+`/`-`, champ « Vol: » ; Ctrl+Retour arrière → volume et pan globaux des Préférences, Phase 8 étape 19) : volume maître du pilote audio, appliqué à tout le mixage ; 100 = gain ×1, 200 = ×2 (+6 dB, Phase 8 étape 8) : on baisse les instruments, on remonte le mix, le limiteur d'écoute rattrape les crêtes. Au-dessus de 100, l'annonce donne le gain : « Volume Global: 150 (+3,5 dB) »
-- Pan global : -100..+100 (Ctrl+←/→, champ « Pan: » ; Ctrl+Retour arrière → valeur des Préférences, avec le volume, Phase 8 étape 19 ; Ctrl+0 retiré) : décalage ajouté au pan de toute piste — notes de grille, notes KIT / PATCH du Mixer (Kit, Wave), clips audio, CC10 des canaux Banque / Synth SFZ (Phase 8 étape 18b1 : avant, seules les notes de grille l'avaient)
+- Pan global : -100..+100 (Ctrl+←/→, champ « Pan: » ; Ctrl+Retour arrière → valeur des Préférences, avec le volume, Phase 8 étape 19 ; Ctrl+0 retiré) : balance du mix entier sur l'étage Master du Mixer (`Mixer.set_master_pan`, Phase 9 étape 14b1, § 14a M6, comme le pan de la piste Master de Reaper) — mix → chaîne Master (`set_master_chain`) → balance (`pan_gains`, rampe de 10 ms, sans rampe à l'export) → volume global → limiteur ; voix du bus MASTER (bips, sons de test, métronome) ajoutées après la balance. Avant : décalage ajouté au pan de chaque piste (notes de grille, notes KIT / PATCH, clips, CC10 des canaux Banque / Synth SFZ, Phase 8 étape 18b1 ; bus en Post-Fader, 13d1) ; un projet au pan global non nul sonne autrement (pistes non déplacées, un côté du mix atténué). Pads joués en direct (`_mix_pan`) : pan du pad seul
 - Une valeur par projet, sauvegardée dans la clé `master` du `.gvp` ; défauts dans `data/config.json` (`master_volume`, `master_pan`), appliqués au pilote dès le lancement (Phase 7 étape 15d1)
 
 ### Par pad (Voice Manager)

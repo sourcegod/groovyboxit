@@ -734,10 +734,9 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
     DEFAULT_POST_FADER = True   # pistes neuves (13d1, F2) ; tests du Pré-Fader : False
 
     def _note_pan(self, track_idx):
-        """Pan d'une note KIT / PATCH sur le Mixer (kit, Wave) : pan de piste +
-        pan global, borné à ±100, comme la grille, les banques et les clips
-        (Phase 8 étape 18b1, essai : le pan global ne touchait que la grille) ;
-        0 en Post-Fader (sur le bus, 13d1)."""
+        """Pan d'une note KIT / PATCH sur le Mixer (kit, Wave) : pan de piste,
+        0 en Post-Fader (sur le bus, 13d1) ; le pan global est la balance du
+        mix (14b1)."""
         return max(-100, min(100, self.voice_pan(track_idx) + self.voice_master_pan(track_idx)))
 
     # ------------------------------------------------------------------
@@ -760,14 +759,17 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
         return 0 if self.post_fader(track_idx) else self._track_pans[track_idx]
 
     def voice_master_pan(self, track_idx):
-        """Pan global porté par les voix : 0 en Post-Fader (sur le bus)."""
-        return 0 if self.post_fader(track_idx) else self.master_pan
+        """Pan global porté par les voix : 0 — il est la balance du mix
+        (Mixer.set_master_pan, Phase 9 étape 14b1, § 14a M6, comme la piste
+        Master de Reaper ; avant : ajouté au pan de chaque piste)."""
+        return 0
 
     def bus_fader(self, track_idx):
         """(volume, pan) de l'étage de volume du bus de la piste : (1, 0) en
         Pré-Fader ; en Post-Fader, volume de piste (linéaire pour une piste
         audio, comme ses clips et son entrée ; courbe GM sinon, comme ses
-        voix et le CC7), pan de piste + pan global, 0 si la piste est muette
+        voix et le CC7), pan de piste (le pan global est la balance du mix,
+        14b1), 0 si la piste est muette
         ou hors solo (ses queues se taisent aussi, F6)."""
         if not self.post_fader(track_idx):
             return 1.0, 0
@@ -777,8 +779,7 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
         kinds = getattr(self, "_track_kinds", None)
         if not (kinds and kinds[track_idx] == "audio"):
             vol = gm_gain(vol)
-        pan = max(-100, min(100, self._track_pans[track_idx] + self.master_pan))
-        return vol, pan
+        return vol, self._track_pans[track_idx]
 
     def sync_bus_gains(self, driver=None, ramp=True):
         """Étage de volume des bus des pistes au niveau (pilote du gestionnaire
@@ -823,9 +824,8 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
             engine.cc(ch, 7, volume_to_cc7(100))
             engine.cc(ch, 10, pan_to_cc10(0))
             return
-        pan = max(-100, min(100, self._track_pans[track_idx] + self.master_pan))
         engine.cc(ch, 7, volume_to_cc7(self._track_volumes[track_idx]))
-        engine.cc(ch, 10, pan_to_cc10(pan))
+        engine.cc(ch, 10, pan_to_cc10(self._track_pans[track_idx]))   # sans pan global (14b1)
 
     def sync_bank_files(self):
         """Charge dans les moteurs les fichiers du Rack qui ont changé :
@@ -1014,11 +1014,16 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
         self.ext_notes_off()                         # ports externes (12b1)
         self.stop_audio_clips()                      # clips audio (14d1)
 
-    def set_master_pan(self, pan):
-        """Pan global, ajouté au CC10 des canaux de banque (D13), et aux voix
-        en cours qui l'avaient au départ : grille, clips (Phase 8 étape 18b1)."""
+    def set_master_pan(self, pan, ramp=True):
+        """Pan global : balance du mix, sur l'étage Master du Mixer (Phase 9
+        étape 14b1, § 14a M6, comme Reaper). Avant : ajouté au CC10 des
+        canaux de banque (D13), aux voix (18b1) et aux bus Post-Fader (13d1).
+        Les voix reçues de la grille et des pads le portent encore (pan du
+        pad + pan global) : on_play le retire (self.master_pan)."""
         self.master_pan = max(-100, min(100, int(pan)))
-        self._refresh_track_mix()                    # Post-Fader : sur les bus (13d1)
+        driver = self._driver
+        if driver is not None and hasattr(driver, "set_master_pan"):
+            driver.set_master_pan(self.master_pan, ramp=ramp)
 
     def program_change(self, track_idx, program, channel=None):
         """Program Change d'une piste (rejeu de _tape et réception live).

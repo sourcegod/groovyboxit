@@ -235,17 +235,20 @@ def _only(env, track):
 
 
 def test_grid_kit_follows_track_volume_pan_and_master(env):
+    """Pan global = balance du mix (Phase 9 étape 14b1, § 14a M6) : la voix
+    garde le pan du pad, sans le pan global que la grille lui ajoute."""
     r = env.r
     r.set_master_pan(20)
     r.on_play(0, 0, 0.8, 30, 500)              # pan de grille = pad 10 + global 20
     v = _only(env, 0)
-    _expect(v, gm_gain(0.8), 30)
+    _expect(v, gm_gain(0.8), 10)
     r.set_track_volume(0, 50)
-    _expect(v, gm_gain(0.4), 30)
+    _expect(v, gm_gain(0.4), 10)
     r.set_track_pan(0, -40)
-    _expect(v, gm_gain(0.4), -10)
-    r.set_master_pan(-30)                      # pan du pad gardé, global remplacé
-    _expect(v, gm_gain(0.4), -60)
+    _expect(v, gm_gain(0.4), -30)
+    r.set_master_pan(-30)                      # voix inchangée, balance du mix
+    _expect(v, gm_gain(0.4), -30)
+    assert env.mix.master_pan == -30
     assert v.ramp == RAMP
 
 
@@ -259,50 +262,53 @@ def test_grid_wave_follows_its_track(env):
     _expect(v, gm_gain(0.25), 60)
 
 
-def test_kit_tape_note_starts_with_track_and_master_pan_and_follows(env):
+def test_kit_tape_note_starts_with_track_pan_and_follows(env):
     r = env.r
     r.set_track_pan(0, 30)
-    r.set_master_pan(-10)
+    r.set_master_pan(-10)                      # balance du mix, pas la voix (14b1)
     r.on_kit_tape(0, 36, 127)
     v = _only(env, 0)
-    assert (v.vol_l, v.vol_r) == pytest.approx(pan_gains(gm_gain(1.0), 20))
+    assert (v.vol_l, v.vol_r) == pytest.approx(pan_gains(gm_gain(1.0), 30))
     r.set_track_volume(0, 60)
-    _expect(v, gm_gain(0.6), 20)
+    _expect(v, gm_gain(0.6), 30)
     r.set_master_pan(50)
-    _expect(v, gm_gain(0.6), 80)
+    _expect(v, gm_gain(0.6), 30)
 
 
 def test_patch_note_on_kit_slot_follows(env):
     r = env.r
     r.on_patch_tape(0, 36, 127)
     v = _only(env, 0)
-    r.set_master_pan(-100)
+    r.set_track_pan(0, -100)
+    _expect(v, gm_gain(1.0), -100)
+    r.set_master_pan(100)                      # balance du mix (14b1)
     _expect(v, gm_gain(1.0), -100)
 
 
-def test_wave_patch_note_starts_with_master_pan_and_follows(env):
-    """Essai 18b1 : les notes PATCH (orgue, piano enregistrés au clavier)
-    n'avaient jamais le pan global, même au départ."""
+def test_wave_patch_note_starts_with_track_pan_and_follows(env):
+    """Notes PATCH (orgue, piano enregistrés au clavier) : pan de piste ; le
+    pan global (essai 18b1 : jamais appliqué) est la balance du mix (14b1)."""
     r = env.r
-    r.set_master_pan(40)
+    r.set_track_pan(1, 40)
+    r.set_master_pan(-40)
     r.on_patch_tape(1, 60, 127, 500)
     v = _only(env, 1)
     assert (v.vol_l, v.vol_r) == pytest.approx(pan_gains(gm_gain(1.0), 40))
-    r.set_master_pan(-40)
+    r.set_track_pan(1, -40)
     _expect(v, gm_gain(1.0), -40)
     r.set_track_volume(1, 50)
     _expect(v, gm_gain(0.5), -40)
 
 
-def test_clip_starts_with_master_pan_and_follows_without_gm_curve(env):
+def test_clip_starts_with_track_pan_and_follows_without_gm_curve(env):
     r = env.r
-    r.set_master_pan(-20)
+    r.set_master_pan(-20)                      # balance du mix (14b1)
     v = r.on_audio_clip(3, "clip.wav", 0.8, clip_id=1)
-    assert (v.vol_l, v.vol_r) == pytest.approx(pan_gains(0.8, -20))
+    assert (v.vol_l, v.vol_r) == pytest.approx(pan_gains(0.8, 0))
     r.set_track_volume(3, 50)
-    _expect(v, 0.4, -20)                       # gain du clip × volume, sans courbe GM
+    _expect(v, 0.4, 0)                         # gain du clip × volume, sans courbe GM
     r.set_track_pan(3, 100)
-    _expect(v, 0.4, 80)
+    _expect(v, 0.4, 100)
     r.set_master_pan(0)
     _expect(v, 0.4, 100)
 
@@ -577,7 +583,8 @@ def test_real_main_window_clip_follows_volume_pan_master_and_undo(isolated_prefe
         _expect(v, 0.5, -60)
         win._key_manager.handle(_CtrlKey(wx.WXK_RIGHT))      # pan global +1
         assert win._player.pan == 1 and r.master_pan == 1
-        _expect(v, 0.5, -59)
+        assert win._audio_driver.master_pan == 1      # balance du mix (14b1, M6)
+        _expect(v, 0.5, -60)
         r.stop_audio_clips()
         snd = win._router._snd
         snd.drum_sounds[0] = SdSound(np.full((SR * 5, 2), 0.1, np.float32), SR)
@@ -586,12 +593,12 @@ def test_real_main_window_clip_follows_volume_pan_master_and_undo(isolated_prefe
         win._set_track_pan_undo(0, 40)
         r.on_play(0, 0, 1.0, 1, 3000)                 # pan de grille = pad 0 + global 1
         kit = r.live_voices(0)[-1].voice
-        _expect(kit, gm_gain(0.5), 41)
-        for vol, pan in ((0.5, 1), (1.0, 1)):         # Ctrl+Z du pan, puis du volume
+        _expect(kit, gm_gain(0.5), 40)                # sans pan global (14b1)
+        for vol, pan in ((0.5, 0), (1.0, 0)):         # Ctrl+Z du pan, puis du volume
             win._undo_action()
             _expect(kit, gm_gain(vol), pan)
         win._undo_action()                            # Ctrl+Z du pan global
-        assert r.master_pan == 0
+        assert r.master_pan == 0 and win._audio_driver.master_pan == 0
         _expect(kit, gm_gain(1.0), 0)
     finally:
         if win is not None:

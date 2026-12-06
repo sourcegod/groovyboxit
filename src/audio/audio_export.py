@@ -108,7 +108,7 @@ class _Session:
     moteur de banque neuf et une file d'appels datés à l'échantillon."""
 
     def __init__(self, router, samplerate, master_volume, engines_from=None,
-                 status_cb=None, ignore=(False, False), tracks=None):
+                 status_cb=None, ignore=(False, False), tracks=None, master_pan=None):
         self._tracks   = tracks      # pistes rendues (stems) ; None : toutes
         self._fx       = {}          # piste → description appliquée à sa chaîne
         self._chains   = {}          # piste → effects.Chain, posée sur son bus
@@ -132,6 +132,11 @@ class _Session:
         # des patterns d'un song (_PatternState.apply) ; l'écoute n'est pas
         # touchée
         self.router._render_ignore = tuple(ignore)
+        # Pan global = balance du mix sur l'étage Master (Phase 9 étape 14b1,
+        # § 14a M6), réglée sans rampe ; celui passé au rendu (player.pan),
+        # que la grille ajoute au pan des pads et que on_play retire
+        pan = router.master_pan if master_pan is None else master_pan
+        self.router.set_master_pan(pan, ramp=False)
         _clear_ignored(self.router)
         if engines_from is not None:
             self._adopt_engines(engines_from)
@@ -599,12 +604,13 @@ def _render(router, start, timeline, length, *, end, master_pan, master_volume,
     mesure de T), puis au besoin les passages du régime établi (END_LOOP,
     W2). start(routeur) prépare chaque copie du routeur ; timeline :
     [(échantillon, élément)], voir _Session.push."""
-    dry = _Session(router, samplerate, master_volume, status_cb=status_cb, ignore=ignore)
+    dry = _Session(router, samplerate, master_volume, status_cb=status_cb, ignore=ignore,
+                   master_pan=master_pan)
     try:
         _dry_pass(dry, lambda: start(dry.router), timeline, master_pan)
         # Passage simple + résonance : fichier END_TAIL, mesure de T (W2)
         single = _Session(router, samplerate, master_volume, engines_from=dry, ignore=ignore,
-                          tracks=tracks)
+                          tracks=tracks, master_pan=master_pan)
         try:
             span = 1.0 / 3.0 if end == END_LOOP else 1.0
             data, tail, cut = _run(single, lambda: start(single.router), timeline,
@@ -617,7 +623,7 @@ def _render(router, start, timeline, length, *, end, master_pan, master_volume,
         else:
             passes = 1 + max(1, math.ceil(tail / length))
             loop = _Session(router, samplerate, master_volume, engines_from=dry,
-                            ignore=ignore, tracks=tracks)
+                            ignore=ignore, tracks=tracks, master_pan=master_pan)
             try:
                 data, _, _ = _run(loop, lambda: start(loop.router), timeline,
                                   master_pan, length, passes, False, progress, cancelled,

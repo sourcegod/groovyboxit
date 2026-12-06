@@ -23,7 +23,7 @@ import soundfile as sf
 import sounddevice as sd
 
 from audio.live_limiter import LiveLimiter
-from audio.mixer_buses import MixerBusesMixin, pan_gains   # loi du pan : 13b1
+from audio.mixer_buses import MixerBusesMixin, pan_gains, MASTER   # loi du pan : 13b1
 
 
 # ---------------------------------------------------------------------------
@@ -229,6 +229,12 @@ class Mixer(MixerBusesMixin):
         mix = np.zeros((frames, 2), dtype=np.float32)
         order = self._bus_order                  # bus de ce bloc (12b1)
         bufs = self._bus_buffers(order, frames) if order else {}
+        # Étage Master (Phase 9 étape 14b1) : les voix du bus MASTER (bips,
+        # métronome) à part, hors de la chaîne Master et de la balance
+        direct = self._direct_buffer(frames) if self._master_active() else None
+        if direct is not None:
+            bufs = dict(bufs)
+            bufs[MASTER] = direct
 
         with self._lock:
             # ── Voix one-shot (interpolation linéaire vectorisée) ──────
@@ -252,6 +258,8 @@ class Mixer(MixerBusesMixin):
             fn(mix)
         if order or self._channel_sources:      # sources des bus, chaînes, sorties
             self._mix_buses(mix, order, bufs)
+        if direct is not None:                  # chaîne Master, balance (14b1)
+            self._master_stage(mix, direct)
 
         np.multiply(mix, self._master_vol, out=out)
 

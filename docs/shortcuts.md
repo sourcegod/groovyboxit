@@ -246,6 +246,10 @@ Ctrl+↓           Volume Global -1 (0..200)
                  l'annonce donne le gain : « Volume Global: 150 (+3,5 dB) »
 Ctrl+→           Pan Global +1 (-100..+100)
 Ctrl+←           Pan Global -1 (-100..+100)
+                 Le pan global est la balance du mix entier, comme le pan de
+                 la piste Master de Reaper : il atténue un côté de tout ce
+                 qui sort (après la chaîne Master), sans déplacer chaque
+                 piste ; bips et métronome hors de la balance
 Ctrl+Retour arrière   Volume et Pan Global aux valeurs des Préférences
                  (Retour arrière garde son rôle dans les champs BPM, Vol:, Pan:
                  et ceux des pads)
@@ -391,8 +395,8 @@ Alt+← / Alt+→   Pan piste ±10 (-100..+100)
 Shift+Retour arrière  Volume de la piste à 100 et Pan à 0 (depuis la liste des
                       pistes)
                  Volume et pan de piste, et pan global, s'entendent tout de
-                 suite sur ce qui sonne déjà (clips, notes Wave et Kit), Ctrl+Z
-                 compris
+                 suite sur ce qui sonne déjà (clips, notes Wave et Kit, mix
+                 entier pour le pan global), Ctrl+Z compris
 Mixer > Volume Post-Fader
                  Case à cocher (piste courante) : le volume et le pan de la
                  piste viennent après sa chaîne d'effets (Post-Fader : baisser

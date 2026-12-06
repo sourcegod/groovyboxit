@@ -570,8 +570,11 @@ def test_master_pan_and_pad_pan(tmp_path):
     live, pat = Live(tmp_path, pads), _pattern()
     _grid(pat, 0, 0, 0)
     live.vm._voices[0].pan = -50
-    res = _render(pat, live, master_pan=-50)                # pan total -100
-    assert res.data[100, 0] == pytest.approx(0.5) and res.data[100, 1] == 0.0
+    res = _render(pat, live, master_pan=-50)
+    # pad −50 sur la voix, puis pan global = balance du mix −50 (Phase 9
+    # étape 14b1, § 14a M6), sans rampe au début : droite × 0,5 × 0,5
+    assert res.data[0, 0] == pytest.approx(0.5) and res.data[0, 1] == pytest.approx(0.125)
+    assert res.data[100, 0] == pytest.approx(0.5) and res.data[100, 1] == pytest.approx(0.125)
 
 
 @pytest.mark.skipif(not fs_mod.fluidsynth_available()

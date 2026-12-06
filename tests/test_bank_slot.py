@@ -711,14 +711,17 @@ def test_mix_follows_current_channel():
     assert eng.ccs(8, 7)[-1] == ("cc", 8, 7, volume_to_cc7(30))
 
 
-def test_master_pan_added_to_track_pan_and_bounded():
+def test_master_pan_not_in_cc10():
+    """Pan global = balance du mix (Phase 9 étape 14b1, § 14a M6) : le CC10
+    est le pan de piste seul, rien n'est renvoyé au changement du global."""
     router, eng, *_ = _make_router()
     router.assign_slot(2, BANK_A)
     router.set_track_pan(2, 70)
+    n = len(eng.of("cc"))
     router.set_master_pan(50)
-    assert eng.ccs(2, 10)[-1] == ("cc", 2, 10, pan_to_cc10(100))
     router.set_master_pan(-30)
-    assert eng.ccs(2, 10)[-1] == ("cc", 2, 10, pan_to_cc10(40))
+    assert len(eng.of("cc")) == n
+    assert eng.ccs(2, 10)[-1] == ("cc", 2, 10, pan_to_cc10(70))
 
 
 # ---------------------------------------------------------------------------
