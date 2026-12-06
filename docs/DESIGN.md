@@ -19751,3 +19751,52 @@ global en balance sur le mix.
   15 ; une équivalente (retirer `f.ramp > 0` de `_master_active` : pendant
   une rampe les gains ne sont jamais à (1, 1)) ; une couverte par un test
   ajouté (CC10 envoyé après un pan global non nul) : 14 sur 14 utiles.
+
+
+## Phase 9 étape 14a2 — Avenant : nombre de pistes variable (jusqu'à 99)
+
+**Origine (utilisateur, 2026-12-07, avant 14d1).** « Il faut préparer le
+pattern à recevoir un nombre variable de pistes, au moins jusqu'à 99 pour
+l'instant », pour les chantiers à venir Geler les pistes, Ajouter /
+Supprimer des pistes. La ligne Master (14a M3) se place après la dernière
+piste, quel qu'en soit le nombre.
+
+**Constat en code (2026-12-07).**
+- `Pattern` : déjà presque variable — `num_tracks` dans le `.gvp`,
+  `_ensure_track_count`, `_extend_tracks(n)` (listes par piste complétées
+  par leurs défauts ; migration des presets à 8 pistes), au moins 16
+  pistes au chargement ; canal par défaut au-delà de la 16e : canal 16
+  (`default_channel`, Phase 7 étape 10f1).
+- `TrackRouter` : figé à 16 (`NUM_TRACKS`, 21 emplois : listes par piste,
+  boucles, `tape[:NUM_TRACKS]`), comme `TrackMidiOutMixin`.
+- Fenêtre : liste des pistes créée sur `_pattern._num_tracks` mais jamais
+  refaite ; plusieurs `range(16)` sont des canaux MIDI (à garder).
+
+**Décisions.**
+- **P1 — Un nombre de pistes par projet** (comme une table de mixage) :
+  tous les patterns d'un projet ont le même nombre de pistes ; au
+  chargement, le projet prend le plus grand, les patterns plus courts sont
+  complétés (`_extend_tracks`).
+- **P2 — Bornes** : 16 à 99 pistes (`Pattern.MIN_TRACKS = 16`,
+  `MAX_TRACKS = 99`) ; un `.gvp` au-delà de 99 : pistes en trop ignorées,
+  annoncé.
+- **P3 — Routeur** : nombre de pistes par instance (`num_tracks`,
+  `set_num_tracks(n)` : toutes les listes par piste étendues ou réduites
+  avec leurs défauts) ; `NUM_TRACKS` reste le défaut (16) ; les boucles et
+  coupes de `_tape` suivent `num_tracks` ; la copie de rendu le garde.
+- **P4 — Fenêtre** : liste des pistes refaite quand le nombre change
+  (Ctrl+N, Ctrl+O, Undo) ; la ligne Master vient après la dernière piste.
+- **P5 — Pas d'interface pour ajouter ou supprimer des pistes** (chantier
+  à venir) ; l'essai se fait avec un projet à plus de 16 pistes écrit par
+  un script.
+- **P6 — Exports** : MIDI et audio avec toutes les pistes du pattern
+  (canal 16 au-delà de la 16e, comme aujourd'hui).
+
+**Étapes renumérotées.**
+
+| Étape | Contenu |
+|---|---|
+| 14d1 / 14e1 | Nombre de pistes variable, 16 à 99 (P1-P6) ; tests |
+| 14f1 / 14g1 | Ligne Master dans l'appli (14a M1, M3, M4, M8) ; tests |
+| 14h1 / 14i1 | Export via le Master (14a M7) ; tests |
+| 14j1 | Clôture : changeLog, tag |
