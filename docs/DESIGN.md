@@ -19739,3 +19739,15 @@ global en balance sur le mix.
 - Tests touchés : pan global sur les voix, le CC10 et les bus (live
   volume/pan dont la vraie fenêtre, banques, SFZ, Post-Fader, export
   `test_master_pan_and_pad_pan`, faux routeur de `test_live_limiter`).
+- Essai de l'utilisateur : concluant.
+
+**14c1 — Tests (2026-12-07).**
+- Nouveau fichier `tests/test_master_stage.py` (33 tests) : Mixer neutre
+  par défaut, ordre chaîne → balance → volume (Distortion), chaîne vide ou
+  contournée, échos, balance (loi, rampe, sans rampe, retour au neutre,
+  bornes), bips et métronome hors de l'étage, routeur, pads en direct,
+  export.
+- Aucun défaut trouvé. Mutations (par `tools/tests.sh`) : 13 détectées sur
+  15 ; une équivalente (retirer `f.ramp > 0` de `_master_active` : pendant
+  une rampe les gains ne sont jamais à (1, 1)) ; une couverte par un test
+  ajouté (CC10 envoyé après un pan global non nul) : 14 sur 14 utiles.
