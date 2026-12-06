@@ -19633,3 +19633,80 @@ notées : piste Master (étape 14 : case « Afficher la piste Master » du
 menu Affichage, Ctrl+F8, chaîne et volume / pan globaux, plus tard
 gelable) ; export de la boucle avec ses répétitions (un passage
 aujourd'hui) ; Geler les pistes, envois, bus de groupe.
+
+## Phase 9 étape 14a — Piste Master (plan)
+
+**Origine (utilisateur, 2026-12-06).** Une piste Master, affichée par une
+case du menu Affichage (« Afficher la piste Master », Ctrl+F8), à la fin
+de la liste des pistes ; plus tard gelable. Référence : la piste Master de
+Reaper (demande de l'utilisateur, réponses du 2026-12-06).
+
+**Comportement de Reaper (vérifié le 2026-12-06).**
+- La Master reçoit la somme des pistes (leur envoi « Master send ») ; elle
+  ne joue rien elle-même : rien n'est joué deux fois. Elle a sa chaîne
+  d'effets (Master FX), son volume et son pan ; View > Master Track la
+  montre ou la cache dans la liste des pistes.
+- Export des pistes séparées : deux sources, « Selected tracks (stems) »
+  (sans les effets du Master) et « Selected tracks via master » (chaque
+  piste passe par la chaîne et le volume du Master).
+
+**Constat en code (2026-12-06, 5817 + 268 + 28 tests verts).**
+- Volume global (0..200) et pan global : dans le `.gvp` (Phase 7 étape
+  15), réglés par Ctrl+Haut / Ctrl+Bas, Ctrl+Gauche / Ctrl+Droite,
+  Ctrl+Retour arrière, avec Undo ; le volume global multiplie le mix à la
+  fin de `Mixer.mix`, le limiteur à −0,3 dBFS vient après (pilote) ; le
+  pan global est ajouté au pan de chaque piste (voix, CC10, ou bus en
+  Post-Fader).
+- `MASTER` (mixer_buses) : bus « mix général » sans effet.
+- Liste des pistes : 16 lignes, numéro de ligne = numéro de piste partout
+  (`_cur_track`, sélection, Mute / Solo, propriétés).
+- Ctrl+F8 : libre.
+
+**Décisions (réponses de l'utilisateur, 2026-12-06).**
+- **M1 — Une Master par projet** : la case « Afficher la piste Master » et
+  la chaîne Master sont gardées dans le `.gvp` (clés `master_shown`,
+  `master_effects`), pas dans les préférences ; projet d'avant : cachée,
+  sans effet.
+- **M2 — Pas une vraie piste** : elle ne joue rien, ne s'enregistre pas,
+  n'a ni pattern ni slot ; c'est le mix des 16 pistes (comme Reaper).
+- **M3 — Affichage** : Affichage > « Afficher la piste Master », case à
+  cocher, Ctrl+F8 (bascule, annoncée « Piste Master affichée / cachée ») ;
+  une 17e ligne à la fin de la liste : « Master - Volume 100 - Pan 0 »,
+  « [Effets] » si sa chaîne a des effets, « [Bypass] » si elle est
+  contournée. Cachée alors qu'elle a le focus : focus sur la piste
+  courante.
+- **M4 — Touches sur la ligne Master** (Undo comme aujourd'hui) :
+  Alt+Haut / Alt+Bas : volume global ; Alt+Gauche / Alt+Droite : pan
+  global ; Shift+Retour arrière : volume 100, pan 0 ; Ctrl+Shift+F,
+  Ctrl+F, F9, Ctrl+F9 et le menu Effets : chaîne Master ; F3 / F4,
+  enregistrement, F2, Alt+Entrée, Entrée (slot), F8 (monitoring) : bip,
+  « Master : sans objet ». Les menus Mixer et Effets agissent sur la
+  Master quand sa ligne a le focus.
+- **M5 — Chaîne Master avant le volume global** (Pré-Fader, réponse 3) :
+  mix → chaîne Master → volume global → limiteur. Le métronome et les bips
+  n'y passent pas (comme les chaînes des pistes).
+- **M6 — Pan global sur la Master** (comme Reaper) : une balance sur le
+  mix, après la chaîne, avec le volume global (étage de volume du bus
+  Master, 13b1), au lieu d'être ajouté au pan de chaque piste. Change le
+  son d'un projet dont le pan global n'est pas à 0 (pistes déjà panoramiquées
+  : le pan global ne les déplace plus au-delà, il atténue un côté du mix) ;
+  pan global à 0 : rien ne change. Clips, Kit, Wave, CC10, bus Post-Fader :
+  plus de pan global.
+- **M7 — Export** : le mix passe par la chaîne Master ; pistes séparées :
+  par la chaîne Master par défaut (réponse 4, « via master » de Reaper),
+  case « Pistes séparées via le Master » du dialogue « Exporter en audio »
+  (cochée par défaut, gardée pour la session) pour les avoir sans elle ;
+  chaque piste passe seule par la chaîne (comme Reaper).
+- **M8 — Jeu en direct** : la ligne Master ayant le focus, les pads et le
+  contrôleur jouent sur la dernière vraie piste courante.
+- **M9 — Plus tard** : geler la piste Master, Mute de la Master (Reaper
+  l'a), envois vers la Master depuis des bus de groupe.
+
+**Étapes.**
+
+| Étape | Contenu |
+|---|---|
+| 14b1 / 14c1 | Mixer : chaîne Master avant le volume global, pan global en balance sur le mix (M5, M6) ; routeur sans pan global sur les voix ; tests |
+| 14d1 / 14e1 | Appli : ligne Master, Ctrl+F8, case du menu Affichage, touches (M3, M4, M8), chaîne Master dans le `.gvp` (M1) ; tests |
+| 14f1 / 14g1 | Export : chaîne Master sur le mix et les pistes séparées, case « via le Master » (M7) ; tests |
+| 14h1 | Clôture : changeLog, tag |
