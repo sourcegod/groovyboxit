@@ -1,5 +1,14 @@
 import sys
 import os
+
+# Accessibilité coupée pour TOUT lancement de pytest, pas seulement par
+# tools/tests.sh (Phase 9 étape 12i2) : lancées directement, les fenêtres et
+# menus de test se déclaraient sur le bus d'accessibilité du bureau et Orca
+# montait à 100 % du processeur (trois fois pendant 12h2-12i1, Orca à
+# relancer). Avant tout import de wx / GTK.
+os.environ.setdefault("NO_AT_BRIDGE", "1")
+os.environ.setdefault("GTK_A11Y", "none")
+
 import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))

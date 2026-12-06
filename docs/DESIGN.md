@@ -19358,3 +19358,14 @@ ou sur un titre, puis remis dans un coin) et 1 dans
 (pointeur au-dessus d'« Aller à ») : il échoue avec le code d'avant 12h2
 (« Mesure suivante » sélectionné). Mutations : 24 détectées sur 24 pour
 12h1, 14 sur 14 pour 12h2.
+
+**12i2 — accessibilité coupée pour tout pytest (2026-12-06).** Signalé
+par l'utilisateur : pendant 12h2-12i1, Orca est monté trois fois à 100 %
+du processeur ; il a fallu le quitter pour reprendre le clavier, puis le
+relancer. Cause : des passages de pytest lancés directement (essais isolés,
+37 passages de mutations), hors de `tools/tests.sh`, sans
+`NO_AT_BRIDGE=1 GTK_A11Y=none` (Phase 9 étape 1e1) : chaque fenêtre et
+chaque menu de test se déclaraient sur le bus d'accessibilité du bureau.
+Correctif : `tests/conftest.py` pose ces deux variables (setdefault) avant
+tout import de wx ; règle de travail : tests, mutations comprises,
+seulement par `tools/tests.sh` (écran virtuel compris).
