@@ -669,6 +669,11 @@ F10 / Alt seul   Activer la barre de menus comme sous Windows : menu Fichier
                  remonter d'un niveau ; sur le titre, fermer la barre ;
                  F10 ou Alt seul, barre active : la fermer ; les raccourcis
                  sont affichés dans les éléments
+                 Case à cocher d'un menu (Effets, Mixer) : Espace la coche
+                 ou la décoche sans rien appliquer, Entrée valide (une seule
+                 fois, un seul Ctrl+Z) ; Entrée seule coche et valide d'un
+                 coup ; Échap, Alt seul ou un autre menu : la case reprend
+                 son état, rien n'est appliqué
 Alt+lettre       Ouvrir un menu, sur son titre : F Fichier / Effets, E Edition,
                  T Transport / Piste, G Aller à, I Insertion, P Pattern,
                  A Affichage / Aide, R Traitement, M Mixer, O Outils,

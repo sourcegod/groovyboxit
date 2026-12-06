@@ -19551,3 +19551,32 @@ global, autres bus. Aucun défaut trouvé. Mutations (par `tools/tests.sh`)
   case → bus de la piste à (0,25 ; 0,15) pour volume 50 et pan −40, voix
   à 100 ; Ctrl+Z la défait.
 - Étapes renumérotées : 13e1 tests (appli et export), 13f1 clôture.
+- Essai de l'utilisateur : concluant ; notés — une case à cocher validée
+  deux fois (Espace puis Entrée : deux points d'Undo, réglage revenu au
+  départ ; vrai pour les cases du menu Effets depuis 12i3) → 13d2 ; avenant
+  « Source : Boucle » dans « Exporter en audio », après Sélection → 13d3.
+
+**13d2 — Cases à cocher des menus : Espace coche, Entrée valide (2026-12-06).**
+- Cause : GTK active une case sur Espace (activate-current sans fermer le
+  menu) puis de nouveau sur Entrée (en le fermant) ; `_on_menu` exécutait
+  les deux.
+- `menu_bar._on_menu` : case dont le menu est encore ouvert (Espace) →
+  mise en attente (`win._menu_pending`, état coché voulu), rien d'exécuté ;
+  menu refermé (Entrée, clic) → les cases en attente sont validées
+  (`_apply_pending` : exécutées une fois si leur état diffère de la
+  fenêtre) ; Entrée sur une case en attente : GTK l'a rebasculée, elle est
+  remise à l'état voulu, pas exécutée une seconde fois. Une case basculée
+  deux fois par Espace reste en attente (Entrée ensuite : rien).
+- Annulation : `EVT_MENU_CLOSE` → `_settle_pending` (CallAfter) : case dont
+  le menu n'est plus ouvert (Échap, Alt seul, Gauche / Droite) remise à
+  l'état de la fenêtre. GTK referme le menu AVANT d'activer l'élément sur
+  Entrée (trace sous écran virtuel : fermeture, retour à l'état, puis
+  activation) : les cases sont donc mises de côté
+  (`_menu_closed_pending`) jusqu'à l'ouverture d'un menu, et `_on_menu`
+  les reprend.
+- `refresh_checks` laisse les cases en attente (la minuterie du monitoring
+  l'appelle toutes les 100 ms).
+- Côté appli seulement : le paquet menukeys n'est pas touché.
+- Essai sous écran virtuel, vraies touches GTK sur « Volume Post-Fader » :
+  Espace+Entrée 1 exécution ; Entrée 1 ; Espace+Espace+Entrée 0 ;
+  Espace+Échap 0 ; Espace+Gauche 0.

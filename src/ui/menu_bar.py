@@ -20,6 +20,7 @@
 import wx
 
 import menukeys
+from menukeys import gtk_menu
 from menukeys.keys import accel_of, key_event   # noqa: F401 (rejeu des raccourcis)
 
 MAIN, MIDI, SONGS = "main", "midi", "songs"
@@ -379,15 +380,24 @@ def install(win, kind):
     win._menu_kind = kind
     win._menu_items = {}
     win._menu_unavailable = set()
+    win._menu_pending = {}          # cases cochées par Espace, à valider (13d2)
+    win._menu_closed_pending = {}   # … mises de côté à la fermeture du menu
     for title, letter, items in MENUS:
         bar.Append(_build_menu(win, kind, items), title_label(title, letter, kind))
     win.SetMenuBar(bar)
     win.Bind(wx.EVT_MENU, lambda evt: _on_menu(win, evt))
 
     def _opened(evt):
+        win._menu_closed_pending = {}           # 13d2
         refresh_checks(win)
         evt.Skip()
     win.Bind(wx.EVT_MENU_OPEN, _opened)
+
+    def _closed(evt):
+        if getattr(win, "_menu_pending", None):
+            wx.CallAfter(_settle_pending, win)
+        evt.Skip()
+    win.Bind(wx.EVT_MENU_CLOSE, _closed)
     _decorate(win, bar, kind)
     refresh_checks(win)
     return bar
@@ -403,8 +413,9 @@ def refresh_checks(win):
     if bar is None:
         return
     kind = getattr(win, "_menu_kind", None)
+    pending = getattr(win, "_menu_pending", {})
     for mid, item in items.items():
-        if not getattr(item, "check", None):
+        if not getattr(item, "check", None) or mid in pending:   # Espace en attente (13d2)
             continue
         mi = bar.FindItemById(mid)
         if mi is None:
@@ -466,11 +477,98 @@ MENU_DELAY_MS = 150
 
 
 def _on_menu(win, evt):
-    item = getattr(win, "_menu_items", {}).get(evt.GetId())
+    """Élément choisi. Case à cocher (Phase 9 étape 13d2, essai de 13d1 :
+    Espace puis Entrée l'exécutaient deux fois, deux points d'Undo, réglage
+    revenu au départ) : Espace — GTK coche ou décoche, le menu reste ouvert —
+    ne fait que la cocher ; Entrée (menu refermé) valide les cases en
+    attente, une seule fois chacune ; Entrée seule coche et valide d'un
+    coup ; Espace deux fois puis Entrée : rien ; Échap, Alt seul, autre
+    menu : les cases reprennent leur état (_settle_pending)."""
+    mid = evt.GetId()
+    item = getattr(win, "_menu_items", {}).get(mid)
     if item is None:
         evt.Skip()
         return
-    wx.CallLater(MENU_DELAY_MS, run, win, item)
+    pending = win.__dict__.setdefault("_menu_pending", {})
+    # GTK referme le menu AVANT d'activer l'élément sur Entrée : les cases
+    # mises de côté à la fermeture valent encore pour cette validation
+    pending.update(getattr(win, "_menu_closed_pending", None) or {})
+    win._menu_closed_pending = {}
+    mi = _bar_item(win, mid)
+    if getattr(item, "check", None) and mi is not None and _menu_open(win, mi):
+        # gardée même revenue à son état (Espace deux fois) : Entrée ensuite
+        # ne doit pas la rebasculer
+        pending[mid] = mi.IsChecked()
+        return
+    if mid in pending and mi is not None:
+        # Entrée sur une case déjà basculée par Espace : GTK l'a rebasculée
+        mi.Check(pending[mid])
+    else:
+        wx.CallLater(MENU_DELAY_MS, run, win, item)
+    _apply_pending(win)
+
+
+def _bar_item(win, mid):
+    bar = win.GetMenuBar() if hasattr(win, "GetMenuBar") else None
+    return bar.FindItemById(mid) if bar is not None else None
+
+
+def _check_state(win, item):
+    """État de la case dans la fenêtre (non coché si indisponible)."""
+    if getattr(win, "_menu_kind", None) not in item.windows:
+        return False
+    fn = getattr(win, item.check, None)
+    return bool(fn()) if fn is not None else False
+
+
+def _top_index(win, mi):
+    """Indice du menu de la barre qui contient l'élément mi."""
+    bar = win.GetMenuBar()
+    menu = mi.GetMenu()
+    while menu is not None and menu.GetParent() is not None:
+        menu = menu.GetParent()
+    for i in range(bar.GetMenuCount()):
+        if bar.GetMenu(i) is menu:
+            return i
+    return None
+
+
+def _menu_open(win, mi):
+    """Vrai si le menu de la barre qui contient mi est ouvert (GTK)."""
+    if not gtk_menu.available():
+        return False
+    return _top_index(win, mi) in gtk_menu.open_menus(win.GetMenuBar())
+
+
+def _apply_pending(win):
+    """Validation (Entrée) : chaque case en attente dont l'état diffère de la
+    fenêtre est exécutée, une fois."""
+    pending = getattr(win, "_menu_pending", None)
+    if not pending:
+        return
+    items = win._menu_items
+    for mid, on in list(pending.items()):
+        item = items.get(mid)
+        if item is not None and on != _check_state(win, item):
+            wx.CallLater(MENU_DELAY_MS, run, win, item)
+    pending.clear()
+
+
+def _settle_pending(win):
+    """Après la fermeture d'un menu : une case en attente dont le menu n'est
+    plus ouvert (Échap, Alt seul, Gauche / Droite vers un autre menu)
+    reprend son état, sans rien exécuter. Elle est mise de côté jusqu'à
+    l'ouverture d'un menu : sur Entrée, GTK referme le menu avant d'activer
+    l'élément, et _on_menu l'y retrouve."""
+    pending = getattr(win, "_menu_pending", None)
+    if not pending or not win or (hasattr(win, "IsBeingDeleted") and win.IsBeingDeleted()):
+        return
+    closed = win.__dict__.setdefault("_menu_closed_pending", {})
+    for mid in list(pending):
+        mi = _bar_item(win, mid)
+        if mi is None or not _menu_open(win, mi):
+            closed[mid] = pending.pop(mid)
+    refresh_checks(win)
 
 
 def run(win, item):
