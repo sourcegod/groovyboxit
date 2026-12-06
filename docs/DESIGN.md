@@ -19389,3 +19389,12 @@ bip. Annonces : F9 « Chaîne piste 2 : bypass / active », Ctrl+F9
 « Effets piste 2 : tous en bypass / tous actifs ». Choix non demandés,
 signalés : pas d'Undo pour Ctrl+F9 ; le dialogue Paramètres des effets
 garde Ctrl+B (un effet) et F9 (la chaîne), sans Ctrl+F9.
+
+**12i4 — correctif : case « Activer / retirer » sans effet (2026-12-06,
+essai de 12i3).** La case était cochée sur une piste sans effet (chaîne
+vide, active par défaut). `_fx_menu_active` : piste courante avec des
+effets et chaîne appliquée. `_menu_toggle_effects` ne touche plus que les
+pistes visées qui ont des effets ; état pris sur la piste courante si
+elle en a, sinon sur la première ; aucune : bip, « Activer / retirer les
+effets : aucun effet, piste N », ni changement ni point d'Undo (comme
+Ctrl+F9). Deux tests adaptés (chaînes avec un effet).

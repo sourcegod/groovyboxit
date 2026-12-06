@@ -465,7 +465,8 @@ def test_effect_heard_by_the_monitor_at_once(win):
 
 def test_toggle_effects_with_undo(win):
     """Activer / retirer les effets (ce que faisait « Appliquer les effets »
-    avant la Phase 9 étape 12h1)."""
+    avant la Phase 9 étape 12h1) ; sur une chaîne qui a des effets (12i4)."""
+    win._router._track_effects[0] = _fx("delay")
     win._menu_toggle_effects()
     assert win._router._track_effects[0]["active"] is False
     assert win.undos == ["Effets retirés : piste 1"]
@@ -476,9 +477,12 @@ def test_toggle_effects_with_undo(win):
 
 
 def test_apply_effects_on_selected_tracks_follows_the_current_one(win):
-    win._router._track_effects[2] = _fx(active=False)
+    """Courante (piste 1) sans effet, hors sélection (12i4) : état pris sur
+    la première piste visée qui a des effets (piste 2, appliquée)."""
+    win._router._track_effects[1] = _fx("delay")
+    win._router._track_effects[2] = _fx("delay", active=False)
     win._track_editor.sel = [1, 2]
-    win._menu_toggle_effects()                         # courante (1) appliquée → retirées
+    win._menu_toggle_effects()                         # piste 2 appliquée → retirées
     assert [win._router._track_effects[t]["active"] for t in (0, 1, 2)] == [True, False, False]
     assert win.statuses[-1] == "Effets retirés : pistes 2, 3"
 

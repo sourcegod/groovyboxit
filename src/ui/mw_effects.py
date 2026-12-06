@@ -91,9 +91,12 @@ class EffectsMixin:
             menu_bar.refresh_checks(self)
 
     def _fx_menu_active(self):
-        """Case « Activer / retirer les effets » : chaîne de la piste
-        courante appliquée."""
-        return bool(self._track_fx(self._player._cur_track)["active"])
+        """Case « Activer / retirer les effets » : la piste courante a des
+        effets et sa chaîne est appliquée (Phase 9 étape 12i4, essai de
+        12i3 : cochée sur une piste sans effet, la chaîne vide étant active
+        par défaut)."""
+        fx = self._track_fx(self._player._cur_track)
+        return bool(fx["effects"]) and bool(fx["active"])
 
     def _fx_menu_chain_bypass(self):
         """Case « Bypass de la chaîne » (F9)."""
@@ -178,9 +181,20 @@ class EffectsMixin:
     def _menu_toggle_effects(self):
         """Effets > Activer / retirer les effets : bascule appliquée / retirée
         de la chaîne des pistes visées (sur l'état de la piste courante), Undo
-        (« Appliquer les effets » de 11d1, Phase 9 étape 12h1, B7)."""
-        tracks = self._fx_target_tracks()
-        on = not self._track_fx(self._player._cur_track)["active"]
+        (« Appliquer les effets » de 11d1, Phase 9 étape 12h1, B7). Depuis
+        12i4 : seules les pistes qui ont des effets ; état pris sur la piste
+        courante si elle en a, sinon sur la première ; aucune : bip, rien
+        de changé."""
+        targets = self._fx_target_tracks()
+        tracks = [t for t in targets if self._track_fx(t)["effects"]]
+        if not tracks:                       # rien à activer ni retirer (12i4)
+            self._alert_beep()
+            self._show_status(f"Activer / retirer les effets : aucun effet, "
+                              f"{tracks_text(targets)}")
+            return
+        cur = self._player._cur_track
+        on = not (self._track_fx(cur)["active"] if cur in tracks
+                  else self._track_fx(tracks[0])["active"])
         word = "activés" if on else "retirés"
         self._add_undo(f"Effets {word} : {tracks_text(tracks)}")
         for t in tracks:

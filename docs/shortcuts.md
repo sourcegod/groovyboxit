@@ -484,8 +484,9 @@ Effets > Appliquer les effets
 Effets > Activer / retirer les effets
                  Appliquer / retirer la chaîne des pistes sélectionnées, sinon
                  de la piste courante, sans rien graver (Ctrl+Z l'annule) ;
-                 case à cocher : cochée si la chaîne de la piste courante est
-                 appliquée
+                 case à cocher : cochée si la piste courante a des effets et
+                 que sa chaîne est appliquée ; pistes sans effet laissées de
+                 côté, bip s'il n'y en a aucune
 F9               Bypass de la chaîne des pistes sélectionnées, sinon de la
                  piste courante : « Chaîne piste 2 : bypass » / « : active » ;
                  gardé dans le projet, sans point d'Undo ; case à cocher du
