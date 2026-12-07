@@ -19943,3 +19943,114 @@ piste, quel qu'en soit le nombre.
     des patterns ouverts) ;
   - geler les pistes ;
   - préécoute des Traitements par la chaîne Master.
+
+
+## Phase 9 étape 15a — Ajout et suppression de pistes (plan)
+
+**Origine (utilisateur, 2026-12-07).** Suite notée à la clôture 14j1 : le
+nombre de pistes est variable depuis 14d1, mais il ne vient encore que des
+patterns ouverts. Demande :
+- un dialogue « Ajout de pistes » (Ctrl+Shift+T) : liste « Type de piste »
+  Audio / MIDI, nombre de pistes à ajouter (1 à 99 pour l'instant), pistes
+  insérées entre la piste courante et la suivante, un seul point d'Undo ;
+- Suppr sur la liste des pistes : les pistes sélectionnées sont
+  maintenant retirées de la liste, pas seulement effacées.
+
+**Constat en code (2026-12-07, 5981 + 268 + 28 tests verts).**
+- `Pattern` : 13 listes par piste (`TRACK_LISTS` : slots, mutes, solos,
+  volumes, pans, canaux, entrées et sorties MIDI, types, entrées audio,
+  noms, effets, Post-Fader) et `_tape` (une liste d'événements par piste,
+  clips audio `ETYPE_AUDIO` compris) ; `_tracks` (objets `Track`, anciens,
+  non tenus à jour) ; `_extend_tracks(n)` / `_truncate_tracks(n)` ajoutent
+  ou coupent en fin de liste seulement ; `from_dict` complète tout pattern
+  à au moins 16 pistes (`_extend_tracks(DEFAULT_NUM_TRACKS)`) et coupe
+  au-delà de `MAX_TRACKS = 99` (`tracks_cut`, annoncé) ;
+  `MIN_TRACKS = 16`.
+- Un nombre de pistes par projet (14a2 P1) : `_fit_project_tracks`
+  (mw_patterns) prend le plus grand des patterns, complète les autres et
+  porte le routeur à ce nombre (Ctrl+N, Ctrl+O, Undo) ;
+  `_apply_pattern_from_store` complète un pattern plus court ou agrandit
+  le routeur.
+- `TrackRouter` : les mêmes listes par piste et `_track_cur_channels` ;
+  `set_num_tracks(n)` coupe ou étend en fin de liste et coupe les notes
+  des pistes retirées ; état de jeu indexé par piste : `_live_voices`
+  (piste → voix, volume et pan en temps réel), `_clip_voices` (clip →
+  (piste, voix)), sorties MIDI externes.
+- Fenêtre : `_cur_track`, sélection du `TrackEditor` (`_sel_tracks`),
+  Mute / Solo d'avant le mode exclusif (`_exclusive_saved`), monitoring
+  F8 (mw_audio_monitor), ligne Master après la dernière piste ;
+  `_refresh_track_list` refait la liste quand le nombre change.
+- Undo : `_capture_state` garde tous les patterns (`to_dict`) ; le nombre
+  de pistes de chaque pattern y est donc déjà.
+- Touches :
+  - Ctrl+Shift+T = « Propriétés de la piste… » (key_handler_ctrl, menu
+    Piste, docs/shortcuts.md), en double d'Alt+Entrée sur la liste des
+    pistes ;
+  - Suppr sur la liste des pistes (`delete_tracks`, key_handler_navigation)
+    et Ctrl+Suppr partout (key_handler_ctrl) font la même chose : effacer
+    grille et tape des pistes sélectionnées (`TrackEditor.erase`) ;
+  - Edition > Supprimer (Suppr) rejoue Suppr ; Edition > « Effacer sans
+    presse-papier » (Ctrl+Suppr).
+
+**Décisions (réponses de l'utilisateur, 2026-12-07).**
+- **D1 — Nombre de pistes par pattern** (revient sur 14a2 P1, un par
+  projet) : chaque pattern a le sien ; un pattern neuf a 16 pistes ;
+  `_fit_project_tracks` ne complète plus les patterns ; le routeur prend
+  le nombre du pattern chargé ; `from_dict` ne complète plus à 16 (un
+  pattern enregistré avec 3 pistes en garde 3). Ajouter ou supprimer agit
+  sur le pattern courant seulement.
+- **D2 — Bornes** : au moins 1 piste ; maximum réglable à tout moment aux
+  Préférences (1 à 999, 99 par défaut, clé de preferences.json) ; le
+  maximum ne coupe jamais de pistes : un `.gvp` au-delà est chargé en
+  entier (plus de `tracks_cut`), seul l'ajout est refusé. `MIN_TRACKS = 16`
+  disparaît (le minimum devient 1).
+- **D3 — Dialogue « Ajout de pistes »** (Ctrl+Shift+T, menu Piste >
+  « Ajouter des pistes… ») : liste « Type de piste » (MIDI, Audio ; MIDI
+  par défaut), nombre de pistes (SpinCtrl, 1 à 99), OK / Annuler. Au-delà
+  du maximum : alerte (le nombre de pistes possibles est dit), rien
+  n'est ajouté.
+- **D4 — Place** : pistes insérées après la piste courante ; la première
+  piste ajoutée devient la piste courante ; la ligne Master reste après la
+  dernière piste.
+- **D5 — Pistes neuves** : réglages d'une piste neuve (slot 1, volume 100,
+  pan 0, sans Mute ni Solo, sans nom, sans effet, Post-Fader, entrée et
+  sortie MIDI « Toutes » / « Interne ») ; type choisi au dialogue ; **canal
+  1 pour toutes les pistes MIDI ajoutées** (réponse de l'utilisateur) ;
+  les pistes déplacées gardent leurs réglages et leur canal.
+- **D6 — Suppr sur la liste des pistes** : supprime les pistes
+  sélectionnées (ou la courante), sans confirmation (l'Undo suffit, comme
+  Reaper) ; Ctrl+Suppr garde l'effacement du contenu. Edition >
+  « Supprimer » (Suppr) supprime les pistes quand la liste des pistes a le
+  focus ; menu Piste > « Supprimer les pistes » (Suppr).
+- **D7 — Minimum** : supprimer la dernière piste, ou toutes les pistes
+  sélectionnées : rien n'est supprimé, alerte « Impossible de supprimer la
+  dernière piste » / « Impossible de supprimer toutes les pistes ».
+- **D8 — Piste courante après une suppression** : la piste qui suivait la
+  dernière supprimée, sinon la précédente ; la sélection est vidée.
+- **D9 — Undo** : un point par ajout ou suppression (« Ajout de 3 pistes
+  MIDI », « Suppression des pistes 2, 5 ») ; Ctrl+Z rétablit les pistes et
+  tous leurs réglages.
+- **D10 — Ctrl+Shift+T libéré** : « Propriétés de la piste… » reste sur
+  Alt+Entrée (liste des pistes) et au menu Piste, sans raccourci affiché.
+- **D11 — Décalage des données** : insérer ou retirer décale toutes les
+  données par piste ensemble : les 13 listes du pattern et `_tape`, les
+  listes du routeur (`_track_cur_channels` comprises), la sélection, les
+  Mute / Solo d'avant le mode exclusif, le monitoring F8 (entrées audio de
+  la piste). Les voix et les clips des pistes supprimées sont coupés ;
+  l'état de jeu (`_live_voices`, `_clip_voices`) suit le décalage ou est
+  coupé pendant l'opération (choix à la réalisation, noté).
+- **D12 — Song** : un song enchaîne des patterns de nombres de pistes
+  différents ; le routeur suit le pattern joué (à vérifier au premier
+  passage, chemins de mw_songs et de l'export du song).
+
+**Hors de cette étape.** Réordonner les pistes (monter / descendre une
+piste), dupliquer une piste, ajouter des pistes à tous les patterns d'un
+coup.
+
+**Étapes.**
+
+| Étape | Contenu |
+|---|---|
+| 15b1 / 15c1 | Données : nombre de pistes par pattern (D1, D2) ; `Pattern.insert_tracks(at, n, kind)` / `remove_tracks(indices)`, `TrackRouter` de même (D5, D11) ; maximum aux Préférences ; tests |
+| 15d1 / 15e1 | Appli : dialogue Ajout de pistes, Ctrl+Shift+T, Suppr / Ctrl+Suppr, menus Piste et Edition, alertes, piste courante, Undo (D3, D4, D6-D10) ; song (D12) ; aide F1, docs/shortcuts.md ; tests |
+| 15f1 | Clôture : changeLog, tag |
