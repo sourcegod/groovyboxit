@@ -300,6 +300,8 @@ class FakeWindow:
     def _quantize_from_grid(self):         self.calls.append('_quantize_from_grid')
     def _quantize_with_last_params(self):  self.calls.append('_quantize_with_last_params')
     def _track_properties_dialog(self):   self.calls.append('_track_properties_dialog')
+    def _add_tracks_dialog(self):         self.calls.append('_add_tracks_dialog')      # 15d1
+    def _remove_tracks(self):             self.calls.append('_remove_tracks')          # 15d1
     def _assign_track_slot(self):         self.calls.append('_assign_track_slot')
     def _move(self, dr, dc):              self.calls.append(('_move', dr, dc))
     def _on_tab_order(self, shift):       self.calls.append(('_on_tab_order', shift))
@@ -585,12 +587,15 @@ def test_ctrl_t_assigns_track_slot():
     teardown(app)
     print("  Ctrl+T → _assign_track_slot() : OK")
 
-def test_ctrl_shift_t_opens_track_properties():
+def test_ctrl_shift_t_opens_add_tracks():
+    """Phase 9 étape 15d1 (§ 15a D10) : Ctrl+Shift+T = Ajout de pistes ;
+    les Propriétés de la piste ne sont plus sur ce raccourci."""
     app, win, km = make_km()
     km.handle(FakeEvent(key=ord('T'), ctrl=True, shift=True))
-    assert '_track_properties_dialog' in win.calls
+    assert '_add_tracks_dialog' in win.calls
+    assert '_track_properties_dialog' not in win.calls
     teardown(app)
-    print("  Ctrl+Shift+T → _track_properties_dialog() : OK")
+    print("  Ctrl+Shift+T → _add_tracks_dialog() : OK")
 
 def test_ctrl_r_starts_count_in():
     app, win, km = make_km()

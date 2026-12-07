@@ -25,10 +25,11 @@ def removed_text(tracks):
     return f"de la piste {nums}" if len(tracks) == 1 else f"des pistes {nums}"
 
 
-def added_text(n, kind):
-    """« une piste MIDI » / « 3 pistes audio »."""
+def adding_text(n, kind):
+    """« Ajout d'une piste MIDI » / « Ajout de 3 pistes audio » (titre de
+    l'Undo et début des annonces, § 15a D9)."""
     name = KIND_NAMES.get(kind, kind)
-    return f"une piste {name}" if n == 1 else f"{n} pistes {name}"
+    return f"Ajout d'une piste {name}" if n == 1 else f"Ajout de {n} pistes {name}"
 
 
 class TrackCountMixin:
@@ -88,12 +89,12 @@ class TrackCountMixin:
             room = max(0, top - count)
             self._alert_beep()
             self._show_status(
-                f"Ajout de {added_text(n, kind)} impossible : maximum {top} pistes, "
+                f"{adding_text(n, kind)} impossible : maximum {top} pistes, "
                 + (f"{room} piste{'s' if room > 1 else ''} possible{'s' if room > 1 else ''}"
                    if room else "aucune piste possible"))
             return []
         at = min(self._player._cur_track + 1, count)
-        title = f"Ajout de {added_text(n, kind)}"
+        title = adding_text(n, kind)
         self._add_undo(title)                          # store = état joué (flush)
         store = self._pattern_list[self._cur_pattern_idx]
         store.insert_tracks(at, n, kind)

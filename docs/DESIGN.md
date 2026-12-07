@@ -20178,3 +20178,30 @@ coup.
   test_ctrl_shift_t_opens_track_properties`, `test_menu_bar::
   test_greyed_items_of_each_window` (deux éléments de plus, grisés dans
   l'éditeur MIDI et Songs).
+
+### Avancement 15e1 (tests — appli)
+
+- **Nouveau** `tests/test_add_tracks_window.py` (45 tests, vraie fenêtre,
+  vraies touches, dialogue factice) : AddTracksDialog (lignes parlantes,
+  défauts, bornes, libellés, Entrée sur une liste) ; Ctrl+Shift+T,
+  derniers choix gardés, Annuler ; ajout (place, piste courante, type,
+  canal 1, pistes déplacées, Undo, maximum, sélection, ligne Master) ;
+  suppression par Suppr (piste courante selon D8, sélection vidée, Undo,
+  dernière piste et toutes refusées, ligne Master, Ctrl+Suppr) ; menus ;
+  refus pendant l'enregistrement ; état de la fenêtre (mode exclusif,
+  F8, chaînes d'effets, bus) ; projet enregistré et relu.
+- **Adaptés** : `test_key_manager` (Ctrl+Shift+T = Ajout de pistes),
+  `test_menu_bar` (88 / 126 éléments grisés dans l'éditeur MIDI et
+  Songs).
+- **Défaut trouvé et corrigé** : titre et annonces d'une seule piste
+  (« Ajout de une piste audio ») ; `adding_text` rend « Ajout d'une piste
+  audio » / « Ajout de 3 pistes MIDI ».
+- **Constat noté, non changé** : Ctrl+N (et Ctrl+O) ne vident pas la
+  sélection de pistes du TrackEditor (comportement d'avant ce chantier ;
+  `_remove_tracks` ne retient que les pistes du pattern).
+- **Mutations** par script borné : 43 sur 44 tuées (après 3 tests
+  ajoutés : annonce « Master : sans objet » par le menu, chaîne de la
+  première piste déplacée, Propriétés remplacées par un faux pour qu'une
+  mutation de Ctrl+Shift+T échoue au lieu d'ouvrir une vraie boîte) ; la
+  survivante est équivalente (nombre 0 : liste sans sélection, get_count
+  rend 1 comme le code).
