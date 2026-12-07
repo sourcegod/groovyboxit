@@ -239,7 +239,8 @@ class FakeWindow(SongMixin):
             _track_midi_ins=[""] * n, _track_midi_outs=[""] * n,    # 12b1
             _track_kinds=["midi"] * n, _track_audio_ins=[""] * n,  # 14b1
             _track_effects=track_effects.normalize_list(None, n),  # Phase 9 étape 11d1
-            _track_post_fader=[True] * n)                            # 13d1
+            _track_post_fader=[True] * n,                            # 13d1
+            _track_frozen=[None] * n)                                # 16d1
 
 
 class TestStoreCurrentPattern:

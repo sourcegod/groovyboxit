@@ -20505,3 +20505,32 @@ avant chaque commit d'implémentation.
   `test_router_track_lists_are_the_13_lists` (14 listes).
 - Essai de l'utilisateur (4 points : projet joué, patterns et song, ajout
   / suppression / Undo, enregistrer et rouvrir) : concluant.
+
+### Avancement 16e1 (tests — données et rendu)
+
+- **Nouveau** `tests/test_track_freeze.py` (69 tests) : track_freeze ;
+  gel et dégel du `Pattern` (contenu mis de côté, piste audio en Effets
+  Pré-Fader, mix gardé, refus, listes et `_tape` remplacées, copies) ;
+  `.gvp` ; pistes ajoutées et retirées ; fichiers mis de côté ; routeur
+  (`set_track_values`, `render_copy`, recopie vers le store) ; rendu
+  pré-fader, post-fader, mono, la piste seule, en boucle, routeur de
+  l'écoute inchangé ; noms gel / rendu, WAV float 32 ; **une piste gelée
+  puis rejouée depuis son clip sonne comme avant** (à 2·10⁻⁴ près) et
+  suit son volume.
+- **Adaptés** : faux routeurs `SimpleNamespace` (+ `_track_frozen`) de
+  `test_song_segments`, `test_audio_tracks_data`, `test_track_effects`,
+  `test_track_midi_out` ; `test_router_track_lists_are_the_14_lists`.
+- **Défaut de 16d1 trouvé et corrigé** : gelée, une piste MIDI devenait
+  une piste audio et passait à la courbe de volume linéaire (à volume 60 :
+  0,6 au lieu de 0,36 par la courbe GM, 1,67 fois plus fort).
+  `TrackRouter.bus_fader` prend la courbe du type d'origine d'une piste
+  gelée. Une piste gelée restant en Effets Pré-Fader, son volume passe par
+  le bus : c'est le seul endroit. Pour que cela reste vrai, basculer
+  « Effets Pré-Fader » sur une piste gelée sera refusé en 16f1 (G11 : les
+  effets).
+- **Mutations** par script borné : 43 sur 43 tuées, après 2 tests
+  ajoutés (valeurs imbriquées d'un payload copiées au dégel ; pistes
+  complétées par une tape plus longue non gelées).
+- Tests de rendu accélérés (signalés lents par l'Avancé, jusqu'à 3,3 s) :
+  écho de 600 ms sans réinjection au lieu de 1500 ms à 40 % (≤ 0,25 s
+  chacun) ; mutations du rendu et de la courbe repassées : 9 sur 9.

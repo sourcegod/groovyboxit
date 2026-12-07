@@ -903,7 +903,13 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
             return 0.0, 0
         vol = self._track_volumes[track_idx] / 100.0
         kinds = getattr(self, "_track_kinds", None)
-        if not (kinds and kinds[track_idx] == "audio"):
+        # Piste gelée (Phase 9 étape 16e1, § 16a G10) : la courbe de son type
+        # d'origine — une piste MIDI gelée garde la courbe GM, elle sonne
+        # pareil au même volume
+        frozen = getattr(self, "_track_frozen", None)
+        saved = frozen[track_idx] if frozen and track_idx < len(frozen) else None
+        kind = saved["kind"] if saved else (kinds[track_idx] if kinds else None)
+        if kind != "audio":
             vol = gm_gain(vol)
         return vol, self._track_pans[track_idx]
 

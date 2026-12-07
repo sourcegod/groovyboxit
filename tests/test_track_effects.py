@@ -277,7 +277,8 @@ def _flush_win(router_fx):
                              _track_pans=[0] * n, _track_channels=[0] * n,
                              _track_midi_outs=[""] * n, _track_midi_ins=[""] * n,
                              _track_kinds=["midi"] * n, _track_audio_ins=[""] * n,
-                             _track_effects=router_fx, _track_post_fader=[True] * n)
+                             _track_effects=router_fx, _track_post_fader=[True] * n,
+                             _track_frozen=[None] * n)          # 16d1
     return SimpleNamespace(_router=router, _player=SimpleNamespace(_pattern=Pattern(), bpm=120))
 
 

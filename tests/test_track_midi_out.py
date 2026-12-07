@@ -423,7 +423,8 @@ def test_copy_to_router_and_back(tmp_path):
                              _track_midi_outs=[""] * 16, _track_midi_ins=[""] * 16,
                              _track_kinds=["midi"] * 16, _track_audio_ins=[""] * 16,
                              _track_effects=track_effects.normalize_list(None, 16),
-                             _track_post_fader=[True] * 16)           # 13d1
+                             _track_post_fader=[True] * 16,           # 13d1
+                             _track_frozen=[None] * 16)               # 16d1
     win = SimpleNamespace(_router=router,
                           _player=SimpleNamespace(_pattern=Pattern(), bpm=120))
     router._track_midi_outs[:] = p._track_midi_outs

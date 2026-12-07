@@ -11,7 +11,7 @@
       pattern et doublons, au moins une piste (ValueError) ;
     - from_dict : nombre de pistes enregistré gardé (1, 3, 120), au moins 1,
       assez pour les événements lus ;
-    - TrackRouter.insert_tracks / remove_tracks : 13 listes décalées
+    - TrackRouter.insert_tracks / remove_tracks : 14 listes décalées (13 avant 16d1)
       ensemble, listes remplacées, canal courant, Post-Fader par défaut du
       routeur, pistes déplacées ou retirées coupées (notes, clips, voix
       suivies), pistes d'avant intactes ; pattern et routeur alignés.
@@ -319,10 +319,11 @@ def _assert_router_aligned(r):
         assert len(getattr(r, name)) == r.num_tracks, name
 
 
-def test_router_track_lists_are_the_13_lists():
+def test_router_track_lists_are_the_14_lists():
     r = _router()
-    assert len(TrackRouter.TRACK_LISTS) == 13
+    assert len(TrackRouter.TRACK_LISTS) == 14                  # + _track_frozen (16d1)
     assert "_track_cur_channels" in TrackRouter.TRACK_LISTS
+    assert "_track_frozen" in TrackRouter.TRACK_LISTS
     for name in TrackRouter.TRACK_LISTS:
         assert len(getattr(r, name)) == 16, name
 
