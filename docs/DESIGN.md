@@ -20229,3 +20229,41 @@ rouges que son titre ne dit pas. Ce sont des fenêtres factices sans
 `_track_editor` (`test_kit_channel_migration`, `test_load_project_cache`,
 `test_master_mix`, et par lui `test_undo_clean_point`). Corrigé en 15e3 :
 ces fenêtres reçoivent un vrai `TrackEditor`.
+
+### Clôture de l'étape 15 (15f1)
+
+**Bilan** (Phase 9 étapes 15a à 15e3, 2026-12-07, 6094 + 268 + 28 tests
+verts) : un nombre de pistes par pattern (D1), au moins 1, maximum aux
+Préférences sans coupe au chargement (D2) ; dialogue « Ajout de pistes »
+sur Ctrl+Shift+T (D3, D10), pistes insérées après la courante, canal 1
+(D4, D5) ; Suppr supprime, Ctrl+Suppr efface (D6), alertes au minimum
+(D7), piste courante (D8), un point d'Undo (D9) ; données par piste du
+pattern, du routeur et de la fenêtre décalées ensemble (D11) ; song qui
+suit le nombre du pattern joué (D12).
+
+**Commits** : 15a (plan), 15b1 / 15c1 (données), 15d1 / 15e1 (appli),
+15e2 / 15e3 (avenant : Ctrl+N et Ctrl+O vident la sélection), 15f1
+(clôture).
+
+**Écarts au plan** :
+- D11 : l'état de jeu des pistes déplacées est coupé, pas décalé ;
+- refus pendant l'enregistrement (ajouté en 15d1) ;
+- nombre de pistes du dialogue en liste « 1 piste » … « 99 pistes »
+  (essai : SpinCtrl à l'envers pour l'utilisateur ; libellé d'une liste
+  jamais lu par Orca) ;
+- Edition > Supprimer selon le focus ;
+- avenant 15e2 / 15e3 ; 15e2 committé sans le niveau Avancé (18 tests
+  rouges, corrigés en 15e3).
+
+**Essais de l'utilisateur** : 15b1, 15d1 (trois essais), 15e2 :
+concluants.
+
+**Suites** :
+- remplacer les autres SpinCtrl de l'appli par des listes à lignes
+  parlantes (Préférences, champ Vol, dialogues d'effets et de
+  traitement…), étape à part à proposer ;
+- hors de cette étape (§ 15a) : réordonner, dupliquer des pistes, ajouter
+  des pistes à tous les patterns ;
+- deux tests de plus d'une seconde sans marque, signalés par l'Avancé
+  (`test_export_effects::test_loop_folds_the_echoes`,
+  `test_effects::test_chorus_independent_of_block_size[1]`).

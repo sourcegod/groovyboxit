@@ -17,6 +17,50 @@ Rubriques :
 
 # Phase 9 — Interface
 
+## Phase 9 étape 15 — Ajout et suppression de pistes
+
+2026-12-07 · tag `Phase_9_Etape_15_Ajout_Suppression_Pistes_Complet`
+
+### Ajouté
+- **Ajout de pistes** (Ctrl+Shift+T, menu Piste > « Ajouter des
+  pistes… ») : une liste du type (« Piste MIDI », « Piste audio ») et une
+  liste du nombre (« 1 piste » à « 99 pistes », Bas = nombre suivant),
+  Entrée valide. Les pistes arrivent après la piste courante, la première
+  devient la piste courante ; les pistes MIDI ajoutées sont sur le canal 1.
+  Le dialogue garde les derniers choix pendant la session.
+- **Suppression de pistes** : Suppr sur la liste des pistes (ou Piste >
+  « Supprimer les pistes ») retire les pistes sélectionnées, ou la
+  courante, avec leurs réglages et leur contenu, sans confirmation :
+  Ctrl+Z les rétablit. La piste courante devient celle qui suivait la
+  dernière supprimée (sinon la précédente) et la sélection est vidée.
+- **Nombre maximum de pistes** : Préférences, onglet Général, de 1 à 999
+  (99 par défaut), pris aussitôt. Au-delà, l'ajout est refusé avec un bip
+  et le nombre de pistes encore possibles ; un projet qui en a plus
+  s'ouvre en entier.
+
+### Modifié
+- **Un nombre de pistes par pattern** (et non plus par projet) : un
+  pattern neuf a 16 pistes, chacun garde le sien, enregistré dans le
+  `.gvp` ; changer de pattern, ou passer au pattern suivant d'un song,
+  refait la liste des pistes. Plus de minimum à 16 : au moins 1 piste.
+- **Ctrl+Shift+T** ouvre l'Ajout de pistes ; les Propriétés de la piste
+  restent sur Alt+Entrée (et au menu Piste, sans raccourci).
+- **Suppr sur la liste des pistes** supprime les pistes ; **Ctrl+Suppr**
+  efface toujours leur contenu. Edition > Supprimer supprime les pistes
+  quand la liste des pistes a le focus, sinon efface leur contenu.
+- **Ctrl+N et Ctrl+O** vident la sélection de pistes.
+- Ajouter ou supprimer est refusé pendant un enregistrement (bip).
+
+### Technique
+- `Pattern.insert_tracks` / `remove_tracks` / `new_track_values`,
+  `TrackRouter.insert_tracks` / `remove_tracks` (pistes déplacées
+  coupées) ; `from_dict` garde le nombre de pistes (plus de `tracks_cut`,
+  `MIN_TRACKS = 1`) ; `_fit_router_tracks` remplace `_fit_project_tracks` ;
+  préférence `max_tracks` ; `src/ui/mw_add_tracks.py` (`TrackCountMixin`),
+  `AddTracksDialog` ; bus des pistes disparues retirés du pilote ;
+  nouveaux `tests/test_add_remove_tracks.py`, `test_add_tracks_window.py` ;
+  6094 + 268 + 28 tests.
+
 ## Phase 9 étape 14 — Piste Master
 
 2026-12-07 · tag `Phase_9_Etape_14_Piste_Master_Complet`
