@@ -19860,3 +19860,31 @@ piste, quel qu'en soit le nombre.
 - Tests touchés : décomptes du menu (test_menu_bar), cases à cocher
   (test_track_effects).
 - Essai de l'utilisateur : concluant (8 points).
+
+### Notes de réalisation 14g1
+
+- Nouveau `tests/test_master_track.py` (60 tests, vraie fenêtre ; touches
+  par `KeyManager.handle`, focus sur la liste des pistes).
+- Aucun défaut trouvé. Mutations (par `tools/tests.sh`) : 45 détectées sur
+  47 ; deux équivalentes (Master cachée alors qu'elle était choisie : la
+  liste refaite revient déjà à la piste courante ; chaîne Master vide
+  créée : jamais posée au pilote) ; tests ajoutés pour les survivantes :
+  démarrage sans projet, Appliquer les effets sur une Master qui a des
+  effets, Shift+Bas par la vraie touche.
+- Incident pendant les mutations : le dossier temporaire de la session a
+  disparu en cours de passage (copie de sauvegarde perdue) et une mutation
+  ouvrait une vraie boîte de dialogue (pytest bloqué) ; fichier remis à la
+  main, sans `git checkout`. Depuis : original gardé en mémoire et remis
+  dans un `finally`, passage borné en temps (groupe de processus tué) ;
+  le test des menus Mixer remplace la boîte (une erreur échoue vite).
+- Fuite entre fichiers de tests trouvée par l'Avancé : Ctrl+S d'un test
+  retenait son projet (Master affichée, effet) comme dernier projet des
+  préférences de la session, ouvert ensuite au démarrage par la fenêtre
+  d'un autre fichier (test_loop_end_excluded, test_limiters,
+  test_live_volume_pan en échec). `_remember_project` neutralisé dans
+  test_master_track et test_variable_tracks ; préférences réelles
+  intactes (vérifié).
+- test_menu_items (Piste suivante à la dernière piste) prenait la
+  dernière ligne de la liste pour la dernière piste ; sa fenêtre ouvre le
+  vrai project_01.gvp, enregistré par l'utilisateur avec la Master
+  affichée à l'essai de 14f1 : compte désormais `router.num_tracks`.

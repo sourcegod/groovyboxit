@@ -294,6 +294,9 @@ def win(_main_window, monkeypatch, tmp_path):
     monkeypatch.setattr(main_window.wx, "CallAfter", main_thread_call_after())
     w.statuses = []
     monkeypatch.setattr(w, "_show_status", w.statuses.append)
+    # Ctrl+S des tests : pas de « dernier projet » dans les préférences de la
+    # session (la fenêtre d'un autre fichier l'ouvrirait au démarrage)
+    monkeypatch.setattr(w, "_remember_project", lambda: None)
     w._project_modified = False
     w._new_project()                                  # 16 pistes au départ
     yield w

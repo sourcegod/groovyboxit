@@ -273,8 +273,8 @@ def test_next_and_previous_track_keep_the_focus_and_move_the_list(win):
     _run(win, "Piste précédente")
     assert win._player._cur_track == 0
     assert _run(win, "Piste précédente") == "Piste 1: première piste"
-    win._go_to_track(win._track_list.GetCount() - 1)
-    n = win._track_list.GetCount()
+    n = win._router.num_tracks           # pistes, sans la ligne Master (Phase 9 étape 14f1)
+    win._go_to_track(n - 1)
     assert _run(win, "Piste suivante") == f"Piste {n}: dernière piste"
     assert win._player._cur_track == n - 1
 
