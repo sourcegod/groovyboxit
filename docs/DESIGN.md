@@ -20267,3 +20267,158 @@ concluants.
 - deux tests de plus d'une seconde sans marque, signalés par l'Avancé
   (`test_export_effects::test_loop_folds_the_echoes`,
   `test_effects::test_chorus_independent_of_block_size[1]`).
+
+## Phase 9 étape 16a — Rendu et gel des pistes (plan)
+
+**Origine (utilisateur, 2026-12-07).** Suite notée en 12a (B9) et à la
+clôture 15f1 : « Geler les pistes ». L'utilisateur part du sous-menu
+« Faire un rendu / Geler les pistes » du menu Pistes de Reaper, qui
+rassemble le rendu des pistes et leur gel :
+- Faire un rendu des pistes en pistes stems Mono (et muter les
+  originaux) ;
+- Faire un rendu des pistes en pistes stems Stéréo (et muter les
+  originaux) ;
+- Geler les pistes en Mono (rendu pré-fader, sauvegarder / retirer les
+  objets et FX en ligne) ;
+- Geler les pistes en Stéréo (idem) ;
+- Dégeler les pistes (restaurer les objets et FX précédents).
+
+Demande : voir ce qu'on adapte, garde ou laisse. Réponses de
+l'utilisateur le 2026-12-07 : accord sur toutes les recommandations, et
+renommage du réglage Pré / Post-Fader pour parler comme Reaper.
+
+**Constat en code (2026-12-07, 6094 + 268 + 28 tests verts).**
+- `audio_export.render_pattern(…, tracks=, use_mutes=, use_solos=,
+  master_fx=, end=END_LOOP)` rend déjà une piste seule, avec ses effets,
+  en régime établi : les échos de la fin reviennent au début (testé :
+  `test_loop_folds_the_echoes`). Les stems de l'export s'en servent.
+  Les sorties MIDI externes sont rendues avec le son interne.
+- Clips audio (`ETYPE_AUDIO`, fenêtre start / length sur un fichier),
+  mono ou stéréo (`track_audio_clips` : `data.shape[1] == 1`).
+- Étape 15 : `Pattern` / `TrackRouter.insert_tracks`, `TRACK_LISTS`
+  (13 listes par piste), `TrackCountMixin._after_track_count_change`,
+  un point d'Undo, refus pendant l'enregistrement.
+- « Appliquer les effets » (12h1) : nouveau fichier par clip par
+  `audio_takes.next_take`, chaîne retirée ensuite ; renvoie les pistes
+  MIDI et de synthé à « Geler les pistes ».
+- Réglage Pré / Post-Fader (13d1) : case « Volume Post-&Fader » du menu
+  Mixer, annonce « Volume piste 2 : Post-Fader », drapeau interne
+  `_track_post_fader` (True = défaut des pistes neuves), clé de piste du
+  `.gvp`.
+
+### Décisions
+
+**Vocabulaire**
+- **G1 — « Effets Pré-Fader », comme Reaper.** Notre « Volume
+  Post-Fader » (le volume vient après la chaîne) est ce que Reaper
+  appelle pré-fader (les effets viennent avant le volume) : même réglage,
+  nommé par l'autre bout. La case du menu Mixer devient « Effets
+  Pré-&Fader » (cochée = effets avant le volume, défaut des pistes
+  neuves) ; décochée = Post-Fader (effets après le volume, le mode des
+  projets d'avant 13d1 ; à ma connaissance sans équivalent chez Reaper
+  pour les effets d'une piste). Annonces « Effets piste 2 : Pré-Fader » /
+  « : Post-Fader » ; Undo « Effets Pré-Fader : piste 2 » ; aide F1. Clé
+  du `.gvp` et drapeau interne inchangés (sens écrit dans le code) : rien
+  à migrer, aucun son changé.
+
+**Menu et portée**
+- **G2 — Piste > « Rendu / Gel des pistes »**, sous-menu de cinq
+  éléments, sans raccourci (comme Reaper par défaut) :
+  « Rendu en pistes stems Mono (muter les originaux) », « Rendu en
+  pistes stems Stéréo (muter les originaux) », « Geler les pistes en
+  Mono », « Geler les pistes en Stéréo », « Dégeler les pistes ». Le
+  menu Effets (prévu en B9) ne le reçoit pas.
+- **G3 — Portée** : les pistes sélectionnées, sinon la courante, du
+  pattern courant (chaque pattern a ses pistes). Ligne Master : « Master :
+  sans objet ». Refus pendant l'enregistrement (MIDI, décompte, prise
+  audio), comme à l'étape 15.
+- **G4 — Pistes refusées** : piste dont le son part sur une sortie MIDI
+  externe (le rendu donnerait le son interne, pas celui entendu) ; piste
+  dont le rendu est silencieux (« piste 4 vide »). Les autres pistes
+  visées sont traitées ; l'annonce dit lesquelles ont été laissées ; bip
+  si aucune ne reste.
+
+**Rendu**
+- **G5 — Longueur : le pattern, en régime établi** (`END_LOOP`) : le clip
+  dure exactement le pattern et boucle sans coupure, les queues
+  d'effets repliées au début.
+- **G6 — Ce qui est rendu.** Mutes et Solos ignorés ; sans chaîne Master,
+  sans volume ni pan globaux, sans limiteur ni normalisation.
+  - **Gel : rendu pré-fader** (son et effets, sans volume ni pan de
+    piste) : la piste est rendue à volume 100 et pan 0 ; ensuite elle est
+    en Effets Pré-Fader, son volume et son pan gardés. Une piste déjà en
+    Pré-Fader sonne à l'identique ; une piste en Post-Fader peut changer
+    un peu (saturation de la Distortion, balance du Chorus).
+  - **Stems : rendu post-fader** (avec volume et pan de la piste) : la
+    nouvelle piste est à volume 100, pan 0, sans effets, en Pré-Fader.
+- **G7 — Mono** : moyenne des deux canaux, fichier mono ; le pan de la
+  piste agit alors comme un vrai pan. Stéréo : fichier stéréo.
+- **G8 — Fichiers** : WAV float 32 bits (rendu sans limiteur : rien n'est
+  écrêté), dans le dossier des prises :
+  `projet_pattern01_piste03_gel_001.wav`, `…_rendu_001.wav` (numéro libre
+  suivant, comme `next_take`). Jamais effacés par le dégel ni par Ctrl+Z
+  (comme les prises) ; « Enregistrer sous » les copie, ainsi que les
+  clips mis de côté par un gel.
+
+**Rendu en stems**
+- **G9 — Une nouvelle piste audio juste après chacune**, avec un clip au
+  début du pattern ; nom « <nom de la piste> (rendu) », ou
+  « Track_03 (rendu) » sans nom. Les originales sont mutées et gardées
+  telles quelles. Un point d'Undo (« Rendu en stems stéréo des pistes 2,
+  5 ») ; la première nouvelle piste devient la piste courante, la
+  sélection est vidée ; même suite que l'ajout de pistes (Mute / Solo
+  exclusifs, F8, chaînes d'effets : `_after_track_count_change`). Le
+  maximum des Préférences s'applique (alerte comme à l'ajout). Une piste
+  gelée peut être rendue en stem (son clip).
+
+**Gel et dégel**
+- **G10 — Geler** : la piste devient, à sa place, une piste audio avec le
+  clip de son rendu. Son contenu d'origine est mis de côté avec elle :
+  type, slot, canal, entrées / sorties, chaîne d'effets, réglage Pré /
+  Post-Fader et ses événements (notes, CC, clips…). Volume, pan, Mute,
+  Solo et nom restent les siens et réglables. Nouvelle liste par piste
+  `_track_frozen` (None ou la description mise de côté) dans `Pattern`
+  et `TrackRouter` (`TRACK_LISTS`, 14 listes : insertion, suppression,
+  copie suivent), clé de piste `frozen` du `.gvp`. Une piste audio se gèle
+  aussi : ses clips et sa chaîne n'en font plus qu'un. Une piste déjà
+  gelée : « piste 3 déjà gelée ». Le gain : plus de synthé ni d'effets
+  calculés pendant la lecture pour elle.
+- **G11 — Piste gelée verrouillée.** Ligne de la piste : « [Gelée] ». Ce
+  qui changerait son contenu donne un bip et « Piste 3 gelée » :
+  enregistrement sur elle, Ctrl+Suppr, coller sur elle, Propriétés (type,
+  slot, canal), effets (Ctrl+Shift+F, Ctrl+F, F9, Appliquer / Activer les
+  effets), traitements audio, édition dans l'éditeur MIDI. Restent
+  permis : volume, pan, Mute, Solo, renommer (F2), supprimer la piste
+  (le contenu mis de côté part avec elle, Ctrl+Z le rend), rendre en
+  stem, dégeler.
+- **G12 — Dégeler** : remet le contenu mis de côté ; volume, pan, Mute,
+  Solo et nom restent ceux du moment ; le clip du gel quitte la piste
+  (son fichier reste). Une piste non gelée : « piste 3 non gelée ».
+- **G13 — Undo et annonces** : un point par commande (« Gel stéréo des
+  pistes 2, 5 », « Dégel de la piste 3 ») ; annonce du nombre de pistes
+  traitées et de celles laissées (G4). Même attente que l'export audio
+  pendant le rendu.
+- **G14 — Tempo ou longueur du pattern changés après un gel** : le clip
+  ne suit pas (comme Reaper) ; dégeler puis regeler. Dit dans l'aide F1.
+
+**Laissé**
+- Variantes multicanal de Reaper (nous sommes en stéréo).
+- Rendu d'une zone choisie dans le temps : l'unité est le pattern en
+  boucle.
+- Gel de la piste Master (possible plus tard).
+- « En une seule piste » (B9 : pistes choisies mixées dans une seule
+  piste audio) : reporté.
+
+### Étapes
+
+| Étape | Contenu |
+|---|---|
+| 16a | ce plan |
+| 16b1 / 16c1 | renommage « Effets Pré-Fader » (G1) : menu Mixer, annonces, Undo, aide F1 ; tests |
+| 16d1 / 16e1 | données et rendu : `_track_frozen` (Pattern, TrackRouter, `.gvp`, G10), gel / dégel des données, rendu pré-fader et post-fader d'une piste, mono (G5-G8) ; tests |
+| 16f1 / 16g1 | appli : sous-menu Piste (G2), portée et refus (G3, G4), rendu en stems (G9), gel, verrou, dégel (G10-G12), Undo, annonces, fichiers et « Enregistrer sous » (G8), aide F1 ; tests |
+| 16h1 | clôture : `changeLog`, `check_changelog`, `check_specs_tests`, commit, `git tag …`, `git gc` |
+
+Paires implémentation → tests ; `16b2`… pour un commit imprévu ; essai
+de l'utilisateur avant chaque commit d'implémentation ; niveau Avancé
+avant chaque commit d'implémentation.
