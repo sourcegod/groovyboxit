@@ -353,28 +353,33 @@ class EffectsMixin:
         return count
 
     def _fx_menu_post_fader(self):
-        """Case « Volume Post-Fader » du menu Mixer (Phase 9 étape 13d1) :
-        piste courante en Post-Fader."""
+        """Case « Effets Pré-Fader » du menu Mixer (Phase 9 étape 13d1,
+        renommée en 16b1, § 16a G1) : cochée si les effets de la piste
+        courante viennent avant son volume — drapeau interne post_fader vrai
+        (le volume vient après la chaîne), ce que Reaper appelle pré-fader.
+        Ligne Master : cochée, sa chaîne est avant le volume global (M5)."""
         post = getattr(self._router, "post_fader", None)
         if self._fx_target() == MASTER:                # chaîne avant le volume (M5)
-            return False
+            return True
         return bool(post and post(self._player._cur_track))
 
     def _menu_toggle_post_fader(self):
-        """Mixer > Volume Post-Fader (Phase 9 étape 13d1, § 13a F3) : volume
-        et pan des pistes visées après (Post) ou avant (Pré) leur chaîne
-        d'effets, sur l'état de la piste courante ; avec Undo."""
-        if self._fx_target() == MASTER:                # toujours Pré-Fader (14f1, M5)
+        """Mixer > Effets Pré-Fader (Phase 9 étape 13d1, § 13a F3 ; mots de
+        Reaper depuis 16b1, § 16a G1) : chaîne d'effets des pistes visées
+        avant leur volume et leur pan (Pré-Fader, drapeau post_fader vrai)
+        ou après (Post-Fader, drapeau faux), sur l'état de la piste
+        courante ; avec Undo."""
+        if self._fx_target() == MASTER:                # chaîne fixe (14f1, M5)
             self._master_no_object()
             return
         tracks = self._fx_target_tracks()
         on = not self._fx_menu_post_fader()
-        word = "Post-Fader" if on else "Pré-Fader"
-        self._add_undo(f"Volume {word} : {tracks_text(tracks)}")
+        word = "Pré-Fader" if on else "Post-Fader"
+        self._add_undo(f"Effets {word} : {tracks_text(tracks)}")
         for t in tracks:
             self._router.set_post_fader(t, on)
         self._sync_effects_chain()
-        self._show_status(f"Volume {tracks_text(tracks)} : {word}")
+        self._show_status(f"Effets {tracks_text(tracks)} : {word}")
 
     def _toggle_effects_bypass(self):
         """F9 : Bypass de la chaîne des pistes visées (sur l'état de la piste

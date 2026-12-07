@@ -1494,8 +1494,10 @@ volume général ne sont pas concernés.
   14b1) sur l'étage de volume de son bus
   (`Mixer.set_bus_gain`), 0 si la piste est muette ou hors solo (queues
   coupées) ; Pré-Fader : comme avant. Pistes neuves en Post-Fader, clé
-  absente (projets d'avant) : Pré-Fader. Mixer > Volume Post-Fader : case
-  à cocher, pistes visées, Undo. Export (pattern, song, stems, préécoute) :
+  absente (projets d'avant) : Pré-Fader. Mixer > « Effets Pré-Fader »
+  (Phase 9 étape 16b1 : mots de Reaper, cochée = volume Post-Fader
+  ci-dessus, la chaîne avant le volume) : case à cocher, pistes visées,
+  Undo. Export (pattern, song, stems, préécoute) :
   bus et étage de volume réglés sans rampe (`_Session.sync_buses`). Raccourcis
   déplacés : filtre des événements Alt+Shift+F, Doubler Ctrl+H, Diviser
   Shift+H.

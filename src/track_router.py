@@ -197,7 +197,10 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
         # entendue au monitoring de l'entrée (fenêtre principale)
         self._track_effects   = track_effects.normalize_list(None, self.NUM_TRACKS)
         # Volume Pré-Fader / Post-Fader de chaque piste (Phase 9 étape 13d1,
-        # § 13a F1, F2) : True = Post-Fader (défaut des pistes neuves)
+        # § 13a F1, F2) : True = le volume vient après la chaîne (défaut des
+        # pistes neuves). Ces commentaires parlent du VOLUME ; l'appli parle
+        # des EFFETS, comme Reaper (16b1, § 16a G1) : True = « Effets
+        # Pré-Fader », False = « Effets Post-Fader ».
         self._track_post_fader = [self.DEFAULT_POST_FADER] * self.NUM_TRACKS
         self._init_audio_clips()          # lecture des clips audio (14d1)
         self._init_live_mix()             # volume et pan en temps réel (18b1)

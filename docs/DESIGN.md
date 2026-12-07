@@ -20422,3 +20422,25 @@ renommage du réglage Pré / Post-Fader pour parler comme Reaper.
 Paires implémentation → tests ; `16b2`… pour un commit imprévu ; essai
 de l'utilisateur avant chaque commit d'implémentation ; niveau Avancé
 avant chaque commit d'implémentation.
+
+### Avancement 16b1 (implémentation — renommage)
+
+- Menu Mixer : « Volume Post-&Fader » devient « Effets Pré-&Fader »
+  (même lettre F, même case, même fonction). Cochée = drapeau interne
+  `post_fader` vrai (le volume vient après la chaîne).
+- Annonces « Effets piste 2 : Pré-Fader » / « : Post-Fader » ; Undo
+  « Effets Pré-Fader : piste 2 ». Les mots s'inversent par rapport à
+  13d1, le sens et le son ne changent pas.
+- **Ligne Master** : la case est maintenant cochée (sa chaîne est avant
+  le volume global, M5). Avant, elle était décochée, ce qui aurait été
+  faux avec les nouveaux mots. Basculer reste « Master : sans objet ».
+- Le sens du drapeau est écrit dans `track_router.py` et `pattern.py`.
+  Les autres commentaires du moteur parlent toujours du volume
+  (« Post-Fader : sur le bus ») et ne changent pas. Clé du `.gvp`
+  inchangée.
+- Aide F1 (`docs/shortcuts.md`), SPECS.
+- Tests à adapter en 16c1 : `test_post_fader` (annonce, Undo),
+  `test_master_track` (case sur la ligne Master), `test_menu_bar`,
+  `test_menu_items`, `test_track_effects` (libellé) : 7 tests rouges au
+  niveau Avancé, tous sur les nouveaux mots.
+- Essai de l'utilisateur (6 points) : concluant.

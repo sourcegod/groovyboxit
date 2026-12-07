@@ -327,8 +327,9 @@ MENUS = [
         Item("Volume et pan de la pis&te normaux", "Shift+Retour arrière",
              call="_menu_track_mix_reset", windows=P),
         SEP,
-        # Phase 9 étape 13d1 (§ 13a F3) : case à cocher, piste courante
-        Item("Volume Post-&Fader", call="_menu_toggle_post_fader", windows=P,
+        # Phase 9 étape 13d1 (§ 13a F3) : case à cocher, piste courante ;
+        # « Effets Pré-Fader » comme Reaper (Phase 9 étape 16b1, § 16a G1)
+        Item("Effets Pré-&Fader", call="_menu_toggle_post_fader", windows=P,
              check="_fx_menu_post_fader"),
     ]),
     ("Outils", "O", [

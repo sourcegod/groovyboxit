@@ -416,14 +416,16 @@ Shift+Retour arrière  Volume de la piste à 100 et Pan à 0 (depuis la liste de
                  Volume et pan de piste, et pan global, s'entendent tout de
                  suite sur ce qui sonne déjà (clips, notes Wave et Kit, mix
                  entier pour le pan global), Ctrl+Z compris
-Mixer > Volume Post-Fader
-                 Case à cocher (piste courante) : le volume et le pan de la
-                 piste viennent après sa chaîne d'effets (Post-Fader : baisser
-                 le volume baisse aussi les échos en cours ; une piste muette
-                 ou hors solo coupe aussi ses échos) ou avant (Pré-Fader) ;
-                 pistes sélectionnées, sinon la courante ; Ctrl+Z l'annule ;
-                 « Volume piste 2 : Post-Fader ». Pistes neuves en
-                 Post-Fader ; projets enregistrés avant : en Pré-Fader
+Mixer > Effets Pré-Fader
+                 Case à cocher (piste courante), mots de Reaper : cochée, la
+                 chaîne d'effets de la piste vient avant son volume et son
+                 pan (Pré-Fader : baisser le volume baisse aussi les échos en
+                 cours ; une piste muette ou hors solo coupe aussi ses
+                 échos) ; décochée, après (Post-Fader) ; pistes
+                 sélectionnées, sinon la courante ; Ctrl+Z l'annule ;
+                 « Effets piste 2 : Pré-Fader ». Pistes neuves en
+                 Pré-Fader ; projets enregistrés avant la Phase 9 étape 13 :
+                 en Post-Fader
 
   -- Sélection multi-pistes --
   Ctrl+A           Sélectionner toutes les pistes + limiteurs sur plage complète
@@ -547,7 +549,7 @@ Sur la ligne Master
                  volume global ; menus Mixer : volume et pan globaux.
                  Touches propres aux pistes (F2, F3, F4, F8, X, S, Suppr,
                  Entrée, Alt+Entrée, Shift+Espace, Shift+Haut / Bas, R,
-                 Shift+R, Ctrl+R, Appliquer les effets, Volume Post-Fader) :
+                 Shift+R, Ctrl+R, Appliquer les effets, Effets Pré-Fader) :
                  bip, « Master : sans objet ». Les pads et le contrôleur
                  jouent sur la dernière vraie piste choisie
 

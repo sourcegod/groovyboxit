@@ -266,7 +266,8 @@ class Pattern:
         # recopiée du routeur, qui fait foi en direct (track_effects.py)
         self._track_effects   = track_effects.normalize_list(None, self._num_tracks)
         # Volume Post-Fader de chaque piste (Phase 9 étape 13d1, § 13a F1,
-        # F2) : True par défaut (pistes neuves), recopié du routeur
+        # F2) : True par défaut (pistes neuves), recopié du routeur ; affiché
+        # « Effets Pré-Fader » depuis 16b1 (§ 16a G1, mots de Reaper)
         self._track_post_fader = [True] * self._num_tracks
         # Pistes sur un kit : canal 10, posé par apply_kit_channels (le
         # Pattern ne connaît pas le Rack), Phase 8 étape 3b1
