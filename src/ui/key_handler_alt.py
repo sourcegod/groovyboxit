@@ -8,6 +8,9 @@ class AltHandler:
         """Volume de la piste courante ± delta, avec Undo (Alt+Haut / Alt+Bas
         sur la liste des pistes ; Mixer > Volume, Phase 9 étape 3b1)."""
         win  = self._win
+        if self._master_line():                       # ligne Master : volume global (14f1)
+            win._master_volume_step(delta)
+            return
         tidx = win._player._cur_track
         vol  = win._set_track_volume_undo(tidx, win._router.get_track_volume(tidx) + delta)
         win._show_status(f"Piste {tidx + 1}: Volume {vol}")
@@ -16,6 +19,9 @@ class AltHandler:
         """Pan de la piste courante ± delta, avec Undo (Alt+Gauche / Alt+Droite
         sur la liste des pistes ; Mixer > Pan, Phase 9 étape 3b1)."""
         win  = self._win
+        if self._master_line():                       # ligne Master : pan global (14f1)
+            win._master_pan_step(delta)
+            return
         tidx = win._player._cur_track
         pan  = win._set_track_pan_undo(tidx, win._router.get_track_pan(tidx) + delta)
         win._show_status(f"Piste {tidx + 1}: Pan {pan}")

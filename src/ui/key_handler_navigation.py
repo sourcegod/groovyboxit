@@ -107,7 +107,7 @@ class NavigationHandler:
                 return True
             if on_track_list and shift and key in (wx.WXK_UP, wx.WXK_DOWN):
                 cur = win._player._cur_track
-                n   = win._track_list.GetCount()
+                n   = getattr(win._router, "num_tracks", win._track_list.GetCount())  # sans la Master
                 te  = win._track_editor
                 if key == wx.WXK_UP:
                     new_track = te.extend_up(cur)
@@ -134,7 +134,10 @@ class NavigationHandler:
                     wx.Bell()
                 else:
                     new_idx = cur - 1 if key == wx.WXK_UP else cur + 1
-                    win._go_to_track(new_idx)          # mise à jour état + grille
+                    if getattr(win, "_master_shown", False) and new_idx == win._router.num_tracks:
+                        win._go_to_master_line()       # ligne Master (14f1, M8)
+                    else:
+                        win._go_to_track(new_idx)      # mise à jour état + grille
                     win._skip_next_track_select = True  # bloque EVT_LISTBOX GTK
                     event.Skip()                        # lecteur d'écran
             elif on_pad_list and key in (wx.WXK_UP, wx.WXK_DOWN):

@@ -20,6 +20,21 @@ import copy
 import effects
 
 
+# Cible « Master » des effets (Phase 9 étape 14f1, § 14a M4) : la chaîne
+# Master, à la place d'un numéro de piste
+MASTER = "master"
+
+
+def fx_name(track):
+    """« piste 3 », ou « Master »."""
+    return "Master" if track == MASTER else f"piste {track + 1}"
+
+
+def fx_of(track):
+    """« de la piste 3 », ou « du Master »."""
+    return "du Master" if track == MASTER else f"de la piste {track + 1}"
+
+
 def default():
     """Piste sans effet : chaîne vide, appliquée, sans bypass."""
     return {"effects": [], "active": True, "bypass": False}

@@ -32,6 +32,14 @@ import track_effects
 from .gtk_listbox import select_with_cursor
 
 
+def _used_label(track):
+    """Libellé de la liste des effets du dialogue d'ajout : « Effets de la
+    &piste 3 : », ou « Effets du &Master : » (Phase 9 étape 14f1)."""
+    if track == track_effects.MASTER:
+        return "Effets du &Master :"
+    return f"Effets de la &piste {track + 1} :"
+
+
 def effect_label(name):
     """Libellé d'un effet ; son nom s'il est inconnu du registre."""
     return effects.label_of(name) if name in effects.names() else f"{name} (inconnu)"
@@ -44,7 +52,7 @@ class AddEffectDialog(wx.Dialog):
     description courante, rend la nouvelle description ou None."""
 
     def __init__(self, parent, track, fx, apply=None, on_params=None, kind="audio"):
-        super().__init__(parent, title=f"Ajouter un effet — piste {track + 1}")
+        super().__init__(parent, title=f"Ajouter un effet — {track_effects.fx_name(track)}")
         self._track = track
         self._fx = track_effects.normalize(fx)
         self._apply, self._on_params = apply, on_params
@@ -56,9 +64,9 @@ class AddEffectDialog(wx.Dialog):
                                  style=wx.LB_SINGLE, size=(320, 140))
         self._avail.SetName("Effets disponibles")
         add_btn = wx.Button(self, label="&Ajouter")
-        used_lbl = wx.StaticText(self, label=f"Effets de la &piste {track + 1} :")
+        used_lbl = wx.StaticText(self, label=_used_label(track))
         self._used = wx.ListBox(self, choices=[], style=wx.LB_SINGLE, size=(320, 140))
-        self._used.SetName(f"Effets de la piste {track + 1}")
+        self._used.SetName(f"Effets {track_effects.fx_of(track)}")
         remove_btn = wx.Button(self, label="&Supprimer")
         params_btn = wx.Button(self, label="Pa&ramètres…")
         note_lbl = wx.StaticText(self, label="Dernière action :")
@@ -148,7 +156,7 @@ class AddEffectDialog(wx.Dialog):
         index = len(self._fx["effects"]) - 1
         self._refresh(index)
         label = effects.label_of(name)
-        self._changed(f"Effet ajouté : {label}, piste {self._track + 1}",
+        self._changed(f"Effet ajouté : {label}, {track_effects.fx_name(self._track)}",
                       f"Ajouté : {label}, position {index + 1}")
         return index
 
@@ -168,7 +176,7 @@ class AddEffectDialog(wx.Dialog):
         count = len(self._fx["effects"])
         self._refresh(min(i, count - 1) if count else None)
         label = effect_label(effect["name"])
-        self._changed(f"Effet supprimé : {label}, piste {self._track + 1}",
+        self._changed(f"Effet supprimé : {label}, {track_effects.fx_name(self._track)}",
                       f"Supprimé : {label}")
         return effect["name"]
 
@@ -192,7 +200,7 @@ class AddEffectDialog(wx.Dialog):
             return
         self._fx = track_effects.normalize(new)
         self._refresh(i)
-        self._changed(f"Paramètres des effets, piste {self._track + 1}",
+        self._changed(f"Paramètres des effets, {track_effects.fx_name(self._track)}",
                       f"Paramètres changés : {effect_label(self._fx['effects'][i]['name'])}")
 
     def _on_char_hook(self, event):
@@ -248,16 +256,16 @@ class EffectParamsDialog(wx.Dialog):
     « État » (le focus ne bouge pas) ; Entrée dans « Valeur » valide (Ok)."""
 
     def __init__(self, parent, track, fx, index=0, apply=None, actions=None, note=""):
-        super().__init__(parent, title=f"Paramètres des effets — piste {track + 1}")
+        super().__init__(parent, title=f"Paramètres des effets — {track_effects.fx_name(track)}")
         self._track = track
         self._fx = track_effects.normalize(fx)
         self._apply = apply
         self._actions = actions or {}
         self._desc = []                 # paramètres de l'effet choisi
 
-        fx_lbl = wx.StaticText(self, label=f"&Effets de la piste {track + 1} :")
+        fx_lbl = wx.StaticText(self, label=f"&Effets {track_effects.fx_of(track)} :")
         self._effects = wx.ListBox(self, choices=[], style=wx.LB_SINGLE, size=(340, 110))
-        self._effects.SetName(f"Effets de la piste {track + 1}")
+        self._effects.SetName(f"Effets {track_effects.fx_of(track)}")
         par_lbl = wx.StaticText(self, label="&Paramètres :")
         self._params = wx.ListBox(self, choices=[], style=wx.LB_SINGLE, size=(340, 120))
         self._params.SetName("Paramètres")
@@ -489,7 +497,7 @@ class EffectParamsDialog(wx.Dialog):
     def _set_chain_bypass(self, flag):
         self._fx["bypass"] = bool(flag)
         self._chain_bypass.SetValue(self._fx["bypass"])
-        self._changed(f"Effets de la piste {self._track + 1} : "
+        self._changed(f"Effets {track_effects.fx_of(self._track)} : "
                       f"{'bypass' if flag else 'actifs'}")
 
     def toggle_effect_bypass(self):

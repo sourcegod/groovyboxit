@@ -512,6 +512,25 @@ Ctrl+F9          Bypass des effets : chacun des effets de la chaîne des mêmes
                  inchangé ; gardé dans le projet, sans point d'Undo ; case à
                  cocher du menu Effets ; bip sans effet
 
+--- Piste Master ---
+Ctrl+F8          Afficher / cacher la piste Master (menu Affichage, case à
+                 cocher) : une ligne après la dernière piste, « Master -
+                 Volume 100 - Pan 0 », « [Effets] » si sa chaîne a des
+                 effets, « [Bypass] » si elle est contournée ; gardé dans le
+                 projet, sans point d'Undo. La Master ne joue rien : c'est
+                 le mix de toutes les pistes, comme dans Reaper
+Sur la ligne Master
+                 Alt+Haut / Alt+Bas : volume global ±5 ; Alt+Gauche /
+                 Alt+Droite : pan global ±10 (balance du mix) ; Shift+Retour
+                 arrière : volume 100, pan 0 ; Ctrl+Shift+F, Ctrl+F, F9,
+                 Ctrl+F9 et le menu Effets : chaîne Master, entendue avant le
+                 volume global ; menus Mixer : volume et pan globaux.
+                 Touches propres aux pistes (F2, F3, F4, F8, X, S, Suppr,
+                 Entrée, Alt+Entrée, Shift+Espace, Shift+Haut / Bas, R,
+                 Shift+R, Ctrl+R, Appliquer les effets, Volume Post-Fader) :
+                 bip, « Master : sans objet ». Les pads et le contrôleur
+                 jouent sur la dernière vraie piste choisie
+
 --- MIDI ---
 Shift+F12        Connecter / déconnecter les entrées MIDI cochées dans les Préférences
                  (Alt+Shift+P, onglet Matériel) ; toutes les fenêtres
@@ -711,6 +730,7 @@ Alt+lettre       Ouvrir un menu, sur son titre : F Fichier / Effets, E Edition,
 F3 / F4          Mute exclusif / Solo exclusif (voir « Pistes »)
 F5               Réinitialiser tous les Mute et Solo de piste
 F8               Monitoring de l'entrée audio On / Off
+F8 avec Ctrl     Afficher / cacher la piste Master (voir « Piste Master »)
 F9               Bypass de la chaîne des pistes visées (voir « Effets en temps réel »)
 Ctrl+F9          Bypass des effets de la chaîne des pistes visées (idem)
 F2               Renommer l'élément courant :

@@ -229,6 +229,9 @@ MENUS = [
         Item("&Notes", "Ctrl+1", windows=(MIDI,)),
         Item("&Liste des événements", "Ctrl+2", windows=(MIDI,)),
         Item("&Rafraîchir", "R", windows=(MIDI,)),                   # 3f1
+        SEP,
+        # Phase 9 étape 14f1 (§ 14a M3) : ligne Master après la dernière piste
+        Item("Afficher la piste &Master", "Ctrl+F8", windows=P, check="_master_menu_shown"),
     ]),
     ("Traitement", "R", [
         Submenu("&Audio", [

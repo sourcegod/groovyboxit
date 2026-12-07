@@ -59,6 +59,15 @@ class KeyManager(AltHandler, TransportHandler, CtrlHandler,
         if key == wx.WXK_F1:
             win._show_keyboard_help()
             return
+        # Ctrl+F8 : Afficher / cacher la piste Master (Phase 9 étape 14f1, M3)
+        if key == wx.WXK_F8 and ctx.ctrl and not (ctx.alt or ctx.shift) \
+                and hasattr(win, "_toggle_master_shown"):
+            win._toggle_master_shown()
+            return
+        # Ligne Master : touches propres aux pistes sans objet (14f1, M4)
+        if ctx.on_track_list and self._master_line() and self._master_line_refused(ctx):
+            win._master_no_object()
+            return
         if key == wx.WXK_F2:
             if ctx.on_track_list:
                 win._rename_track()
@@ -142,11 +151,40 @@ class KeyManager(AltHandler, TransportHandler, CtrlHandler,
         win._show_status(f"Volume Global: {win.master_volume_text(win._player.volume)}, "
                          f"Pan Global: {win._player.pan} (préférences)")
 
+    def _master_line(self):
+        """Vrai si la ligne Master est choisie dans la liste des pistes
+        (Phase 9 étape 14f1) ; fenêtres de test sans Master : faux."""
+        on = getattr(self._win, "_on_master_line", None)
+        return on is not None and on()
+
+    def _master_line_refused(self, ctx):
+        """Touches propres aux pistes, sans objet sur la ligne Master
+        (§ 14a M4) : F2, F3, F4, F8 ; X, S (Mute, Solo) ; Suppr ;
+        Shift+Espace, Shift+Haut / Bas (sélection) ; R, Shift+R, Ctrl+R
+        (enregistrement). Entrée et Alt+Entrée : _on_track_list_activate."""
+        key, ctrl, shift, alt = ctx.key, ctx.ctrl, ctx.shift, ctx.alt
+        plain = not (ctrl or shift or alt)
+        letter = chr(ctx.ukey).lower() if 0 < ctx.ukey < 128 else ""
+        if 0 < key < 128 and not letter:
+            letter = chr(key).lower()
+        if plain and key in (wx.WXK_F2, wx.WXK_F3, wx.WXK_F4, wx.WXK_F8, wx.WXK_DELETE):
+            return True
+        if plain and letter in ("x", "s"):
+            return True
+        if shift and not (ctrl or alt) and key in (wx.WXK_SPACE, wx.WXK_UP, wx.WXK_DOWN):
+            return True
+        if letter == "r" and not alt and not (ctrl and shift):
+            return True
+        return False
+
     def track_mix_reset(self):
         """Volume 100 et pan 0 de la piste courante, une entrée d'Undo, rien
         si déjà là (Shift+Retour arrière sur la liste des pistes ; Mixer,
-        Phase 9 étape 3b1)."""
+        Phase 9 étape 3b1) ; ligne Master : volume et pan globaux (14f1)."""
         win = self._win
+        if self._master_line():
+            win._master_line_reset()
+            return
         r, t = win._router, win._player._cur_track
         if (r.get_track_volume(t), r.get_track_pan(t)) != (100, 0):
             win._add_mix_undo(f"Volume et pan piste {t + 1} : 100 / 0")

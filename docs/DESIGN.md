@@ -19830,3 +19830,33 @@ piste, quel qu'en soit le nombre.
   d'état, où Alt+flèches règlent le volume du pad courant, comme avant.
   Remarque de l'utilisateur : « pas logique, faut le savoir » — suite
   possible, pas décidée : Alt+flèches de la barre d'état sur la piste.
+
+### Notes de réalisation 14f1
+
+- Nouveau `src/ui/mw_master.py` (MasterTrackMixin) : `_master_shown`,
+  `_master_fx`, `_on_master_line` (ligne affichée et choisie dans la
+  liste), `_master_label`, `_refresh_master_line`, `_toggle_master_shown`
+  (Ctrl+F8, projet modifié sans Undo), `_go_to_master_line`,
+  `_master_no_object`, `_master_volume_step` / `_master_pan_step` /
+  `_master_line_reset`, `_master_track_dict`, `_apply_master_track`.
+- Écart au plan (M1) : pas de clés `master_shown` / `master_effects` à
+  part ; `shown` et `effects` rangés dans la clé `"master"` du `.gvp`, avec
+  le volume et le pan globaux (mêmes chemins : enregistrement, Ctrl+O,
+  Ctrl+N, état de l'Undo). L'Undo rétablit la chaîne, pas l'affichage.
+- Écart au plan (M4) : la Master est visée quand sa ligne est *choisie*
+  dans la liste des pistes (pas seulement quand elle a le focus) — les
+  éléments de menu agissent après la fermeture du menu, focus incertain.
+- Effets : cible `track_effects.MASTER` (`fx_name`, `fx_of`) ;
+  EffectsMixin `_fx_target`, `_store_fx`, `_sync_master_chain` (chaîne
+  posée au pilote seulement si la Master a des effets) ; dialogues
+  d'effets nommés « Master » ; Appliquer les effets et Volume Post-Fader :
+  sans objet.
+- Touches refusées sur la ligne Master : `KeyManager._master_line_refused`
+  (F2, F3, F4, F8, X, S, Suppr, Shift+Espace, Shift+Haut / Bas, R,
+  Shift+R, Ctrl+R) ; Entrée / Alt+Entrée dans `_on_track_list_activate`.
+- Défaut trouvé par les tests de 14e1 : Ctrl+N depuis une piste au-delà
+  de la 16e — la piste courante est désormais ramenée dans
+  `_fit_project_tracks`.
+- Tests touchés : décomptes du menu (test_menu_bar), cases à cocher
+  (test_track_effects).
+- Essai de l'utilisateur : concluant (8 points).

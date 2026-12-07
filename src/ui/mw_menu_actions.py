@@ -47,7 +47,8 @@ class MainMenuActions:
     def _menu_step_track(self, delta):
         """Piste > Piste précédente / suivante (Haut / Bas de la liste des
         pistes) : la sélection est gardée, le curseur de la liste suit."""
-        cur, n = self._player._cur_track, self._track_list.GetCount()
+        cur, n = self._player._cur_track, getattr(self._router, "num_tracks",
+                                                  self._track_list.GetCount())
         new = cur + delta
         if not 0 <= new < n:
             wx.Bell()
@@ -217,6 +218,8 @@ class MainMenuActions:
                              lambda v: f"Pan Global: {v}")
 
     def _menu_set_track_volume(self):
+        if self._master_line_is_on():                  # ligne Master (14f1, M4)
+            return self._menu_set_master_volume()
         t = self._player._cur_track
         self._menu_set_value("Régler le volume de la piste", f"Volume de la piste {t + 1}",
                              self._router.get_track_volume(t), 0, 100,
@@ -224,11 +227,17 @@ class MainMenuActions:
                              lambda v: f"Piste {t + 1}: Volume {v}")
 
     def _menu_set_track_pan(self):
+        if self._master_line_is_on():
+            return self._menu_set_master_pan()
         t = self._player._cur_track
         self._menu_set_value("Régler le pan de la piste", f"Pan de la piste {t + 1}",
                              self._router.get_track_pan(t), -100, 100,
                              lambda v: self._set_track_pan_undo(t, v),
                              lambda v: f"Piste {t + 1}: Pan {v}")
+
+    def _master_line_is_on(self):
+        on = getattr(self, "_on_master_line", None)
+        return on is not None and on()
 
     def _menu_track_volume(self, delta):
         self._key_manager.track_volume_step(delta)

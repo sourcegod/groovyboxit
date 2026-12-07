@@ -1049,8 +1049,9 @@ def test_greyed_items_of_each_window():
         # 6d1 : + 3 (+3 dB, −3 dB, Inverser : fenêtre principale seule) ;
         # 6f1 : + 3 (Gain…, Normaliser…, Fondu / Enveloppe…) ; 11d1 : + 9 (menu
         # Effets de la fenêtre principale) ; 12h1 : + 1 (Activer / retirer les effets) ;
-        # 12i3 : + 1 (Bypass des effets, Ctrl+F9) ; 13d1 : + 1 (Volume Post-Fader)
-        assert len(greyed[menu_bar.MIDI]) == 85 and len(greyed[menu_bar.SONGS]) == 123
+        # 12i3 : + 1 (Bypass des effets, Ctrl+F9) ; 13d1 : + 1 (Volume Post-Fader) ;
+        # Phase 9 étape 14f1 : + 1 (Afficher la piste Master, Ctrl+F8)
+        assert len(greyed[menu_bar.MIDI]) == 86 and len(greyed[menu_bar.SONGS]) == 124
         # Fichier, Fenêtres, Aide jamais grisés
         for kind in menu_bar.ALL:
             for text in ("Nouveau projet", "Ouvrir un projet…", "Enregistrer sous…",

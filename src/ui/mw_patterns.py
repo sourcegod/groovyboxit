@@ -99,6 +99,8 @@ class PatternMixin:
                 p._extend_tracks(n)
             p.tracks_cut = 0
         self._router.set_num_tracks(n)
+        if self._player._cur_track >= n:              # piste courante dans le projet (14f1)
+            self._player._cur_track = n - 1
         return cut
 
     def _apply_pattern_from_store(self, new):

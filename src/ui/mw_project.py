@@ -107,6 +107,8 @@ class ProjectMixin:
         new = self._pattern_list[0]
         self._apply_pattern_from_store(new)
         self._apply_master(*self._master_defaults)     # 15d1 D3
+        if hasattr(self, "_apply_master_track"):       # Master cachée, sans effet (14f1)
+            self._apply_master_track(None)
         if hasattr(self, "_limiters_from_dict"):       # aucun limiteur (3g4, U1)
             self._limiters_from_dict(None)
         self._player._compute_offsets()
@@ -1418,6 +1420,8 @@ class ProjectMixin:
         new = self._pattern_list[0]
         self._apply_pattern_from_store(new)
         self._apply_master(*self._master_from_dict(data.get("master")))   # 15d1 D2, D3
+        if hasattr(self, "_apply_master_track"):         # piste Master (14f1, M1)
+            self._apply_master_track(data.get("master"))
         if hasattr(self, "_limiters_from_dict"):         # absente : aucun (3g4, U1)
             self._limiters_from_dict(data.get("limiters"))
         self._router.clear_slot_synths()
@@ -1647,6 +1651,8 @@ class ProjectMixin:
         self._clipboard_from_dict(state.get("clipboard"))
         if "master" in state:
             self._apply_master(*self._master_from_dict(state["master"]))
+            if hasattr(self, "_apply_master_track"):     # chaîne Master, pas l'affichage (14f1)
+                self._apply_master_track(state["master"], shown=False)
         if state.get("limiters") is not None and hasattr(self, "_limiters_from_dict"):  # 3g4
             self._limiters_from_dict(state["limiters"])
         if "record_options" in state and hasattr(self, "_apply_record_options"):
@@ -1712,7 +1718,10 @@ class ProjectMixin:
     # projet qui n'a pas la clé.
 
     def _master_dict(self):
-        return {"volume": self._player.volume, "pan": self._player.pan}
+        d = {"volume": self._player.volume, "pan": self._player.pan}
+        if hasattr(self, "_master_track_dict"):          # piste Master (14f1, M1)
+            d.update(self._master_track_dict())
+        return d
 
     def _master_from_dict(self, d):
         """(volume, pan) d'une clé "master" ; défauts de la config pour ce
@@ -1733,6 +1742,7 @@ class ProjectMixin:
         self._router.set_master_pan(self._player.pan)     # CC10 des banques (17d1, D13)
         self._volume_ctrl.SetValue(self._player.volume)
         self._pan_ctrl.SetValue(self._player.pan)
+        getattr(self, "_refresh_master_line", lambda: None)()   # ligne Master (14f1)
 
     MASTER_VOLUME_MAX = 200     # Phase 8 étape 8c1 (L4) : jusqu'à +6 dB
 
@@ -1753,6 +1763,7 @@ class ProjectMixin:
             self._add_mix_undo(f"Volume global: {vol}", ("master_volume",))
             self._player.set_volume(vol)
         self._volume_ctrl.SetValue(vol)
+        getattr(self, "_refresh_master_line", lambda: None)()   # ligne Master (14f1)
         return vol
 
     def _set_master_pan_undo(self, pan):
@@ -1764,6 +1775,7 @@ class ProjectMixin:
             self._player.set_pan(pan)
             self._router.set_master_pan(pan)
         self._pan_ctrl.SetValue(pan)
+        getattr(self, "_refresh_master_line", lambda: None)()   # ligne Master (14f1)
         return pan
 
     def _add_mix_undo(self, title, key=None):

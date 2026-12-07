@@ -451,17 +451,24 @@ class TrackMixin:
         projet a changé (Phase 9 étape 14d1, § 14a2 P4 : Ctrl+N, Ctrl+O,
         Undo), piste courante gardée ou ramenée à la dernière."""
         n = getattr(self._router, "num_tracks", self._track_list.GetCount())
-        if self._track_list.GetCount() != n:
+        master = getattr(self, "_master_shown", False)     # ligne Master (14f1, M3)
+        labels = lambda: [self._track_label(i) for i in range(n)] + (
+            [self._master_label()] if master else [])
+        if self._track_list.GetCount() != n + master:
             if self._player._cur_track >= n:
                 self._player._cur_track = n - 1
-            self._track_list.Set([self._track_label(i) for i in range(n)])
+            self._track_list.Set(labels())
             from ui.gtk_listbox import select_with_cursor
             select_with_cursor(self._track_list, self._player._cur_track)
             return
-        for i in range(self._track_list.GetCount()):
-            self._track_list.SetString(i, self._track_label(i))
+        for i, label in enumerate(labels()):
+            self._track_list.SetString(i, label)
 
     def _on_track_list_activate(self, event):
+        on_master = getattr(self, "_on_master_line", None)
+        if on_master is not None and on_master() and wx.GetKeyState(wx.WXK_RETURN):
+            self._master_no_object()                   # Entrée, Alt+Entrée (14f1, M4)
+            return
         if wx.GetKeyState(wx.WXK_RETURN) and wx.GetKeyState(wx.WXK_CONTROL):
             self._track_select_dialog()
         elif wx.GetKeyState(wx.WXK_RETURN) and wx.GetKeyState(wx.WXK_ALT):
@@ -489,6 +496,9 @@ class TrackMixin:
             return
         if self._skip_next_track_select:
             self._skip_next_track_select = False
+            return
+        if getattr(self, "_master_shown", False) and idx == self._router.num_tracks:
+            self._go_to_master_line()                  # pas une piste (14f1, M8)
             return
         if self._player.recording or self._player._count_in > 0:
             self._track_list.SetSelection(self._player._cur_track)

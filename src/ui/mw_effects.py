@@ -38,8 +38,14 @@ from pattern import ETYPE_AUDIO, TRACK_AUDIO, TapeEvent
 from .mw_audio_process import clips_text
 from .dialogs_effects import AddEffectDialog, EffectParamsDialog
 
+MASTER = track_effects.MASTER
+fx_name, fx_of = track_effects.fx_name, track_effects.fx_of
+
+
 def tracks_text(tracks):
-    """« piste 2 », « pistes 2, 3 »."""
+    """« piste 2 », « pistes 2, 3 » ; « Master » (Phase 9 étape 14f1)."""
+    if list(tracks) == [MASTER]:
+        return "Master"
     nums = ", ".join(str(t + 1) for t in tracks)
     return ("pistes " if len(tracks) > 1 else "piste ") + nums
 
@@ -60,18 +66,39 @@ class EffectsMixin:
     # Données
     # ------------------------------------------------------------------
 
+    def _fx_target(self):
+        """Cible des effets : MASTER quand la ligne Master est choisie dans
+        la liste des pistes (Phase 9 étape 14f1, § 14a M4), sinon la piste
+        courante."""
+        on_master = getattr(self, "_on_master_line", None)
+        return MASTER if on_master is not None and on_master() else self._player._cur_track
+
     def _track_fx(self, t):
-        """Description de la chaîne de la piste t (lecture seule)."""
+        """Description de la chaîne de la piste t, ou de la Master
+        (lecture seule)."""
+        if t == MASTER:
+            return self._master_fx
         return self._router._track_effects[t]
+
+    def _store_fx(self, t, fx):
+        """Range la description de la piste t (ou de la Master), sans
+        remise au niveau des chaînes."""
+        if t == MASTER:
+            self._master_fx = fx
+        else:
+            self._router._track_effects[t] = fx
 
     def _set_track_fx(self, t, fx):
         """Nouvelle description (jamais modifiée sur place : état de l'Undo
         intact) ; chaînes entendues remises au niveau."""
-        self._router._track_effects[t] = fx
+        self._store_fx(t, fx)
         self._sync_effects_chain()
 
     def _fx_target_tracks(self):
-        """Pistes sélectionnées, sinon la courante."""
+        """Pistes sélectionnées, sinon la courante ; [MASTER] sur la ligne
+        Master (14f1)."""
+        if self._fx_target() == MASTER:
+            return [MASTER]
         return self._track_editor.get_effective_tracks(self._player._cur_track)
 
     def _is_audio_track(self, t):
@@ -91,6 +118,9 @@ class EffectsMixin:
         sync_gains = getattr(self._router, "sync_bus_gains", None)
         if driver is not None and hasattr(driver, "set_bus") and sync_gains is not None:
             sync_gains(driver)                       # Pré / Post-Fader (13d1)
+        refresh = getattr(self, "_refresh_master_line", None)
+        if refresh is not None:                      # [Effets] / [Bypass] (14f1)
+            refresh()
         if getattr(self, "_menu_items", None):
             from . import menu_bar
             menu_bar.refresh_checks(self)
@@ -100,17 +130,17 @@ class EffectsMixin:
         effets et sa chaîne est appliquée (Phase 9 étape 12i4, essai de
         12i3 : cochée sur une piste sans effet, la chaîne vide étant active
         par défaut)."""
-        fx = self._track_fx(self._player._cur_track)
+        fx = self._track_fx(self._fx_target())
         return bool(fx["effects"]) and bool(fx["active"])
 
     def _fx_menu_chain_bypass(self):
         """Case « Bypass de la chaîne » (F9)."""
-        return bool(self._track_fx(self._player._cur_track)["bypass"])
+        return bool(self._track_fx(self._fx_target())["bypass"])
 
     def _fx_menu_all_bypass(self):
         """Case « Bypass des effets » (Ctrl+F9) : la piste courante a des
         effets, tous en bypass."""
-        fx = self._track_fx(self._player._cur_track)
+        fx = self._track_fx(self._fx_target())
         return bool(fx["effects"]) and all(e["bypass"] for e in fx["effects"])
 
     def _sync_effect_buses(self):
@@ -143,6 +173,7 @@ class EffectsMixin:
                     self._show_status(f"Effets de la piste {t + 1} : {e}")
             if t not in buses or driver.bus_chain(t) is not chain:
                 driver.set_bus(t, chain=chain)
+        self._sync_master_chain(driver, rate)           # chaîne Master (14f1)
         owner = getattr(self._router, "channel_owner", None)
         if owner is not None:
             for c in range(16):
@@ -150,9 +181,37 @@ class EffectsMixin:
                 if driver.channel_bus(c) != t:
                     driver.set_channel_bus(c, t)
 
+    def _sync_master_chain(self, driver, rate):
+        """Chaîne Master au pilote (Phase 9 étape 14f1, § 14a M1, M5) : une
+        effects.Chain gardée tant que le taux ne change pas, posée tant que
+        la Master a des effets ; sans effet : aucune (étage neutre, rien de
+        plus à calculer). Description refusée : chaîne vide, annoncée une
+        fois."""
+        if not hasattr(driver, "set_master_chain"):
+            return
+        fx = getattr(self, "_master_fx", None)
+        if fx is None:
+            return
+        chain = self._fx_chains.get(MASTER)
+        if chain is None and fx["effects"]:
+            chain = self._fx_chains[MASTER] = effects.Chain(rate, 2)
+        if chain is not None and self._fx_failed.get(MASTER) is not fx:
+            try:
+                track_effects.sync_chain(chain, fx)
+                self._fx_failed.pop(MASTER, None)
+            except (ValueError, KeyError) as e:
+                chain.load([])
+                self._fx_failed[MASTER] = fx
+                self._show_status(f"Effets du Master : {e}")
+        want = chain if fx["effects"] else None
+        if driver.master_chain is not want:
+            driver.set_master_chain(want)
+
     def _shared_channel_note(self, t):
         """B2 : « Canal 3 partagé avec la piste 5 : … » pour une piste de
         banque dont le canal est joué par d'autres pistes ; "" sinon."""
+        if t == MASTER:
+            return ""
         router = self._router
         tracks_of = getattr(router, "channel_tracks", None)
         if tracks_of is None or not hasattr(router, "_track_cur_channels"):
@@ -175,13 +234,13 @@ class EffectsMixin:
     def _menu_add_effect(self, name):
         """Effets > Audio > un effet : ajouté à la fin de la chaîne de la
         piste courante, avec Undo."""
-        t = self._player._cur_track
+        t = self._fx_target()
         label = effects.label_of(name)
-        self._add_undo(f"Effet ajouté : {label}, piste {t + 1}")
+        self._add_undo(f"Effet ajouté : {label}, {fx_name(t)}")
         fx = track_effects.normalize(self._track_fx(t))
         fx["effects"].append(track_effects.new_effect(name))
         self._set_track_fx(t, fx)
-        self._show_status(f"Effet ajouté : {label}, piste {t + 1}")
+        self._show_status(f"Effet ajouté : {label}, {fx_name(t)}")
 
     def _menu_toggle_effects(self):
         """Effets > Activer / retirer les effets : bascule appliquée / retirée
@@ -197,7 +256,7 @@ class EffectsMixin:
             self._show_status(f"Activer / retirer les effets : aucun effet, "
                               f"{tracks_text(targets)}")
             return
-        cur = self._player._cur_track
+        cur = self._fx_target()
         on = not (self._track_fx(cur)["active"] if cur in tracks
                   else self._track_fx(tracks[0])["active"])
         word = "activés" if on else "retirés"
@@ -205,7 +264,7 @@ class EffectsMixin:
         for t in tracks:
             fx = track_effects.normalize(self._track_fx(t))
             fx["active"] = on
-            self._router._track_effects[t] = fx
+            self._store_fx(t, fx)
         self._sync_effects_chain()
         self._show_status(f"Effets {word} : {tracks_text(tracks)}")
 
@@ -223,6 +282,9 @@ class EffectsMixin:
         deux fois). Piste MIDI ou de synthé : à faire avec Geler les pistes.
         Retourne le nombre de clips."""
         title = "Appliquer les effets"
+        if self._fx_target() == MASTER:                # pas de clips (14f1, M4)
+            self._master_no_object()
+            return 0
         if getattr(self, "_audio_rec", None) is not None:
             self._alert_beep()
             self._show_status(f"{title} : impossible pendant une prise audio")
@@ -287,12 +349,17 @@ class EffectsMixin:
         """Case « Volume Post-Fader » du menu Mixer (Phase 9 étape 13d1) :
         piste courante en Post-Fader."""
         post = getattr(self._router, "post_fader", None)
+        if self._fx_target() == MASTER:                # chaîne avant le volume (M5)
+            return False
         return bool(post and post(self._player._cur_track))
 
     def _menu_toggle_post_fader(self):
         """Mixer > Volume Post-Fader (Phase 9 étape 13d1, § 13a F3) : volume
         et pan des pistes visées après (Post) ou avant (Pré) leur chaîne
         d'effets, sur l'état de la piste courante ; avec Undo."""
+        if self._fx_target() == MASTER:                # toujours Pré-Fader (14f1, M5)
+            self._master_no_object()
+            return
         tracks = self._fx_target_tracks()
         on = not self._fx_menu_post_fader()
         word = "Post-Fader" if on else "Pré-Fader"
@@ -306,11 +373,11 @@ class EffectsMixin:
         """F9 : Bypass de la chaîne des pistes visées (sur l'état de la piste
         courante) ; projet modifié, pas de point d'Undo (E6)."""
         tracks = self._fx_target_tracks()
-        on = not self._track_fx(self._player._cur_track)["bypass"]
+        on = not self._track_fx(self._fx_target())["bypass"]
         for t in tracks:
             fx = track_effects.normalize(self._track_fx(t))
             fx["bypass"] = on
-            self._router._track_effects[t] = fx
+            self._store_fx(t, fx)
         self._sync_effects_chain()
         self._mark_modified()
         state = "bypass" if on else "active"
@@ -333,7 +400,7 @@ class EffectsMixin:
             fx = track_effects.normalize(self._track_fx(t))
             for e in fx["effects"]:
                 e["bypass"] = on
-            self._router._track_effects[t] = fx
+            self._store_fx(t, fx)
         self._sync_effects_chain()
         self._mark_modified()
         state = "tous en bypass" if on else "tous actifs"
@@ -345,7 +412,7 @@ class EffectsMixin:
         """Ctrl+Shift+F : dialogue « Ajouter un effet… » sur la piste
         courante (E7). Chaque changement est entendu tout de suite ; Ok :
         un point d'Undo par opération ; Annuler : chaîne de l'ouverture."""
-        t = self._player._cur_track
+        t = self._fx_target()
         orig = track_effects.normalize(self._track_fx(t))
         mark = self._fx_actions_mark()
         dlg = self._add_effect_dialog_class(
@@ -360,11 +427,11 @@ class EffectsMixin:
             self._fx_actions_revert(mark)           # actions d'un dialogue des paramètres
         if not ok or not history:
             self._set_track_fx(t, orig)
-            self._show_status(f"Effets de la piste {t + 1} : rien de changé")
+            self._show_status(f"Effets {fx_of(t)} : rien de changé")
             return
         self._commit_fx_history(t, orig, history)
         n = len(history)
-        self._show_status(f"Effets de la piste {t + 1} : {n} changement{'s' if n > 1 else ''}")
+        self._show_status(f"Effets {fx_of(t)} : {n} changement{'s' if n > 1 else ''}")
 
     def _commit_fx_history(self, t, orig, history):
         """Un point d'Undo par opération du dialogue, dans l'ordre : chaque
@@ -372,7 +439,7 @@ class EffectsMixin:
         reste en place."""
         before = orig
         for title, after in history:
-            self._router._track_effects[t] = before
+            self._store_fx(t, before)
             self._add_undo(title)
             before = after
         self._set_track_fx(t, before)
@@ -383,17 +450,18 @@ class EffectsMixin:
         """Ctrl+F : dialogue « Paramètres des Effets… » sur la piste courante
         (E8) : chaque changement est entendu tout de suite ; Ok : un seul
         point d'Undo ; Annuler : paramètres et bypass de l'ouverture."""
-        t = self._player._cur_track
+        t = self._fx_target()
         orig = track_effects.normalize(self._track_fx(t))
         if not orig["effects"]:
-            self._show_status(f"Aucun effet sur la piste {t + 1} (Ctrl+Shift+F pour en ajouter)")
+            where = "le Master" if t == MASTER else fx_name(t).replace("piste", "la piste")
+            self._show_status(f"Aucun effet sur {where} (Ctrl+Shift+F pour en ajouter)")
             return
         new = self._run_params_dialog(self, t, orig, 0, orig)
         if new is None:
-            self._show_status(f"Paramètres des effets de la piste {t + 1} : rien de changé")
+            self._show_status(f"Paramètres des effets {fx_of(t)} : rien de changé")
             return
-        self._commit_fx_history(t, orig, [(f"Paramètres des effets, piste {t + 1}", new)])
-        self._show_status(f"Paramètres des effets de la piste {t + 1} : gardés")
+        self._commit_fx_history(t, orig, [(f"Paramètres des effets, {fx_name(t)}", new)])
+        self._show_status(f"Paramètres des effets {fx_of(t)} : gardés")
 
     def _run_params_dialog(self, parent, t, fx, index, undo_fx):
         """Dialogue des paramètres sur fx, effet index : rend la description
@@ -454,12 +522,12 @@ class EffectsMixin:
         sans les réglages en cours), puis les réglages en cours."""
         def run(fn, text):
             def action():
-                live = self._router._track_effects[t]
-                self._router._track_effects[t] = undo_fx
+                live = self._track_fx(t)
+                self._store_fx(t, undo_fx)
                 try:
                     fn()
                 finally:
-                    self._router._track_effects[t] = live
+                    self._store_fx(t, live)
                 return text()
             return action
         p = self._player
