@@ -95,6 +95,7 @@ class ProjectMixin:
                 self._save_project()
         self._undo.clear()                 # l'historique appartient au projet (16d1, D3)
         self._exclusive = self._exclusive_saved = None   # Mute / Solo exclusif quitté (6d1)
+        self._track_editor.clear_selection()   # autre projet : sélection vidée (Phase 9 étape 15e2)
         self._rewind_playback()            # lecture arrêtée, au début (Phase 8 étape 7d2)
         self._pattern_list    = [Pattern() for _ in range(99)]
         self._cur_pattern_idx = 0
@@ -1409,6 +1410,7 @@ class ProjectMixin:
             return
         self._undo.clear()                     # l'historique appartient au projet (16d1, D3)
         self._exclusive = self._exclusive_saved = None   # Mute / Solo exclusif quitté (6d1)
+        self._track_editor.clear_selection()   # autre projet : sélection vidée (Phase 9 étape 15e2)
         self._rewind_playback()                # lecture arrêtée, au début (Phase 8 étape 7d2)
         dir_value = data.get("audio_dir", "")            # 14b1 : chemin des prises
         self._audio_dir = dir_value if isinstance(dir_value, str) else ""

@@ -20205,3 +20205,12 @@ coup.
   mutation de Ctrl+Shift+T échoue au lieu d'ouvrir une vraie boîte) ; la
   survivante est équivalente (nombre 0 : liste sans sélection, get_count
   rend 1 comme le code).
+
+### Phase 9 étape 15e2 — Avenant : Ctrl+N et Ctrl+O vident la sélection de pistes
+
+Constat de 15e1, décision de l'utilisateur (2026-12-07) : « Ctrl+N/O
+doivent vider la [sélection], si on change de projet ». `_new_project`
+(après la question d'enregistrement : Annuler garde tout) et
+`_load_project` (seulement si le fichier est lu : une erreur de lecture
+garde tout) appellent `TrackEditor.clear_selection()`, à côté de la sortie
+du mode exclusif ; la liste des pistes est refaite ensuite. Tests en 15e3.
