@@ -20095,3 +20095,26 @@ coup.
   `max_tracks`), `test_track_channels` et `test_rack_mode` (fakes sans
   `_cur_track` ou routeur MagicMock dans `_apply_pattern_from_store` et
   l'avance du song).
+
+### Avancement 15c1 (tests — données)
+
+- **Nouveau** `tests/test_add_remove_tracks.py` (43 tests) :
+  `new_track_values`, `insert_tracks` / `remove_tracks` du pattern et du
+  routeur, `from_dict` (1, 3, 17, 120 pistes relues, au moins 1, assez
+  pour les événements, listes plus longues coupées), coupure des pistes
+  déplacées ou retirées par le vrai chemin (clips arrêtés au pilote, voix
+  suivies oubliées), pattern et routeur décalés de même.
+- **Adaptés à D1 / D2** : `test_variable_tracks` (bornes, 99 et 120
+  pistes gardées, vraie fenêtre : un nombre par pattern, changement de
+  pattern, pattern à 3 pistes enregistré et relu, avance du song qui refait
+  la liste des pistes), `test_sixteen_tracks` (presets à 8 pistes gardés à
+  8), `test_master_track` (ligne Master à 24 pistes par le pattern
+  courant) ; fakes de `test_track_channels` et `test_rack_mode` (piste
+  courante) ; `max_tracks` dans `test_preferences` (bornes, défaut, pris
+  à tout moment) et `test_preferences_dialog` (champ de l'onglet
+  Général).
+- **Aucun défaut trouvé.** Mutations par script borné (original en
+  mémoire, `tools/tests.sh -b`, 180 s par passage) : 36 sur 37 tuées ; la
+  survivante est équivalente (branche `_track_effects` de
+  `TrackRouter._new_track_value` : `Pattern.new_track_values` donne déjà
+  un dict d'effets neuf à chaque appel).

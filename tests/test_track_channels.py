@@ -170,6 +170,7 @@ class _FakeStoreWindow(PatternMixin, SongMixin):
         self._player          = MagicMock()
         self._player._pattern = Pattern()
         self._player.bpm      = 120
+        self._player._cur_track = 0       # ramenée dans le pattern (Phase 9 étape 15b1)
         self._pattern_list    = [Pattern() for _ in range(2)]
         self._cur_pattern_idx = 0
         self._bpm_ctrl        = MagicMock()

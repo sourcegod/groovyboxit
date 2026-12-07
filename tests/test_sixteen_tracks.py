@@ -5,7 +5,8 @@
     § 10a1 D2) : valeurs par défaut, migration des presets à 8 pistes
     (format tape_v2 et ancien format curpattern) par Pattern._extend_tracks,
     aller-retour de sérialisation, piste 16 utilisable, sélection jusqu'à la
-    piste 16.
+    piste 16. Revu en Phase 9 étape 15c1 (§ 15a D1) : un preset à 8 pistes
+    n'est plus complété à 16, il garde ses 8 pistes.
     Date: Tue, 20/10/2026
     Author: Coolbrother
 """
@@ -66,6 +67,14 @@ def _assert_sixteen(p):
         assert len(getattr(p, name)) == N, name
 
 
+def _assert_count(p, n):
+    """n pistes : _tape et toutes les listes par piste (15b1, D1)."""
+    assert p._num_tracks == n
+    assert len(p._tape) == n
+    for name in Pattern.TRACK_LISTS:
+        assert len(getattr(p, name)) == n, name
+
+
 # ---------------------------------------------------------------------------
 # Valeurs par défaut
 # ---------------------------------------------------------------------------
@@ -78,14 +87,14 @@ def test_default_is_sixteen_tracks():
 
 
 # ---------------------------------------------------------------------------
-# Migration des presets à 8 pistes
+# Presets à 8 pistes : gardés à 8 (Phase 9 étape 15b1, D1)
 # ---------------------------------------------------------------------------
 
-def test_tape_v2_preset_extended_first_tracks_unchanged():
+def test_tape_v2_preset_kept_at_8_tracks_unchanged():
     d = _old_tape_v2_preset()
     p = Pattern()
     p.from_dict(d)
-    _assert_sixteen(p)
+    _assert_count(p, 8)
     assert p._track_slots[:8]   == d["track_slots"]
     assert p._track_mutes[:8]   == d["track_mutes"]
     assert p._track_solos[:8]   == d["track_solos"]
@@ -94,36 +103,32 @@ def test_tape_v2_preset_extended_first_tracks_unchanged():
     assert p.get_cell(0, 2, 0, 0) == 100
     ev = p._tape[7][0]
     assert (ev.etype, ev.time, ev.channel, ev.payload) == (ETYPE_KIT, 4.0, 9, {"note": 38, "vel": 90})
-    print("  preset tape_v2 à 8 pistes : 8 premières pistes inchangées : OK")
+    print("  preset tape_v2 à 8 pistes : 8 pistes inchangées : OK")
 
-def test_added_tracks_are_empty_with_defaults():
+def test_missing_track_lists_completed_with_defaults():
+    """Listes absentes du preset : valeurs par défaut pour ses 8 pistes."""
     p = Pattern()
     p.from_dict(_old_tape_v2_preset())
-    assert all(not p._tape[t] for t in range(8, N))
-    assert p._track_slots[8:]   == [0]     * (N - 8)
-    assert p._track_mutes[8:]   == [False] * (N - 8)
-    assert p._track_solos[8:]   == [False] * (N - 8)
-    assert p._track_volumes[8:] == [100]   * (N - 8)
-    assert p._track_pans[8:]    == [0]     * (N - 8)
-    print("  pistes 9 à 16 ajoutées : vides, réglages par défaut : OK")
+    assert p._track_midi_ins == [""] * 8 and p._track_kinds == ["midi"] * 8
+    assert p._track_names == [""] * 8
+    print("  listes absentes : défauts sur 8 pistes : OK")
 
-def test_curpattern_preset_extended():
+def test_curpattern_preset_kept_at_8_tracks():
     p = Pattern()
     p.from_dict(_old_curpattern_preset())
-    _assert_sixteen(p)
+    _assert_count(p, 8)
     assert p.get_cell(5, 1, 0, 3) == 100
     assert [ev.etype for ev in p._tape[6]] == [ETYPE_KIT]
     assert [ev.etype for ev in p._tape[7]] == [ETYPE_PATCH]
     assert p._track_slots[5] == 3
-    assert all(not p._tape[t] for t in range(8, N))
-    print("  ancien format curpattern à 8 pistes : complété à 16 : OK")
+    print("  ancien format curpattern à 8 pistes : gardé à 8 : OK")
 
-def test_missing_track_fields_give_sixteen_defaults():
+def test_missing_track_fields_give_defaults():
     p = Pattern()
     p.from_dict({"curpattern": [[[[0] * 16] for _ in range(16)] for _ in range(8)]})
-    _assert_sixteen(p)
-    assert p._track_volumes == [100] * N
-    print("  preset sans track_* : 16 valeurs par défaut : OK")
+    _assert_count(p, 8)
+    assert p._track_volumes == [100] * 8
+    print("  preset sans track_* : valeurs par défaut : OK")
 
 def test_migration_does_not_touch_caller_dict():
     """Les listes peuvent venir du cache d'undo : jamais étendues en place."""
@@ -152,17 +157,17 @@ def test_sixteen_track_preset_unchanged():
 # Aller-retour et piste 16
 # ---------------------------------------------------------------------------
 
-def test_migrated_preset_saved_with_sixteen_tracks():
+def test_8_track_preset_saved_with_8_tracks():
     p = Pattern()
     p.from_dict(_old_tape_v2_preset())
     d = p.to_dict()
-    assert d["num_tracks"] == N and len(d["tape_v2"]) == N
-    assert len(d["track_slots"]) == N
+    assert d["num_tracks"] == 8 and len(d["tape_v2"]) == 8
+    assert len(d["track_slots"]) == 8
     q = Pattern()
     q.from_dict(d)
-    _assert_sixteen(q)
+    _assert_count(q, 8)
     assert q._track_slots == p._track_slots
-    print("  preset migré : réécrit et relu à 16 pistes : OK")
+    print("  preset à 8 pistes : réécrit et relu à 8 pistes : OK")
 
 def test_track_16_grid_and_tape_round_trip():
     p = Pattern()

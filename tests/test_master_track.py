@@ -166,9 +166,9 @@ def test_menu_item_in_affichage():
 
 
 def test_line_after_last_track_with_24_tracks(win):
-    for p in win._pattern_list:
-        p._extend_tracks(24)
-    win._fit_project_tracks()
+    pat = win._pattern_list[win._cur_pattern_idx]     # un nombre par pattern (Phase 9 étape 15b1)
+    pat._extend_tracks(24)
+    win._apply_pattern_from_store(pat)
     win._refresh_track_list()
     _show(win)
     assert win._track_list.GetCount() == 25

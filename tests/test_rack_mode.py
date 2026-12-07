@@ -774,6 +774,7 @@ class _FakePlayer:
         self._pattern      = Pattern()
         self.voice_manager = types.SimpleNamespace(from_list=lambda v: None)
         self.bpm           = 120
+        self._cur_track    = 0            # ramenée dans le pattern (Phase 9 étape 15b1)
 
     def set_bpm(self, bpm):
         self.bpm = bpm

@@ -512,3 +512,29 @@ def test_process_flags_need_a_boolean(tmp_path, key):
     assert getattr(_process_cfg(tmp_path, {key: "oui"}), key) is False
     assert getattr(_process_cfg(tmp_path, {key: 1}), key) is False
 
+
+
+# ---------------------------------------------------------------------------
+# Nombre maximum de pistes (Phase 9 étape 15b1, § 15a D2)
+# ---------------------------------------------------------------------------
+
+def test_max_tracks_default_99(tmp_path):
+    cfg = _cfg(tmp_path)
+    assert cfg.max_tracks == AppConfig.MAX_TRACKS_DEFAULT == 99
+    assert AppConfig.MAX_TRACKS_LIMIT == 999
+
+
+@pytest.mark.parametrize("value, expected", [
+    (1, 1), (250, 250), (999, 999), (0, 1), (-5, 1), (1500, 999), (12.7, 12),
+    ("50", 99), (True, 99), (None, 99)])
+def test_max_tracks_bounded_or_default(tmp_path, value, expected):
+    assert _cfg(tmp_path, prefs={"max_tracks": value}).max_tracks == expected
+
+
+def test_max_tracks_taken_at_once_after_save(tmp_path):
+    """Réglable à tout moment : l'instance suit save_preferences, sans relance."""
+    cfg = _cfg(tmp_path)
+    cfg.save_preferences({"max_tracks": 120})
+    assert cfg.max_tracks == 120
+    cfg.save_preferences({"max_tracks": None})
+    assert cfg.max_tracks == 99

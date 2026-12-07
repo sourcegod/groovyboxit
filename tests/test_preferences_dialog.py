@@ -75,6 +75,7 @@ FULL_PREFS = {
     "process_merge_clips": True, "process_reverse_separately": True,
     "process_normalize_one_gain": True, "process_file_format": "pcm24",
     "process_fade_curve": 8,
+    "max_tracks": 250,                                        # Phase 9 étape 15b1
 }
 
 
@@ -122,6 +123,7 @@ def test_default_values(make):
     assert vals["fluidsynth_gain"] == 0.4 and vals["sfizz_gain"] == 1.5
     assert vals["master_volume"] == 100 and vals["master_pan"] == 0
     assert vals["midi_bank_select"] == "gs"
+    assert vals["max_tracks"] == 99                            # Phase 9 étape 15b1
     assert vals["projects_dir"] == "/gb/PROJECTS"
     assert vals["user_banks_dir"] == "/gb"
 
@@ -423,6 +425,24 @@ def test_audio_latency_field(make):
     assert dlg._audio_latency.GetValue() == 0
     dlg._audio_latency.SetValue(40)
     assert dlg.changes()["audio_latency_ms"] == 40
+
+
+def test_max_tracks_field(make):
+    """Nombre maximum de pistes (Phase 9 étape 15b1, § 15a D2) : onglet
+    Général, 1 à 999, défaut 99, libellé juste avant, Valeurs par défaut."""
+    dlg = make({"max_tracks": 300})
+    spin = dlg._max_tracks
+    assert (spin.GetMin(), spin.GetMax()) == (1, 999)
+    assert spin.GetValue() == 300
+    assert spin.GetParent() is dlg._pages["Général"]
+    children = list(dlg._pages["Général"].GetChildren())
+    label = children[children.index(spin) - 1]
+    assert label.GetLabel() == "Nombre maximum de pistes (1 à 999) :"
+    assert "max_tracks" in dlg.TAB_KEYS["Général"]
+    dlg.restore_defaults("Général")
+    assert spin.GetValue() == 99
+    assert dlg.changes() == {"max_tracks": 99}
+    assert dlg._apply() == {"max_tracks": None}       # défaut : clé retirée
 
 
 def test_checkboxes_carry_their_label(make):
