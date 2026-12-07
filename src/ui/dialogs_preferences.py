@@ -39,7 +39,7 @@ class PreferencesDialog(wx.Dialog):
 
     # Clés réglées par chaque onglet (bouton « Valeurs par défaut », 10f2)
     TAB_KEYS = {
-        "Général": ("startup", "autoplay", "explorer_autoplay"),
+        "Général": ("startup", "autoplay", "explorer_autoplay", "max_tracks"),
         "Audio":   ("live_limiter", "fluidsynth", "sfizz", "fluidsynth_gain",
                     "sfizz_gain", "master_volume", "master_pan", "audio_latency_ms"),
         "Midi":    ("midi_bank_select",),
@@ -174,6 +174,11 @@ class PreferencesDialog(wx.Dialog):
         self._startup = self._labeled(panel, grid, "Au démarrage :",
                                       lambda p: wx.Choice(p, choices=self.STARTUP_LABELS))
         self._startup.SetSelection(AppConfig.STARTUP_CHOICES.index(cfg.startup))
+        # maximum de pistes d'un pattern (Phase 9 étape 15b1, § 15a D2)
+        self._max_tracks = self._labeled(
+            panel, grid, f"Nombre maximum de pistes (1 à {AppConfig.MAX_TRACKS_LIMIT}) :",
+            lambda p: wx.SpinCtrl(p, min=1, max=AppConfig.MAX_TRACKS_LIMIT,
+                                  initial=cfg.max_tracks))
         box = wx.BoxSizer(wx.VERTICAL)
         box.Add(grid, 0, wx.EXPAND)
         self._autoplay = wx.CheckBox(panel, label="Autoplay de la grille et des pads")
@@ -288,6 +293,7 @@ class PreferencesDialog(wx.Dialog):
             "startup": AppConfig.STARTUP_CHOICES[self._startup.GetSelection()],
             "autoplay": self._autoplay.GetValue(),
             "explorer_autoplay": self._explorer_autoplay.GetValue(),
+            "max_tracks": self._max_tracks.GetValue(),
             "live_limiter": self._live_limiter.GetValue(),
             "fluidsynth": self._fluidsynth.GetValue(),
             "sfizz": self._sfizz.GetValue(),
@@ -316,6 +322,7 @@ class PreferencesDialog(wx.Dialog):
             "startup": cfg.startup,
             "autoplay": cfg.autoplay,
             "explorer_autoplay": cfg.explorer_autoplay,
+            "max_tracks": cfg.max_tracks,
             "live_limiter": cfg.live_limiter_enabled,
             "fluidsynth": cfg.fluidsynth_enabled,
             "sfizz": cfg.sfizz_enabled,
@@ -344,6 +351,7 @@ class PreferencesDialog(wx.Dialog):
             "startup": lambda v: self._startup.SetSelection(AppConfig.STARTUP_CHOICES.index(v)),
             "autoplay": self._autoplay.SetValue,
             "explorer_autoplay": self._explorer_autoplay.SetValue,
+            "max_tracks": self._max_tracks.SetValue,
             "live_limiter": self._live_limiter.SetValue,
             "fluidsynth": self._fluidsynth.SetValue,
             "sfizz": self._sfizz.SetValue,

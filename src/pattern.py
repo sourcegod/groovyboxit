@@ -201,10 +201,11 @@ class Pattern:
         return (num_steps if resolution is None else resolution) / val
     MAX_PATTERNS      = 99
     MAX_BARS          = 999
-    DEFAULT_NUM_TRACKS = 16   # un canal MIDI par piste (Phase 7 étape 10d1)
-    # Nombre de pistes d'un projet (Phase 9 étape 14d1, § 14a2 P2) : 16 à 99
-    MIN_TRACKS = 16
-    MAX_TRACKS = 99
+    DEFAULT_NUM_TRACKS = 16   # pattern neuf (Phase 7 étape 10d1)
+    # Nombre de pistes de chaque pattern (Phase 9 étape 15b1, § 15a D1, D2) :
+    # au moins 1 ; le maximum est une préférence (AppConfig.max_tracks), qui
+    # ne refuse que l'ajout et ne coupe jamais de pistes
+    MIN_TRACKS = 1
     KIT_CHANNEL        = 9    # canal 10 (batterie GM), 0-based
 
     @staticmethod
@@ -902,12 +903,12 @@ class Pattern:
                     TapeEvent(ETYPE_CC, channel=0, payload={"cc_num": 1, "value": val}, time=off)
                 )
         self._migrate_patch_note_bends()
-        self._extend_tracks(Pattern.DEFAULT_NUM_TRACKS)
-        # Au-delà de 99 pistes (14d1, P2) : pistes en trop ignorées ;
-        # tracks_cut = leur nombre, annoncé par la fenêtre
-        self.tracks_cut = max(0, self._num_tracks - Pattern.MAX_TRACKS)
-        if self.tracks_cut:
-            self._truncate_tracks(Pattern.MAX_TRACKS)
+        # Nombre de pistes gardé tel qu'enregistré (Phase 9 étape 15b1, § 15a
+        # D1, D2) : ni complété à 16, ni coupé au maximum ; au moins 1, et
+        # assez pour les événements lus. Listes par piste mises à ce nombre.
+        n = max(Pattern.MIN_TRACKS, self._num_tracks, len(self._tape))
+        self._extend_tracks(n)
+        self._truncate_tracks(n)
 
     # Listes par piste du pattern (une valeur par piste)
     TRACK_LISTS = ("_track_slots", "_track_mutes", "_track_solos", "_track_volumes",
@@ -950,6 +951,65 @@ class Pattern:
         self._track_names     = pad(self._track_names, "")           # 14f1
         self._track_effects   = track_effects.normalize_list(self._track_effects, nt)  # 11d1
         self._track_post_fader = pad(self._track_post_fader, True)    # 13d1 : pistes neuves
+
+    @staticmethod
+    def new_track_values(kind=TRACK_MIDI):
+        """Réglages d'une piste ajoutée (Phase 9 étape 15b1, § 15a D5), par
+        nom de liste de TRACK_LISTS : slot 1, volume 100, pan 0, ni Mute ni
+        Solo, canal 1, entrée et sortie MIDI « Toutes » / « Interne », sans
+        nom ni effet, Post-Fader ; kind : TRACK_MIDI ou TRACK_AUDIO."""
+        return {
+            "_track_slots": 0, "_track_mutes": False, "_track_solos": False,
+            "_track_volumes": 100, "_track_pans": 0, "_track_channels": 0,
+            "_track_midi_ins": "", "_track_midi_outs": "",
+            "_track_kinds": kind if kind in TRACK_KINDS else TRACK_MIDI,
+            "_track_audio_ins": "", "_track_names": "",
+            "_track_effects": track_effects.default(), "_track_post_fader": True,
+        }
+
+    def insert_tracks(self, at, n, kind=TRACK_MIDI):
+        """Insère n pistes neuves (new_track_values(kind)) avant la piste
+        d'indice at, 0 à _num_tracks (Phase 9 étape 15b1, § 15a D4, D5,
+        D11) : _tape et les listes de TRACK_LISTS décalées ensemble, les
+        pistes déplacées gardent leurs réglages et leurs événements. Listes
+        reconstruites (lues par d'autres fils, ou venues d'un dict).
+        Retourne les indices des pistes ajoutées. Le maximum (préférence)
+        est vérifié par l'appelant."""
+        n = int(n)
+        if n < 1:
+            return []
+        at = max(0, min(int(at), self._num_tracks))
+        values = Pattern.new_track_values(kind)
+        for name in Pattern.TRACK_LISTS:
+            lst = list(getattr(self, name))
+            new = [track_effects.default() if name == "_track_effects" else values[name]
+                   for _ in range(n)]
+            setattr(self, name, lst[:at] + new + lst[at:])
+        with self._lock:
+            self._ensure_track_count(self._num_tracks)
+            self._tape = self._tape[:at] + [[] for _ in range(n)] + self._tape[at:]
+        self._num_tracks += n
+        return list(range(at, at + n))
+
+    def remove_tracks(self, indices):
+        """Retire les pistes d'indices donnés (Phase 9 étape 15b1, § 15a D6,
+        D7, D11) : leurs événements (clips audio compris) et leurs réglages ;
+        les pistes suivantes remontent avec les leurs. Indices hors du
+        pattern ignorés. ValueError si aucune piste ne resterait (au moins
+        MIN_TRACKS). Retourne les indices retirés, triés."""
+        gone = sorted({int(t) for t in indices if 0 <= int(t) < self._num_tracks})
+        if not gone:
+            return []
+        if self._num_tracks - len(gone) < Pattern.MIN_TRACKS:
+            raise ValueError("impossible de supprimer toutes les pistes")
+        drop = set(gone)
+        keep = lambda lst: [v for t, v in enumerate(lst) if t not in drop]
+        for name in Pattern.TRACK_LISTS:
+            setattr(self, name, keep(list(getattr(self, name))))
+        with self._lock:
+            self._tape = keep(self._tape)
+        self._num_tracks -= len(gone)
+        return gone
 
     def is_audio_track(self, track):
         """Vrai si la piste est une piste audio (Phase 8 étape 14b1)."""

@@ -156,11 +156,8 @@ class SongMixin:
         self._cur_pattern_idx = next_pat_idx
         self._pattern_listbox.SetSelection(next_pat_idx)
         self._player.voice_manager.from_list(new._voices)
-        n = getattr(self._router, "num_tracks", None)       # 14d1, P1
-        if n is not None and new._num_tracks < n:
-            new._extend_tracks(n)
-        elif n is not None and new._num_tracks > n:
-            self._router.set_num_tracks(new._num_tracks)
+        old_n = getattr(self._router, "num_tracks", None)
+        self._fit_router_tracks(new)                        # 15b1, D1, D12
         self._router._track_slots[:]   = new._track_slots
         self._router._track_mutes[:]   = new._track_mutes
         self._router._track_solos[:]   = new._track_solos
@@ -181,6 +178,8 @@ class SongMixin:
             self._apply_rack_kit(new._tape)             # M6, M12
         self._router.refresh_track_voices()             # voix en cours (18c1)
         self._bpm_ctrl.SetValue(int(round(new._bpm)))
+        if old_n is not None and old_n != new._num_tracks:
+            self._refresh_track_list()                  # autre nombre de pistes (15b1, D12)
         self._show_status(f"Song → Pat_{next_pat_idx+1:02d}")
         if self._song_window:
             self._song_window.on_song_advance(next_pat_idx)

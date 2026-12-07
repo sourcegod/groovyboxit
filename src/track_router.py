@@ -239,6 +239,65 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
         self._track_midi_ins  = fit(self._track_midi_ins, lambda t: "")
         self.num_tracks = n
 
+    # Listes par piste du routeur (Phase 9 étape 15b1, § 15a D11)
+    TRACK_LISTS = ("_track_slots", "_track_mutes", "_track_solos", "_track_volumes",
+                   "_track_pans", "_track_channels", "_track_cur_channels",
+                   "_track_kinds", "_track_audio_ins", "_track_effects",
+                   "_track_post_fader", "_track_midi_outs", "_track_midi_ins")
+
+    def _new_track_value(self, name, kind):
+        """Valeur d'une piste ajoutée pour la liste name (§ 15a D5 : canal 1,
+        comme Pattern.new_track_values)."""
+        if name == "_track_effects":
+            return track_effects.default()
+        if name == "_track_cur_channels":
+            return 0
+        if name == "_track_post_fader":
+            return self.DEFAULT_POST_FADER
+        return Pattern.new_track_values(kind)[name]
+
+    def _cut_tracks_from(self, first):
+        """Silence des pistes first et suivantes avant un décalage (§ 15a
+        D11) : leurs voix sont sur le bus de leur ancien numéro ; notes,
+        clips et voix suivies coupés plutôt que déplacés."""
+        for t in range(max(0, first), min(self.num_tracks, len(self._track_slots))):
+            self.cut_track_notes(t)
+            self.forget_track_voices(t)
+
+    def insert_tracks(self, at, n, kind="midi"):
+        """Insère n pistes neuves avant la piste at (Phase 9 étape 15b1,
+        § 15a D4, D5, D11), comme Pattern.insert_tracks : listes par piste
+        décalées ensemble (remplacées, pas changées en place), pistes
+        déplacées coupées. Retourne les indices ajoutés."""
+        n = int(n)
+        if n < 1:
+            return []
+        at = max(0, min(int(at), self.num_tracks))
+        self._cut_tracks_from(at)
+        for name in self.TRACK_LISTS:
+            lst = list(getattr(self, name))
+            new = [self._new_track_value(name, kind) for _ in range(n)]
+            setattr(self, name, lst[:at] + new + lst[at:])
+        self.num_tracks += n
+        return list(range(at, at + n))
+
+    def remove_tracks(self, indices):
+        """Retire des pistes (Phase 9 étape 15b1, § 15a D6, D7, D11), comme
+        Pattern.remove_tracks : pistes retirées et suivantes coupées, listes
+        par piste resserrées. ValueError si aucune ne resterait. Retourne
+        les indices retirés, triés."""
+        gone = sorted({int(t) for t in indices if 0 <= int(t) < self.num_tracks})
+        if not gone:
+            return []
+        if self.num_tracks - len(gone) < Pattern.MIN_TRACKS:
+            raise ValueError("impossible de supprimer toutes les pistes")
+        self._cut_tracks_from(gone[0])
+        drop = set(gone)
+        for name in self.TRACK_LISTS:
+            setattr(self, name, [v for t, v in enumerate(getattr(self, name)) if t not in drop])
+        self.num_tracks -= len(gone)
+        return gone
+
     def render_copy(self, driver, bank_engine=None, schedule=None, status_cb=None,
                     sfz_engine=None):
         """Copie du routeur pour le rendu hors temps réel de l'export WAV

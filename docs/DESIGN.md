@@ -20054,3 +20054,44 @@ coup.
 | 15b1 / 15c1 | Données : nombre de pistes par pattern (D1, D2) ; `Pattern.insert_tracks(at, n, kind)` / `remove_tracks(indices)`, `TrackRouter` de même (D5, D11) ; maximum aux Préférences ; tests |
 | 15d1 / 15e1 | Appli : dialogue Ajout de pistes, Ctrl+Shift+T, Suppr / Ctrl+Suppr, menus Piste et Edition, alertes, piste courante, Undo (D3, D4, D6-D10) ; song (D12) ; aide F1, docs/shortcuts.md ; tests |
 | 15f1 | Clôture : changeLog, tag |
+
+### Avancement 15b1 (implémentation — données)
+
+- **Pattern** (D1, D2, D5, D11) : `MIN_TRACKS = 1`, `MAX_TRACKS` retiré
+  (le maximum est une préférence) ; `from_dict` garde le nombre de pistes
+  enregistré (au moins 1, et assez pour les événements lus), sans le
+  compléter à 16 ni le couper : `tracks_cut` disparaît. Conséquence notée :
+  un preset d'avant 10d1 à 8 pistes garde ses 8 pistes.
+  `new_track_values(kind)` (réglages d'une piste ajoutée, canal 1),
+  `insert_tracks(at, n, kind)` (avant la piste at, retourne les indices
+  ajoutés) et `remove_tracks(indices)` (ValueError si aucune piste ne
+  resterait) décalent ensemble `_tape` et les 13 listes de `TRACK_LISTS`,
+  listes reconstruites.
+- **TrackRouter** : `TRACK_LISTS` (13 listes, `_track_cur_channels`
+  comprise), `insert_tracks` / `remove_tracks` de même forme. **Choix de
+  D11** : l'état de jeu ne suit pas le décalage, il est coupé — les pistes
+  à partir de la première déplacée ou retirée passent par
+  `cut_track_notes` et `forget_track_voices` (leurs voix sont sur le bus
+  de leur ancien numéro ; les déplacer mêlerait leurs queues à la chaîne
+  d'une autre piste).
+- **Fenêtre** (D1) : `_fit_project_tracks` et `_fit_tracks_if_any`
+  retirés, ainsi que l'annonce « pistes au-delà de 99 ignorées » de
+  Ctrl+O ; `_fit_router_tracks(pat)` met le routeur au nombre du pattern
+  chargé et ramène la piste courante dans le pattern, appelée par
+  `_apply_pattern_from_store` (changement de pattern, Ctrl+N, Ctrl+O, Undo)
+  et par l'avance du song, qui refait la liste des pistes quand le nombre
+  change (D12, premier passage).
+- **Préférences** (D2) : clé `max_tracks` (`AppConfig.max_tracks`, 1 à
+  999, 99 par défaut), champ « Nombre maximum de pistes (1 à 999) » de
+  l'onglet Général (bouton « Valeurs par défaut » compris) ; lue au
+  moment de l'ajout (15d1), donc prise à tout moment.
+- **Reste à 15d1** : décaler aussi l'état de la fenêtre (sélection,
+  `_exclusive_saved`, monitoring F8, chaînes d'effets `_fx_chains` par
+  piste).
+- **Tests rouges jusqu'à 15c1** (comportement d'avant D1 / D2, ou fakes) :
+  `test_variable_tracks` (bornes, `tracks_cut`, coupe à 99,
+  `_fit_project_tracks`), `test_sixteen_tracks` (migration à 16 pistes),
+  `test_preferences_dialog::test_values_from_preferences` (clé
+  `max_tracks`), `test_track_channels` et `test_rack_mode` (fakes sans
+  `_cur_track` ou routeur MagicMock dans `_apply_pattern_from_store` et
+  l'avance du song).

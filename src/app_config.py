@@ -431,6 +431,17 @@ class AppConfig:
         l'Explorateur (à construire)."""
         return self._get_bool("explorer_autoplay", True)
 
+    # Nombre maximum de pistes d'un pattern (Phase 9 étape 15b1, § 15a D2)
+    MAX_TRACKS_DEFAULT = 99
+    MAX_TRACKS_LIMIT   = 999
+
+    @property
+    def max_tracks(self):
+        """Clé "max_tracks" (1 à 999, défaut 99) : l'ajout de pistes est
+        refusé au-delà ; ne coupe jamais les pistes d'un projet chargé."""
+        return self._get_int("max_tracks", self.MAX_TRACKS_DEFAULT, 1,
+                             self.MAX_TRACKS_LIMIT)
+
     # Projet (P8) : projets et banques de l'appli et de l'utilisateur
     BANKS_SUBDIR = "banks"     # sous user_banks_dir : SF2 et SFZ réunis
     SF2_SUBDIR   = "sf2"
