@@ -20465,3 +20465,43 @@ avant chaque commit d'implémentation.
   un autre état reste sur la fenêtre partagée d'un même processus ; à
   chercher dans une étape à part.
 - Avancé vert au second passage : 6095 + 268 + 28.
+
+### Avancement 16d1 (implémentation — données et rendu)
+
+- **Nouveau `src/track_freeze.py`** (sans wx, sans Pattern) : contenu mis
+  de côté d'une piste gelée, `{"kind", "slot", "channel", "midi_in",
+  "midi_out", "audio_in", "effects", "post_fader", "events"}` ;
+  `frozen_values()` (piste audio, sans effet, Effets Pré-Fader, ni entrée
+  ni sortie) ; `normalize` / `normalize_list` (valeurs abîmées du `.gvp`) ;
+  `copy_list` ; `clip_files` / `repointed` (G8). Une description n'est
+  jamais changée en place (partagée avec l'état de l'Undo et le routeur).
+- **`Pattern`** : 14ᵉ liste par piste `_track_frozen` (`TRACK_LISTS`,
+  pistes ajoutées non gelées), clé `track_frozen` du `.gvp` (absente :
+  aucune piste gelée) ; `is_frozen`, `track_values(t)`,
+  `freeze_track(t, clip)` (ValueError hors du pattern ou déjà gelée ;
+  volume, pan, Mute, Solo et nom gardés), `unfreeze_track(t)` (ValueError
+  si non gelée ; retourne le clip retiré), `frozen_audio_files`,
+  `repoint_frozen_files`. Listes et `_tape` remplacées, pas changées en
+  place.
+- **`TrackRouter`** : `_track_frozen` (`TRACK_LISTS`, `set_num_tracks`,
+  `render_copy`), `is_frozen`, `set_track_values(t, values)` (ce que la
+  piste jouait est coupé d'abord, le canal joué suit le canal).
+- Recopie routeur ↔ pattern : `mw_patterns` (vers le store, depuis le
+  store), `mw_songs` (pattern suivant d'un song), `song.frozen_pattern`.
+- **Rendu** (`audio_export`) : paramètre `neutral` (pistes à volume 100
+  et pan 0 sur la copie du rendu, aussi aux frontières d'un song) ;
+  `render_track(…, track, pre_fader=True, mono=False)` : régime établi,
+  Mutes / Solos ignorés, sans Master, sans volume ni pan globaux ;
+  `mono_data`. Essai provisoire (retiré) : en pré-fader, volume 50, pan 60
+  et Mute ignorés (identique au rendu à 100 / 0) ; post-fader plus bas ;
+  mono (n, 1) à la longueur du pattern ; routeur de l'écoute inchangé.
+- **`audio_takes`** : `take_name` / `next_take(…, what=)` (`TAKE`,
+  `FREEZE` « gel », `RENDER` « rendu ») ; `write_take(…, subtype=)`,
+  `FLOAT_SUBTYPE` (float 32 bits).
+- Rien de visible dans l'appli avant 16f1.
+- Tests rouges jusqu'à 16e1 (7, au niveau Avancé) : faux routeurs
+  `SimpleNamespace` sans `_track_frozen` (`test_song_segments` 3,
+  `test_audio_tracks_data`, `test_track_effects`, `test_track_midi_out`) ;
+  `test_router_track_lists_are_the_13_lists` (14 listes).
+- Essai de l'utilisateur (4 points : projet joué, patterns et song, ajout
+  / suppression / Undo, enregistrer et rouvrir) : concluant.

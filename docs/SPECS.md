@@ -63,6 +63,7 @@ groovyboxit/
 │   ├── tempo_map.py      # TempoMap : carte de tempo, pas ↔ secondes (Phase 7 étape 19)
 │   ├── track_editor.py   # TrackEditor : sélection multi-pistes, limiteurs, clipboard
 │   ├── track_effects.py  # Chaîne d'effets d'une piste (données) : défaut, normalize, sync_chain vers effects.Chain (Phase 9 étape 11d1)
+│   ├── track_freeze.py   # Gel des pistes (données) : contenu mis de côté, normalize, clips mis de côté repointés (Phase 9 étape 16d1)
 │   ├── track_router.py   # Routage piste→slot→SynthEngine, dispatch audio
 │   ├── undo_manager.py   # UndoManager : historique annulations/rétablissements
 │   ├── voice_manager.py  # Volume, pan, mute, solo, durée par pad

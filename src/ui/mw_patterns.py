@@ -84,6 +84,7 @@ class PatternMixin:
         pat._track_audio_ins = self._router._track_audio_ins[:]
         pat._track_effects   = track_effects.copy_list(self._router._track_effects)  # 11d1
         pat._track_post_fader = self._router._track_post_fader[:]                    # 13d1
+        pat._track_frozen     = self._router._track_frozen[:]                        # 16d1
 
     def _fit_router_tracks(self, pat):
         """Routeur au nombre de pistes du pattern pat (Phase 9 étape 15b1,
@@ -126,6 +127,7 @@ class PatternMixin:
         self._router._track_audio_ins[:] = new._track_audio_ins
         self._router._track_effects[:]   = track_effects.copy_list(new._track_effects)  # 11d1
         self._router._track_post_fader[:] = new._track_post_fader                       # 13d1
+        self._router._track_frozen[:]     = new._track_frozen                           # 16d1
         self._router.rack_mode = new._rack_mode        # Phase 8 étape 5b1, M13
         self._router.set_playback_kb(new._kb_scale, new._kb_root_midi)
         self._set_kb_play_root(new._kb_root_midi)       # Phase 8 étape 9b2

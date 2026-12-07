@@ -1,8 +1,10 @@
+import copy
 import random
 import threading
 
 from tempo_map import TempoMap, normalize_changes
 import track_effects
+import track_freeze
 
 # Événement enregistré dans _tape (liste plate par piste, position = time).
 # etype: ETYPE_GRID = grille (pad de la séquence), ETYPE_KIT = kit (note MIDI brute),
@@ -269,6 +271,9 @@ class Pattern:
         # F2) : True par défaut (pistes neuves), recopié du routeur ; affiché
         # « Effets Pré-Fader » depuis 16b1 (§ 16a G1, mots de Reaper)
         self._track_post_fader = [True] * self._num_tracks
+        # Contenu mis de côté des pistes gelées (Phase 9 étape 16d1, § 16a
+        # G10) : None = piste non gelée (track_freeze.py)
+        self._track_frozen     = [None] * self._num_tracks
         # Pistes sur un kit : canal 10, posé par apply_kit_channels (le
         # Pattern ne connaît pas le Rack), Phase 8 étape 3b1
         # Mode Rack 16 canaux : le canal N joue le slot N (Phase 8 étape
@@ -761,6 +766,7 @@ class Pattern:
             "track_names":     list(self._track_names),        # 14f1 (copie : état de l'Undo)
             "track_effects":   track_effects.copy_list(self._track_effects),   # 11d1, E4
             "track_post_fader": list(self._track_post_fader),              # 13d1, F1
+            "track_frozen":  track_freeze.copy_list(self._track_frozen),     # 16d1, G10
             "rack_mode":     self._rack_mode,                  # 5b1, M13
             "voices":        self._voices,
             "kb_scale":      self._kb_scale,
@@ -878,6 +884,9 @@ class Pattern:
         pf = d.get("track_post_fader")
         pf = [v is True for v in pf] if isinstance(pf, list) else []
         self._track_post_fader = (pf + [False] * self._num_tracks)[:self._num_tracks]
+        # Clé absente (projets d'avant 16d1) : aucune piste gelée
+        self._track_frozen = track_freeze.normalize_list(d.get("track_frozen"),
+                                                         self._num_tracks)
         if "voices"        in d: self._voices        = d["voices"]
         # Clé absente (projets d'avant 5b1) : mode normal (M13)
         self._rack_mode    = d.get("rack_mode") is True
@@ -915,7 +924,7 @@ class Pattern:
     TRACK_LISTS = ("_track_slots", "_track_mutes", "_track_solos", "_track_volumes",
                    "_track_pans", "_track_channels", "_track_midi_ins", "_track_midi_outs",
                    "_track_kinds", "_track_audio_ins", "_track_names", "_track_effects",
-                   "_track_post_fader")
+                   "_track_post_fader", "_track_frozen")
 
     def _truncate_tracks(self, n):
         """Ramène le pattern à n pistes (Phase 9 étape 14d1) : _tape et
@@ -952,13 +961,15 @@ class Pattern:
         self._track_names     = pad(self._track_names, "")           # 14f1
         self._track_effects   = track_effects.normalize_list(self._track_effects, nt)  # 11d1
         self._track_post_fader = pad(self._track_post_fader, True)    # 13d1 : pistes neuves
+        self._track_frozen     = pad(self._track_frozen, None)       # 16d1 : non gelées
 
     @staticmethod
     def new_track_values(kind=TRACK_MIDI):
         """Réglages d'une piste ajoutée (Phase 9 étape 15b1, § 15a D5), par
         nom de liste de TRACK_LISTS : slot 1, volume 100, pan 0, ni Mute ni
         Solo, canal 1, entrée et sortie MIDI « Toutes » / « Interne », sans
-        nom ni effet, Post-Fader ; kind : TRACK_MIDI ou TRACK_AUDIO."""
+        nom ni effet, Post-Fader, non gelée ; kind : TRACK_MIDI ou
+        TRACK_AUDIO."""
         return {
             "_track_slots": 0, "_track_mutes": False, "_track_solos": False,
             "_track_volumes": 100, "_track_pans": 0, "_track_channels": 0,
@@ -966,6 +977,7 @@ class Pattern:
             "_track_kinds": kind if kind in TRACK_KINDS else TRACK_MIDI,
             "_track_audio_ins": "", "_track_names": "",
             "_track_effects": track_effects.default(), "_track_post_fader": True,
+            "_track_frozen": None,
         }
 
     def insert_tracks(self, at, n, kind=TRACK_MIDI):
@@ -1011,6 +1023,84 @@ class Pattern:
             self._tape = keep(self._tape)
         self._num_tracks -= len(gone)
         return gone
+
+    # ------------------------------------------------------------------
+    # Gel des pistes (Phase 9 étape 16d1, § 16a G10, G12)
+    # ------------------------------------------------------------------
+
+    def is_frozen(self, track):
+        """Vrai si la piste est gelée."""
+        return 0 <= track < len(self._track_frozen) and self._track_frozen[track] is not None
+
+    def track_values(self, track):
+        """Réglages de la piste, par nom de liste de TRACK_LISTS (copies :
+        effets et contenu gelé compris)."""
+        return {name: copy.deepcopy(getattr(self, name)[track]) for name in Pattern.TRACK_LISTS}
+
+    def _set_track_value(self, name, track, value):
+        """Une valeur d'une liste par piste ; liste remplacée, pas changée en
+        place (elle peut venir de l'état de l'Undo)."""
+        lst = list(getattr(self, name))
+        lst[track] = value
+        setattr(self, name, lst)
+
+    def freeze_track(self, track, clip):
+        """Gèle la piste (G10) : son contenu d'origine (type, slot, canal,
+        entrées et sorties, effets, réglage Pré / Post-Fader, événements) est
+        mis de côté dans _track_frozen ; la piste devient une piste audio
+        sans effet, en Effets Pré-Fader, dont le seul événement est clip (le
+        clip de son rendu, TapeEvent ETYPE_AUDIO). Volume, pan, Mute, Solo et
+        nom sont gardés. ValueError : piste hors du pattern ou déjà gelée.
+        Retourne la description mise de côté."""
+        if not 0 <= track < self._num_tracks:
+            raise ValueError(f"piste {track + 1} hors du pattern")
+        if self.is_frozen(track):
+            raise ValueError(f"piste {track + 1} déjà gelée")
+        with self._lock:
+            self._ensure_track_count(self._num_tracks)
+            events = [[ev.time, ev.etype, ev.dur, ev.channel, copy.deepcopy(ev.payload)]
+                      for ev in self._tape[track]]
+        saved = {key: copy.deepcopy(getattr(self, name)[track])
+                 for key, name in track_freeze.SAVED_LISTS.items()}
+        saved["events"] = events
+        for name, value in track_freeze.frozen_values().items():
+            self._set_track_value(name, track, value)
+        self._set_track_value("_track_frozen", track, saved)
+        with self._lock:
+            tape = list(self._tape)
+            tape[track] = [clip]
+            self._tape = tape
+        return saved
+
+    def unfreeze_track(self, track):
+        """Dégèle la piste (G12) : son contenu mis de côté revient (réglages
+        et événements, neufs) ; volume, pan, Mute, Solo et nom restent ceux
+        du moment. ValueError : piste non gelée. Retourne les événements
+        retirés (le clip du gel)."""
+        if not self.is_frozen(track):
+            raise ValueError(f"piste {track + 1} non gelée")
+        saved = self._track_frozen[track]
+        for key, name in track_freeze.SAVED_LISTS.items():
+            self._set_track_value(name, track, copy.deepcopy(saved[key]))
+        self._set_track_value("_track_frozen", track, None)
+        events = [TapeEvent(etype, dur=dur, channel=channel,
+                            payload=copy.deepcopy(payload), time=time)
+                  for time, etype, dur, channel, payload in saved["events"]]
+        with self._lock:
+            tape = list(self._tape)
+            removed, tape[track] = tape[track], events
+            self._tape = tape
+        return removed
+
+    def frozen_audio_files(self):
+        """Fichiers des clips mis de côté par les gels (G8)."""
+        return [rel for saved in self._track_frozen for rel in track_freeze.clip_files(saved)]
+
+    def repoint_frozen_files(self, mapping):
+        """Clips mis de côté repointés sur leurs copies (« Enregistrer
+        sous », G8)."""
+        self._track_frozen = [track_freeze.repointed(saved, mapping)
+                              for saved in self._track_frozen]
 
     def is_audio_track(self, track):
         """Vrai si la piste est une piste audio (Phase 8 étape 14b1)."""

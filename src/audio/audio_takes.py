@@ -18,6 +18,10 @@ import soundfile as sf
 
 AUDIOS_DIR = "Audios"
 SUBTYPE    = "PCM_24"          # WAV 24 bits (A7)
+FLOAT_SUBTYPE = "FLOAT"        # gel et rendu des pistes : sans écrêtage (Phase 9 étape 16d1, G8)
+TAKE   = "take"                # prise enregistrée
+FREEZE = "gel"                 # rendu d'un gel (16d1, G8)
+RENDER = "rendu"               # rendu en stem (16d1, G8)
 
 
 def project_stem(project_path):
@@ -49,22 +53,23 @@ def relative_to_project(project_path, path):
     return os.path.relpath(os.path.abspath(path), base).replace(os.sep, "/")
 
 
-def take_name(project_path, pattern_idx, track_idx, number):
+def take_name(project_path, pattern_idx, track_idx, number, what=TAKE):
     """« projet_pattern01_piste03_take_001.wav » (pattern, piste et prise
-    comptés à partir de 1)."""
+    comptés à partir de 1) ; what : TAKE, FREEZE (« …_gel_001.wav ») ou
+    RENDER (« …_rendu_001.wav », Phase 9 étape 16d1, § 16a G8)."""
     return (f"{project_stem(project_path)}_pattern{pattern_idx + 1:02d}"
-            f"_piste{track_idx + 1:02d}_take_{number:03d}.wav")
+            f"_piste{track_idx + 1:02d}_{what}_{number:03d}.wav")
 
 
-def next_take(project_path, pattern_idx, track_idx, audio_dir=""):
+def next_take(project_path, pattern_idx, track_idx, audio_dir="", what=TAKE):
     """(chemin absolu, chemin relatif au dossier du .gvp) de la prochaine
-    prise libre de cette piste de ce pattern."""
+    prise libre de cette piste de ce pattern (de ce genre : what)."""
     folder = audios_dir(project_path, audio_dir)
     n = 1
     while os.path.exists(os.path.join(folder, take_name(project_path, pattern_idx,
-                                                       track_idx, n))):
+                                                       track_idx, n, what))):
         n += 1
-    path = os.path.join(folder, take_name(project_path, pattern_idx, track_idx, n))
+    path = os.path.join(folder, take_name(project_path, pattern_idx, track_idx, n, what))
     return path, relative_to_project(project_path, path)
 
 
@@ -75,11 +80,12 @@ def resolve(project_path, rel_path):
     return os.path.join(os.path.dirname(os.path.abspath(project_path)), rel_path)
 
 
-def write_take(path, data, samplerate):
+def write_take(path, data, samplerate, subtype=SUBTYPE):
     """Écrit la prise en WAV 24 bits (dossier créé au besoin) ; data :
-    tableau (trames,) ou (trames, canaux) en float."""
+    tableau (trames,) ou (trames, canaux) en float ; subtype FLOAT_SUBTYPE :
+    float 32 bits (gel et rendu des pistes, 16d1, G8)."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    sf.write(path, data, samplerate, subtype=SUBTYPE)
+    sf.write(path, data, samplerate, subtype=subtype)
     return path
 
 

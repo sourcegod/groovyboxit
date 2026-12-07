@@ -37,6 +37,12 @@
     stems « via le Master » : chaque piste passe seule par sa propre
     chaîne Master (comme Reaper) ; sans : master_fx=None.
 
+    Rendu d'une piste (Phase 9 étape 16d1, § 16a G5-G7) : render_track,
+    la piste seule en régime établi (la longueur du pattern, queues
+    repliées), Mutes, Solos, chaîne Master, volume et pan globaux ignorés ;
+    pré-fader (gel) : la piste à volume 100 et pan 0 (neutral) ; post-fader
+    (stems) : avec son volume et son pan ; mono : moyenne des deux canaux.
+
     Prototype, cible C/C++ (moteur audio) : aucune dépendance à wx ;
     événements à un indice d'échantillon, rendu par blocs dans un tampon
     float32 (frames, 2) par Mixer.mix.
@@ -49,7 +55,7 @@ import math
 import os
 import re
 import itertools
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import soundfile as sf
@@ -115,7 +121,7 @@ class _Session:
 
     def __init__(self, router, samplerate, master_volume, engines_from=None,
                  status_cb=None, ignore=(False, False), tracks=None, master_pan=None,
-                 master_fx=None):
+                 master_fx=None, neutral=()):
         self._tracks   = tracks      # pistes rendues (stems) ; None : toutes
         self._fx       = {}          # piste → description appliquée à sa chaîne
         self._chains   = {}          # piste → effects.Chain, posée sur son bus
@@ -142,12 +148,16 @@ class _Session:
         # des patterns d'un song (_PatternState.apply) ; l'écoute n'est pas
         # touchée
         self.router._render_ignore = tuple(ignore)
+        # Pistes rendues pré-fader (gel, Phase 9 étape 16d1, § 16a G6) :
+        # volume 100 et pan 0 sur la copie, aussi aux frontières d'un song
+        self.router._render_neutral = tuple(neutral)
         # Pan global = balance du mix sur l'étage Master (Phase 9 étape 14b1,
         # § 14a M6), réglée sans rampe ; celui passé au rendu (player.pan),
         # que la grille ajoute au pan des pads et que on_play retire
         pan = router.master_pan if master_pan is None else master_pan
         self.router.set_master_pan(pan, ramp=False)
         _clear_ignored(self.router)
+        _neutral_mix(self.router)
         if engines_from is not None:
             self._adopt_engines(engines_from)
         if self.bank is not None:
@@ -334,6 +344,7 @@ class _PatternState:
         _clear_ignored(router)                       # Mutes / Solos ignorés (15b1)
         router._track_volumes[:]  = p._track_volumes
         router._track_pans[:]     = p._track_pans
+        _neutral_mix(router)                         # pré-fader (16d1)
         router._track_channels[:] = p._track_channels
         router._track_midi_outs[:] = p._track_midi_outs    # 12b1 (rendu : son interne)
         router._track_midi_ins[:]  = p._track_midi_ins
@@ -548,11 +559,20 @@ def _clear_ignored(router):
         router._track_solos[:] = [False] * len(router._track_solos)
 
 
+def _neutral_mix(router):
+    """Volume 100 et pan 0 des pistes rendues pré-fader sur la copie du rendu
+    (router._render_neutral, Phase 9 étape 16d1, § 16a G6)."""
+    for t in getattr(router, "_render_neutral", ()):
+        if 0 <= t < len(router._track_volumes):
+            router._track_volumes[t] = 100
+            router._track_pans[t] = 0
+
+
 def render_pattern(pattern, tempo_map, router, voice_manager, *, end=END_LOOP,
                    master_pan=0, master_volume=1.0, samplerate=Mixer.SAMPLERATE,
                    progress=None, cancelled=None, status_cb=None,
                    window=None, tracks=None, use_mutes=True, use_solos=True,
-                   tape=None, clips_under_way=False, master_fx=None):
+                   tape=None, clips_under_way=False, master_fx=None, neutral=()):
     """Rend le pattern entier (W5) avec les moteurs de router (TrackRouter
     de l'écoute, non modifié). window = (début, fin) en pas : seulement
     cette fenêtre, état des banques poursuivi à début, notes commencées
@@ -565,7 +585,8 @@ def render_pattern(pattern, tempo_map, router, voice_manager, *, end=END_LOOP,
     player) ; voice_manager : volume, pan, durée, mute et solo des pads ;
     master_pan, master_volume (entier 0..200 en %, ou réel en rapport) : pan
     et volume globaux ; master_fx : description de la chaîne Master (14h1),
-    None = sans.
+    None = sans ; neutral : pistes rendues à volume 100 et pan 0 (gel,
+    16d1).
     progress(fraction 0..1) et cancelled() -> bool sont appelés au plus une
     fois par seconde rendue ; status_cb(message) reçoit les messages du
     passage à blanc (patch introuvable…). Retourne un RenderResult non
@@ -587,7 +608,36 @@ def render_pattern(pattern, tempo_map, router, voice_manager, *, end=END_LOOP,
                    end=end, master_pan=master_pan, master_volume=master_volume,
                    samplerate=samplerate, progress=progress, cancelled=cancelled,
                    status_cb=status_cb, ignore=(not use_mutes, not use_solos),
-                   tracks=tracks, master_fx=master_fx)
+                   tracks=tracks, master_fx=master_fx, neutral=neutral)
+
+
+def render_track(pattern, tempo_map, router, voice_manager, track, *, pre_fader=True,
+                 mono=False, samplerate=Mixer.SAMPLERATE, progress=None, cancelled=None,
+                 status_cb=None):
+    """Rendu d'une piste seule (Phase 9 étape 16d1, § 16a G5-G7) : le
+    pattern en régime établi (END_LOOP : la longueur exacte du pattern,
+    queues d'effets repliées au début, le clip boucle sans coupure) ;
+    Mutes et Solos ignorés ; sans chaîne Master, sans volume ni pan
+    globaux, non écrêté. pre_fader (gel) : la piste à volume 100 et pan 0,
+    sa chaîne d'effets comprise ; sinon (stems) : avec son volume et son
+    pan. mono : moyenne des deux canaux, données (n, 1). Le routeur de
+    l'écoute n'est pas modifié. Retourne un RenderResult."""
+    result = render_pattern(pattern, tempo_map, router, voice_manager, end=END_LOOP,
+                            master_pan=0, master_volume=1.0, samplerate=samplerate,
+                            progress=progress, cancelled=cancelled, status_cb=status_cb,
+                            tracks=[track], use_mutes=False, use_solos=False,
+                            master_fx=None, neutral=(track,) if pre_fader else ())
+    if mono:
+        result = replace(result, data=mono_data(result.data))
+    return result
+
+
+def mono_data(data):
+    """Moyenne des canaux (G7) : tableau (n, 1) float32."""
+    data = np.asarray(data, dtype=np.float32)
+    if data.ndim == 1:
+        return data.reshape(-1, 1)
+    return np.ascontiguousarray(data.mean(axis=1, keepdims=True, dtype=np.float32))
 
 
 def render_song(segments, router, voice_manager, *, end=END_TAIL,
@@ -636,18 +686,19 @@ def render_song(segments, router, voice_manager, *, end=END_TAIL,
 
 def _render(router, start, timeline, length, *, end, master_pan, master_volume,
             samplerate, progress, cancelled, status_cb, ignore=(False, False),
-            tracks=None, master_fx=None):
+            tracks=None, master_fx=None, neutral=()):
     """Passage à blanc, puis passage simple + résonance (END_TAIL, et
     mesure de T), puis au besoin les passages du régime établi (END_LOOP,
     W2). start(routeur) prépare chaque copie du routeur ; timeline :
     [(échantillon, élément)], voir _Session.push."""
     dry = _Session(router, samplerate, master_volume, status_cb=status_cb, ignore=ignore,
-                   master_pan=master_pan)
+                   master_pan=master_pan, neutral=neutral)
     try:
         _dry_pass(dry, lambda: start(dry.router), timeline, master_pan)
         # Passage simple + résonance : fichier END_TAIL, mesure de T (W2)
         single = _Session(router, samplerate, master_volume, engines_from=dry, ignore=ignore,
-                          tracks=tracks, master_pan=master_pan, master_fx=master_fx)
+                          tracks=tracks, master_pan=master_pan, master_fx=master_fx,
+                          neutral=neutral)
         try:
             span = 1.0 / 3.0 if end == END_LOOP else 1.0
             data, tail, cut = _run(single, lambda: start(single.router), timeline,
@@ -661,7 +712,7 @@ def _render(router, start, timeline, length, *, end, master_pan, master_volume,
             passes = 1 + max(1, math.ceil(tail / length))
             loop = _Session(router, samplerate, master_volume, engines_from=dry,
                             ignore=ignore, tracks=tracks, master_pan=master_pan,
-                            master_fx=master_fx)
+                            master_fx=master_fx, neutral=neutral)
             try:
                 data, _, _ = _run(loop, lambda: start(loop.router), timeline,
                                   master_pan, length, passes, False, progress, cancelled,

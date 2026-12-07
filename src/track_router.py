@@ -202,6 +202,9 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
         # des EFFETS, comme Reaper (16b1, § 16a G1) : True = « Effets
         # Pré-Fader », False = « Effets Post-Fader ».
         self._track_post_fader = [self.DEFAULT_POST_FADER] * self.NUM_TRACKS
+        # Contenu mis de côté des pistes gelées (Phase 9 étape 16d1, § 16a
+        # G10) : None = non gelée ; recopié du pattern, comme les effets
+        self._track_frozen     = [None] * self.NUM_TRACKS
         self._init_audio_clips()          # lecture des clips audio (14d1)
         self._init_live_mix()             # volume et pan en temps réel (18b1)
 
@@ -240,13 +243,15 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
                                      lambda t: self.DEFAULT_POST_FADER)
         self._track_midi_outs = fit(self._track_midi_outs, lambda t: "")
         self._track_midi_ins  = fit(self._track_midi_ins, lambda t: "")
+        self._track_frozen    = fit(self._track_frozen, lambda t: None)    # 16d1
         self.num_tracks = n
 
     # Listes par piste du routeur (Phase 9 étape 15b1, § 15a D11)
     TRACK_LISTS = ("_track_slots", "_track_mutes", "_track_solos", "_track_volumes",
                    "_track_pans", "_track_channels", "_track_cur_channels",
                    "_track_kinds", "_track_audio_ins", "_track_effects",
-                   "_track_post_fader", "_track_midi_outs", "_track_midi_ins")
+                   "_track_post_fader", "_track_midi_outs", "_track_midi_ins",
+                   "_track_frozen")
 
     def _new_track_value(self, name, kind):
         """Valeur d'une piste ajoutée pour la liste name (§ 15a D5 : canal 1,
@@ -301,6 +306,26 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
         self.num_tracks -= len(gone)
         return gone
 
+    def is_frozen(self, track):
+        """Vrai si la piste est gelée (Phase 9 étape 16d1, § 16a G10)."""
+        return 0 <= track < len(self._track_frozen) and self._track_frozen[track] is not None
+
+    def set_track_values(self, track, values):
+        """Réglages d'une piste gelée ou dégelée (Phase 9 étape 16d1, § 16a
+        G10, G12), par nom de liste (Pattern.track_values) : ce qu'elle
+        jouait est coupé d'abord (notes, clips, voix suivies) ; seules les
+        listes du routeur sont prises ; le canal joué suit le canal de la
+        piste. Une valeur par piste remplacée à sa place."""
+        if not 0 <= track < self.num_tracks:
+            return
+        self.cut_track_notes(track)
+        self.forget_track_voices(track)
+        for name, value in values.items():
+            if name in self.TRACK_LISTS and name != "_track_cur_channels":
+                getattr(self, name)[track] = value
+        if "_track_channels" in values:
+            self._track_cur_channels[track] = values["_track_channels"]
+
     def render_copy(self, driver, bank_engine=None, schedule=None, status_cb=None,
                     sfz_engine=None):
         """Copie du routeur pour le rendu hors temps réel de l'export WAV
@@ -338,6 +363,7 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
         r._track_audio_ins    = list(self._track_audio_ins)
         r._track_effects      = track_effects.copy_list(self._track_effects)   # 11d1
         r._track_post_fader   = list(self._track_post_fader)                  # 13d1
+        r._track_frozen       = list(self._track_frozen)                      # 16d1
         r._track_midi_outs    = list(self._track_midi_outs)
         r._track_midi_ins     = list(self._track_midi_ins)
         r.audio_resolver      = self.audio_resolver
