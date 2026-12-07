@@ -17,6 +17,55 @@ Rubriques :
 
 # Phase 9 — Interface
 
+## Phase 9 étape 14 — Piste Master
+
+2026-12-07 · tag `Phase_9_Etape_14_Piste_Master_Complet`
+
+### Ajouté
+- **Piste Master** (comme Reaper) : Affichage > « Afficher la piste
+  Master » (case à cocher, Ctrl+F8) ajoute une ligne après la dernière
+  piste, « Master - Volume 100 - Pan 0 », avec « [Effets] » et
+  « [Bypass] ». Elle ne joue rien : c'est la somme des pistes. Sur sa
+  ligne, Alt+flèches, Shift+Retour arrière et les menus Mixer règlent le
+  volume et le pan globaux ; Ctrl+Shift+F, Ctrl+F, F9, Ctrl+F9 et le menu
+  Effets règlent sa chaîne d'effets, entendue sur tout le mix, avant le
+  volume global ; les touches propres aux pistes donnent un bip
+  « Master : sans objet ». Les pads et le contrôleur jouent toujours sur
+  la piste courante. Une Master par projet, enregistrée dans le `.gvp` ;
+  sa chaîne revient avec Ctrl+Z.
+- **Export via le Master** : le mix exporté (pattern, song, sélection,
+  boucle) passe par la chaîne Master, échos de la fin compris. Case
+  « Pistes séparées via le Master » du dialogue « Exporter en audio »
+  (cochée par défaut, gardée pour la session) : chaque piste séparée
+  passe par sa propre copie de la chaîne, ou sans elle.
+- **Nombre de pistes variable, 16 à 99** : un nombre par projet, celui
+  du pattern qui en a le plus (les autres complétés) ; un projet ou un
+  fichier qui en aurait plus s'ouvre avec les 99 premières, le reste est
+  annoncé.
+
+### Modifié
+- **Pan global = balance du mix** (comme Reaper) : il s'applique au mix
+  entier, après la chaîne Master, et non plus à chaque voix. Bips, sons
+  de test et métronome n'y passent pas.
+- **Pistes séparées seules** : la boîte du fichier demande le nom du
+  dossier des pistes, sans « .wav ».
+
+### Corrigé
+- **Source « Boucle » de l'export** : une boucle sur tout le pattern
+  (posée par Ctrl+Shift+L de 1:1:1 à la fin) était prise pour « aucune
+  boucle posée ».
+- **Export depuis la fenêtre Songs** : à la fin, le focus revient dans
+  la fenêtre Songs, là où il était.
+
+### Technique
+- Étage Master du Mixer (`set_master_chain`, `set_master_pan`) : mix →
+  chaîne Master → balance → volume global → limiteur ; `src/ui/mw_master.py`
+  (`MasterTrackMixin`), cible d'effets `track_effects.MASTER` ;
+  `Pattern.MIN_TRACKS` / `MAX_TRACKS`, `TrackRouter.set_num_tracks` ;
+  clé `master` du `.gvp` ; `master_fx` des rendus ; nouveaux
+  `tests/test_master_stage.py`, `test_variable_tracks.py`,
+  `test_master_track.py`, `test_master_export.py` ; 5981 + 268 + 28 tests.
+
 ## Phase 9 étape 13 — Volume Pré-Fader / Post-Fader
 
 2026-12-06 · tag `Phase_9_Etape_13_Pre_Post_Fader_Complet`
