@@ -20214,3 +20214,18 @@ doivent vider la [sélection], si on change de projet ». `_new_project`
 `_load_project` (seulement si le fichier est lu : une erreur de lecture
 garde tout) appellent `TrackEditor.clear_selection()`, à côté de la sortie
 du mode exclusif ; la liste des pistes est refaite ensuite. Tests en 15e3.
+
+### Phase 9 étape 15e3 — Tests de l'avenant 15e2
+
+`tests/test_add_tracks_window.py` : 6 tests de plus (51) — Ctrl+N et
+Ctrl+O vident la sélection ; Annuler à la question d'enregistrement et un
+fichier illisible la gardent ; Non (sans enregistrer) la vide ; Suppr
+après Ctrl+N ne supprime que la piste courante. Mutations : retirer l'un
+ou l'autre appel à `clear_selection` fait échouer les tests (2 sur 2).
+
+**Écart (15e2)** : le commit 15e2 a été fait après le niveau Basique
+seul, sans le niveau Avancé que demande la règle : il laisse 18 tests
+rouges que son titre ne dit pas. Ce sont des fenêtres factices sans
+`_track_editor` (`test_kit_channel_migration`, `test_load_project_cache`,
+`test_master_mix`, et par lui `test_undo_clean_point`). Corrigé en 15e3 :
+ces fenêtres reçoivent un vrai `TrackEditor`.

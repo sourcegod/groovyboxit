@@ -28,6 +28,7 @@ from pattern import Pattern
 from song import Song
 from rack import Rack
 from undo_manager import UndoManager
+from track_editor import TrackEditor
 from player.drum_player import DrumPlayer
 from ui.mw_project import ProjectMixin
 from ui.main_window import MainWindow
@@ -73,6 +74,7 @@ class _Win(ProjectMixin):
         self._pan_ctrl        = _Spin(self._player.pan)
         self._master_defaults = defaults
         self._undo            = UndoManager()  # neuf = non modifié (Phase 7 étape 16d1)
+        self._track_editor = TrackEditor()   # Ctrl+N / Ctrl+O vident sa sélection (15e2)
         self._take            = None
         self._note_repeat     = False          # lu par _handle_chars avant +/-
         self._pattern_cache       = [None] * len(self._pattern_list)

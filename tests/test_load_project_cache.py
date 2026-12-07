@@ -17,6 +17,7 @@ from pattern import Pattern
 from rack import Rack
 from project_manager import ProjectManager
 from undo_manager import UndoManager
+from track_editor import TrackEditor
 from test_kit_channel_migration import _FakeProjectWindow
 
 
@@ -30,6 +31,7 @@ class _Window(_FakeProjectWindow):
         self._cur_pattern_idx     = 0
         self._cur_song_idx        = 0
         self._undo                = UndoManager()
+        self._track_editor = TrackEditor()   # Ctrl+N / Ctrl+O vident sa sélection (15e2)
         self._pattern_cache       = [None] * len(self._pattern_list)
         self._pattern_cache_dirty = set(range(len(self._pattern_list)))
     def _flush_pattern_to_store(self, pat): pass

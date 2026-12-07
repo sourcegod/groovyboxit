@@ -20,7 +20,10 @@
     - état de la fenêtre : Mute / Solo d'avant le mode exclusif décalés et
       mode réappliqué, monitoring F8 fermé, chaînes d'effets des pistes
       déplacées oubliées, bus des pistes disparues retirés du pilote ;
-    - projet : nombre de pistes enregistré et relu.
+    - projet : nombre de pistes enregistré et relu ;
+    - changement de projet (Phase 9 étape 15e3, tests de 15e2) : Ctrl+N et
+      Ctrl+O vident la sélection de pistes ; Annuler à la question
+      d'enregistrement et un fichier illisible la gardent.
     Date: Mon, 07/12/2026
     Author: Coolbrother
 """
@@ -105,7 +108,7 @@ def win(_main_window, monkeypatch):
     w._new_project()
     w._init_track_count()
     w._player._cur_track = 0
-    w._track_editor.clear_selection()       # Ctrl+N ne vide pas la sélection
+    w._track_editor.clear_selection()       # Ctrl+N la vide depuis 15e2 ; ceinture
     yield w
     w._player.recording = False
     w._exclusive = w._exclusive_saved = None
@@ -610,3 +613,84 @@ def test_track_count_saved_and_reopened(win, tmp_path):
     win._load_project()
     assert _aligned(win) == 18
     assert win._router._track_kinds[1:3] == ["audio", "audio"]
+
+
+# ---------------------------------------------------------------------------
+# Changement de projet : sélection vidée (Phase 9 étape 15e3, tests de 15e2)
+# ---------------------------------------------------------------------------
+
+class FakeSaveConfirm:
+    answer = wx.ID_CANCEL
+
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def ShowModal(self):
+        return FakeSaveConfirm.answer
+
+    def Destroy(self):
+        pass
+
+
+def _select(win, tracks):
+    win._track_editor._sel_tracks = set(tracks)
+    win._refresh_track_list()
+
+
+def test_ctrl_n_clears_track_selection(win):
+    _select(win, {2, 5})
+    win._project_modified = False
+    win._new_project()
+    assert win._track_editor._sel_tracks == set()
+
+
+def test_ctrl_n_cancelled_keeps_selection(win, monkeypatch):
+    import ui.dialogs
+    monkeypatch.setattr(ui.dialogs, "SaveConfirmDialog", FakeSaveConfirm)
+    FakeSaveConfirm.answer = wx.ID_CANCEL
+    _select(win, {2, 5})
+    win._project_modified = True
+    win._new_project()
+    assert win._track_editor._sel_tracks == {2, 5}
+    win._project_modified = False
+
+
+def test_ctrl_n_after_no_save_clears_selection(win, monkeypatch):
+    import ui.dialogs
+    monkeypatch.setattr(ui.dialogs, "SaveConfirmDialog", FakeSaveConfirm)
+    FakeSaveConfirm.answer = wx.ID_NO
+    _select(win, {1})
+    win._project_modified = True
+    win._new_project()
+    assert win._track_editor._sel_tracks == set()
+
+
+def test_ctrl_o_clears_track_selection(win, tmp_path):
+    path = str(tmp_path / "autre.gvp")
+    win._project_path = path
+    win._save_project()
+    _select(win, {0, 3, 7})
+    win._project_path = path
+    win._load_project()
+    assert win._track_editor._sel_tracks == set()
+
+
+def test_ctrl_o_unreadable_file_keeps_selection(win, tmp_path):
+    path = tmp_path / "abime.gvp"
+    path.write_text("{ pas du json", encoding="utf-8")
+    _select(win, {4, 6})
+    win._project_path = str(path)
+    win._load_project()
+    assert win.statuses[-1].startswith("ERREUR chargement")
+    assert win._track_editor._sel_tracks == {4, 6}
+
+
+def test_suppr_after_ctrl_n_removes_only_current(win, monkeypatch):
+    """Le cas de 15e1 : une sélection d'un autre projet ne doit plus servir."""
+    _select(win, {0, 7})
+    win._project_modified = False
+    win._new_project()
+    win._player._cur_track = 3
+    _key(win, monkeypatch, wx.WXK_DELETE)
+    assert win._router.num_tracks == 15
+    assert win._undo.last_entry().title == "Suppression de la piste 4"
