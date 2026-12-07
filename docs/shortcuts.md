@@ -38,7 +38,9 @@ Alt+Shift+E      Exporter en fichier MIDI (.mid), dossier EXPORTS : choix d'abor
 Alt+Shift+W      Exporter en audio (.wav) : un dialogue, puis le nom du fichier.
                  Dialogue : Source (Pattern courant, Song courant, Sélection,
                  Boucle — les points de boucle du pattern, un passage, sans
-                 rien régler ; bip « Aucune boucle posée » sinon —,
+                 rien régler ; boucle active sans points : le pattern entier ;
+                 bip « Aucune boucle posée » si la boucle est désactivée et
+                 sans points —,
                  Presse-papier ; ouvert sur la dernière utilisée) ;
                  « Exporter les pistes sélectionnées » (sinon toutes les pistes ;
                  pistes sélectionnées ou piste courante, appliquées à chaque pattern
@@ -49,7 +51,12 @@ Alt+Shift+W      Exporter en audio (.wav) : un dialogue, puis le nom du fichier.
                  préremplis par les limiteurs, source Sélection seulement) ; fin
                  (boucle exacte ou + résonance) ; format 16, 24 ou 32 bits
                  flottant ; sortie : mix, pistes séparées ou mix + pistes, les
-                 pistes dans un sous-dossier du nom du fichier ; Normaliser :
+                 pistes dans un sous-dossier du nom du fichier (pistes
+                 séparées seules : on donne le nom du dossier) ; « Pistes
+                 séparées via le Master » (cochée par défaut, active avec les
+                 pistes séparées) : chaque piste passe seule par la chaîne
+                 d'effets du Master, comme dans Reaper ; décochée : pistes
+                 sans elle (le mix passe toujours par la chaîne Master) ; Normaliser :
                  mesure Crête, RMS ou LUFS-I, niveau visé de -24 à 0 dB ; limiteur
                  à -0,3 dBFS toujours actif. Choix gardés pour la session.
                  Presse-papier = celui des pistes (éditeur MIDI : celui des notes)

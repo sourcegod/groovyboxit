@@ -338,6 +338,8 @@ SR = 44100
 
 class _AudioSongWindow(_SongWindow):
     """_SongWindow avec ce que l'export audio lit du player."""
+    from ui.mw_limiters import LimitersMixin        # libellé de la source Boucle (14h1)
+    _lim_bbt, _lim_end_bbt = LimitersMixin._lim_bbt, LimitersMixin._lim_end_bbt
 
     def __init__(self, exports_dir, playing=False, **kw):
         super().__init__(exports_dir, **kw)

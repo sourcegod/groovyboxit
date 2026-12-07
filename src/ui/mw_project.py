@@ -17,6 +17,7 @@ from midi.midi_import import import_pattern
 from audio import audio_export
 from audio import audio_takes
 import record_modes
+import track_effects
 from ui import ui_beep
 from devices import audio_device as audio_devices
 from .dialogs import AudioExportDialog, ExportTargetDialog, \
@@ -436,6 +437,7 @@ class ProjectMixin:
     _audio_sel_only       = False
     _audio_use_mutes      = True
     _audio_use_solos      = True
+    _audio_stems_master   = True      # pistes séparées via le Master (14h1, M7)
 
     def _audio_source_labels(self, song_idx):
         """Libellés des sources : « Pattern courant (Pat_01 Intro) »… ; song
@@ -458,9 +460,12 @@ class ProjectMixin:
     def _loop_export_window(self):
         """(premier pas, dernier pas) des points de boucle du pattern courant
         (Phase 9 étape 13d3, source Boucle de l'export audio), fin de boucle
-        exclue comme à l'écoute ; None si aucun point de boucle n'est posé."""
+        exclue comme à l'écoute ; None si aucun point de boucle n'est posé et
+        que la boucle est désactivée. Boucle active sans points de boucle
+        (une boucle sur tout le pattern, que Ctrl+Shift+L range sans points) :
+        le pattern entier (Phase 9 étape 14h1, essai de l'utilisateur)."""
         pat = self._player._pattern
-        if pat._loop_start is None and pat._loop_end is None:
+        if pat._loop_start is None and pat._loop_end is None and not pat._looping:
             return None
         win = LoopManager().compute_window(pat)
         return win.lp_start, win.lp_end
@@ -475,6 +480,9 @@ class ProjectMixin:
         status = status or self._show_status
         if not self._audio_export_ready(status):
             return
+        # widget qui a le focus avant les dialogues : il le retrouvera à la
+        # fin du rendu (Phase 9 étape 14h1, essai : fenêtre Songs restée derrière)
+        focus_before = wx.Window.FindFocus()
         song_idx = getattr(self, "_cur_song_idx", 0) if song_idx is None else song_idx
         player, te = self._player, self._track_editor
         pat = player._pattern
@@ -488,7 +496,8 @@ class ProjectMixin:
             selected_tracks=self._audio_sel_only, use_mutes=self._audio_use_mutes,
             use_solos=self._audio_use_solos, num_bars=pat._num_bars,
             num_beats=pat._num_beats, num_steps=pat._num_steps,
-            lim_left=te._lim_left, lim_right=te._lim_right)
+            lim_left=te._lim_left, lim_right=te._lim_right,
+            stems_via_master=self._audio_stems_master)
         ok = dlg.ShowModal() == wx.ID_OK
         source  = dlg.get_source_idx()
         opts    = (dlg.get_end_idx(), dlg.get_format_idx(), dlg.get_normalize(),
@@ -496,6 +505,7 @@ class ProjectMixin:
         output  = dlg.get_output_idx()
         only    = dlg.get_selected_tracks()
         mutes, solos = dlg.get_use_mutes(), dlg.get_use_solos()
+        stems_master = dlg.get_stems_via_master()
         window  = dlg.get_window()
         dlg.Destroy()
         if not ok:
@@ -506,7 +516,12 @@ class ProjectMixin:
         if job is None:
             return
         job["use_mutes"], job["use_solos"] = mutes, solos
-        path = self._ask_audio_export_path(parent, title, filename)
+        job["stems_via_master"] = stems_master
+        job["refocus"] = focus_before
+        folder = output == self.OUTPUT_STEMS                 # pistes seules : un dossier (14h1)
+        if folder:
+            title = title.replace(" en WAV…", " : nom du dossier des pistes…")
+        path = self._ask_audio_export_path(parent, title, filename, folder=folder)
         if not path:
             status("Export audio annulé")
             return
@@ -516,6 +531,7 @@ class ProjectMixin:
         self._audio_src = source
         self._audio_sel_only, self._audio_use_mutes, self._audio_use_solos = only, mutes, solos
         self._audio_export_output = output
+        self._audio_stems_master = stems_master
         self._audio_export_opts = opts if source != AudioExportDialog.SOURCE_SONG else \
             (self._audio_export_opts[0],) + tuple(opts[1:])
         if "song_idx" in job:                                # song : segments maintenant
@@ -572,19 +588,24 @@ class ProjectMixin:
                    tracks=tracks, label=label, verb="exporté")
         return job, "Exporter le pattern en WAV…", self._midi_export_filename(".wav")
 
-    def _ask_audio_export_path(self, parent, title, filename):
+    def _ask_audio_export_path(self, parent, title, filename, folder=False):
         """Dialogue du nom du fichier .wav (après les paramètres, 15b1) :
         dossier = le dernier choisi dans la session, sinon EXPORTS. "" si
-        Annuler."""
+        Annuler. folder (sortie « Pistes séparées » seule, Phase 9 étape
+        14h1, essai de l'utilisateur) : nom du dossier des pistes, proposé
+        sans .wav ; le chemin rendu garde .wav (stem_folder l'enlève)."""
         start = self._audio_export_dir or self._exports_dir
         if start == self._exports_dir:
             try:
                 os.makedirs(self._exports_dir, exist_ok=True)
             except OSError:
                 pass   # le dialog s'ouvrira ailleurs ; l'écriture dira l'erreur
+        if folder:
+            filename = os.path.splitext(filename)[0]
         fdlg = wx.FileDialog(parent or self, title, defaultDir=start, defaultFile=filename,
-                             wildcard="Fichiers WAV (*.wav)|*.wav",
-                             style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT)
+                             wildcard="Tous les fichiers (*)|*" if folder
+                             else "Fichiers WAV (*.wav)|*.wav",
+                             style=wx.FD_SAVE | (0 if folder else wx.FD_OVERWRITE_PROMPT))
         result = fdlg.ShowModal()
         path   = fdlg.GetPath() if result == wx.ID_OK else ""
         fdlg.Destroy()
@@ -670,7 +691,11 @@ class ProjectMixin:
             voice_manager=player.voice_manager, end=self._AUDIO_ENDS[end_idx],
             master_pan=player.pan, master_volume=player.volume,
             use_mutes=job.get("use_mutes", True), use_solos=job.get("use_solos", True),
+            # chaîne Master (Phase 9 étape 14h1, § 14a M7) : copie de la
+            # description, prise dans le fil de l'UI
+            master_fx=track_effects.normalize(getattr(self, "_master_fx", None)),
         )
+        stems_master = job.get("stems_via_master", True)
         if "segments" in job:                       # song (2j1)
             render = audio_export.render_song
             params["segments"] = job["segments"]
@@ -716,6 +741,8 @@ class ProjectMixin:
                     stems_written = 0
                     for k, t in enumerate(stem_tracks, start=1):
                         one = dict(params, tracks={t})
+                        if not stems_master:            # pistes sans la chaîne Master
+                            one["master_fx"] = None
                         stem = render(**one, progress=progress(k), status_cb=lambda m: None)
                         if audio_export.is_silent(stem):
                             continue
@@ -734,7 +761,8 @@ class ProjectMixin:
             wx.CallAfter(say, self._audio_export_report(
                 label, path, res, end_idx, format_idx, gain_db, limit_db, notes, norm,
                 verb, unit=unit, detail=detail, stems=stems_info))
-            wx.CallAfter(self._reader_refocus, getattr(status, "__self__", None))
+            wx.CallAfter(self._reader_refocus, getattr(status, "__self__", None),
+                         job.get("refocus"))
 
         status("Export audio : 0 %")
         self._audio_export_thread = threading.Thread(target=run, daemon=True)
@@ -742,23 +770,29 @@ class ProjectMixin:
 
     REFOCUS_DELAY_MS = 200
 
-    def _reader_refocus(self, window=None):
+    def _reader_refocus(self, window=None, before=None):
         """Fin d'une tâche longue (Phase 9 étape 4d2, essai de l'export audio :
         Orca restait sur le dernier pourcentage de la barre d'état et ne
         voyait plus la fenêtre) : le focus est rendu, en différé, au widget
         qui l'a — d'abord à la fenêtre, puis au widget, pour qu'Orca
-        l'annonce de nouveau (astuce du retour du focus, 1d1)."""
+        l'annonce de nouveau (astuce du retour du focus, 1d1). before : widget
+        qui avait le focus avant les dialogues de la tâche (Phase 9 étape
+        14h1, essai : après la boîte du nom de fichier, le focus était passé
+        à la fenêtre principale, et la fenêtre Songs restait derrière) ; pris
+        s'il appartient encore à window."""
         if not wx.IsMainThread():         # CallAfter rendu synchrone par un test
             return
         window = window if isinstance(window, wx.TopLevelWindow) else self
         focused = wx.Window.FindFocus()
+        if before and before.GetTopLevelParent() is window:
+            focused = before
 
         def go():
             if not window or window.IsBeingDeleted():
                 return
             window.Raise()
+            window.SetFocus()                  # la fenêtre d'abord, même sans widget
             if focused and focused.GetTopLevelParent() is window:
-                window.SetFocus()
                 wx.CallAfter(lambda: focused and focused.SetFocus())
         wx.CallLater(self.REFOCUS_DELAY_MS, go)
 

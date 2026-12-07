@@ -518,14 +518,29 @@ def loop_win(monkeypatch):
 
 
 def test_loop_source_without_loop_points(loop_win):
+    """Boucle désactivée et sans points : aucune boucle (Phase 9 étape 14h1 :
+    boucle active sans points = le pattern entier)."""
     from ui.dialogs import AudioExportDialog as D
     statuses = []
+    loop_win._player._pattern._looping = False
     assert loop_win._loop_export_window() is None
     assert loop_win._audio_source_labels(0)[D.SOURCE_LOOP] == "Boucle (aucune boucle posée)"
     job, title, name = loop_win._audio_export_job(D.SOURCE_LOOP, False, None, False, 0,
                                                   statuses.append)
     assert job is None and loop_win.beeps == 1
     assert statuses == ["Aucune boucle posée — Ctrl+L, Shift+L ou Ctrl+Shift+L pour la poser"]
+
+
+def test_loop_source_active_without_points_is_the_whole_pattern(loop_win):
+    """Boucle active sur tout le pattern (Ctrl+Shift+L la range sans points :
+    essai de 14h1) : la source Boucle exporte le pattern entier."""
+    from ui.dialogs import AudioExportDialog as D
+    pat = loop_win._player._pattern
+    pat._looping, pat._loop_start, pat._loop_end = True, None, None
+    assert loop_win._loop_export_window() == (0, 63)
+    assert loop_win._audio_source_labels(0)[D.SOURCE_LOOP] == "Boucle (1:1:1 à 5:1:1)"
+    job, *_ = loop_win._audio_export_job(D.SOURCE_LOOP, False, None, False, 0, lambda m: None)
+    assert job["window"] == (0, 64) and loop_win.beeps == 0
 
 
 @pytest.mark.parametrize("start, end, window, label", [

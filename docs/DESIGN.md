@@ -19888,3 +19888,33 @@ piste, quel qu'en soit le nombre.
   dernière ligne de la liste pour la dernière piste ; sa fenêtre ouvre le
   vrai project_01.gvp, enregistré par l'utilisateur avec la Master
   affichée à l'essai de 14f1 : compte désormais `router.num_tracks`.
+
+### Notes de réalisation 14h1
+
+- Export (M7) : `render_pattern` / `render_song` / `_render` / `_Session`
+  reçoivent `master_fx` (description de la chaîne Master) ; la session en
+  fait une chaîne neuve, chargée sans fondu d'entrée (`Chain.load`, comme
+  les pistes : trouvé à la vérification, l'effet manquait au premier
+  instant), posée sur l'étage Master de son Mixer ; aucune sans effet
+  entendu (rendu identique) ; échos comptés dans la résonance
+  (`fx_memory`) ; fermée avec la session.
+- Dialogue « Exporter en audio » : case « Pistes séparées via le Master »
+  après la Sortie (cochée par défaut, active avec les pistes séparées,
+  gardée pour la session) ; décochée : `master_fx=None` pour chaque piste.
+- Préécoute des traitements audio : sans la chaîne Master (hors de cette
+  étape).
+- Essai de l'utilisateur, trois remarques traitées dans la même étape :
+  - Source Boucle « aucune boucle posée » avec une boucle sur tout le
+    pattern (Ctrl+Shift+L la range sans points, défaut de 13d3) : boucle
+    active sans points = le pattern entier ; « aucune boucle » seulement
+    boucle désactivée et sans points ;
+  - pistes séparées seules : la boîte demande un nom de dossier (sans
+    .wav, sans filtre .wav, sans question d'écrasement) ;
+  - export depuis la fenêtre Songs : la fenêtre restait derrière ; le
+    widget qui avait le focus avant les dialogues le retrouve à la fin
+    (`_reader_refocus(window, before)`, fenêtre activée d'abord).
+- Tests touchés : faux dialogue et ordre de tabulation
+  (test_audio_export_ui), libellé de la source Boucle (faux de
+  test_audio_export_ui, test_song_export_ui), cas sans points
+  (test_post_fader, un test ajouté).
+- Second essai de l'utilisateur : concluant.

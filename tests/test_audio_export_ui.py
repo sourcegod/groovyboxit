@@ -83,6 +83,11 @@ class _Router:
 
 
 class _Window(ProjectMixin):
+    # positions des libellés de la source Boucle (pattern neuf : boucle
+    # active sur tout le pattern depuis la Phase 9 étape 14h1)
+    from ui.mw_limiters import LimitersMixin
+    _lim_bbt, _lim_end_bbt = LimitersMixin._lim_bbt, LimitersMixin._lim_end_bbt
+
     def __init__(self, exports_dir, playing=False):
         self._player = _Player(playing)
         self._router = _Router()
@@ -107,7 +112,7 @@ class Dialogs:
 
     def __init__(self, file_ok=True, path="/tmp/x/out", opts_ok=True,
                  opts=(1, 2, True, 1, -10), source=None, window=(16, 31),
-                 output=0, only=False, mutes=True, solos=True):
+                 output=0, only=False, mutes=True, solos=True, stems_master=True):
         self.order, self.file_kw, self.opts_args = [], {}, None
         d = self
 
@@ -137,6 +142,7 @@ class Dialogs:
             def get_measure_idx(self): return opts[3]
             def get_level_db(self):    return opts[4]
             def get_output_idx(self):  return output          # Sortie (2l1)
+            def get_stems_via_master(self): return stems_master   # Phase 9 étape 14h1
             def Destroy(self): pass
 
         self.FileDlg, self.OptsDlg = FileDlg, OptsDlg
@@ -466,14 +472,16 @@ def test_dialog_source_first_with_focus():
 
 def test_dialog_tab_order():
     """Ordre de création : Source, les trois cases, début, fin de la sélection,
-    Fin, Format, Sortie, Normaliser, Mesure, Niveau, boutons ; libellés
-    créés avant leur champ."""
+    Fin, Format, Sortie, « Pistes séparées via le Master » (Phase 9 étape
+    14h1), Normaliser, Mesure, Niveau, boutons ; libellés créés avant leur
+    champ."""
     dlg = _dialog()
     try:
         focusable = [c for c in dlg.GetChildren() if not isinstance(c, wx.StaticText)]
-        assert focusable[:12] == [dlg._source_lb, dlg._tracks_cb, dlg._mutes_cb, dlg._solos_cb,
+        assert focusable[:13] == [dlg._source_lb, dlg._tracks_cb, dlg._mutes_cb, dlg._solos_cb,
                                   dlg._left, dlg._right, dlg._end_lb, dlg._format_lb,
-                                  dlg._output_lb, dlg._normalize_cb, dlg._measure_lb, dlg._level]
+                                  dlg._output_lb, dlg._stems_master_cb, dlg._normalize_cb,
+                                  dlg._measure_lb, dlg._level]
         children = list(dlg.GetChildren())
         for field, label in ((dlg._left, "Début de la sélection"),
                              (dlg._right, "Fin de la sélection"), (dlg._level, "Niveau visé")):
@@ -694,7 +702,8 @@ def test_dialog_receives_the_sources_and_the_session_choices(tmp_path, env):
     kw = d.opts_args[2]
     assert kw["source_labels"] == ["Pattern courant (Pat_02 Intro A)",
                                    "Song courant (Song_01 Fin, vide)", "Sélection",
-                                   "Boucle (aucune boucle posée)", "Presse-papier"]
+                                   "Boucle (1:1:1 à 5:1:1)",     # boucle active, sans points (14h1)
+                                   "Presse-papier"]
     assert (kw["selected_tracks"], kw["use_mutes"], kw["use_solos"]) == (False, True, True)
     d2 = env.install(Dialogs(file_ok=False))
     win._export_audio()

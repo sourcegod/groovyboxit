@@ -364,7 +364,8 @@ class AudioExportDialog(wx.Dialog):
     « Exporter les pistes sélectionnées » (grisée pour le presse-papier) ;
     « Tenir compte des Mutes », « Tenir compte des Solos » ; Début et Fin de
     la sélection en mesure:temps:pas (source Sélection seulement) ; puis
-    Fin, Format, Sortie, Normaliser, Mesure, Niveau.
+    Fin, Format, Sortie, « Pistes séparées via le Master » (Phase 9 étape
+    14h1, active avec les pistes séparées), Normaliser, Mesure, Niveau.
     Listes navigables au lecteur d'écran, chaque choix préfixé de son champ
     ; Entrée sur une liste valide (GTK : EVT_LISTBOX_DCLICK) ; libellés
     créés avant leur champ (lus par Orca). Ok valide la sélection : champs
@@ -383,7 +384,8 @@ class AudioExportDialog(wx.Dialog):
                  measure_idx=2, level_db=-14, level_min=-24, level_max=0,
                  output_idx=0, source_idx=0, source_labels=None,
                  selected_tracks=False, use_mutes=True, use_solos=True,
-                 num_bars=1, num_beats=4, num_steps=16, lim_left=None, lim_right=None):
+                 num_bars=1, num_beats=4, num_steps=16, lim_left=None, lim_right=None,
+                 stems_via_master=True):
         super().__init__(parent, title="Exporter en audio")
         names = source_labels or self.SOURCE_UNITS
         total = num_bars * num_steps
@@ -414,6 +416,9 @@ class AudioExportDialog(wx.Dialog):
         self._format_lb.SetSelection(max(0, min(format_idx, len(self.FORMAT_LABELS) - 1)))
         self._output_lb = wx.ListBox(self, choices=self.OUTPUT_LABELS, style=wx.LB_SINGLE)
         self._output_lb.SetSelection(max(0, min(output_idx, len(self.OUTPUT_LABELS) - 1)))
+        # Pistes séparées par la chaîne Master (Phase 9 étape 14h1, § 14a M7)
+        self._stems_master_cb = wx.CheckBox(self, label="Pistes séparées via le Master")
+        self._stems_master_cb.SetValue(bool(stems_via_master))
         self._normalize_cb = wx.CheckBox(self, label="Normaliser")
         self._normalize_cb.SetValue(normalize)
         self._measure_lb = wx.ListBox(self, choices=self.MEASURE_LABELS, style=wx.LB_SINGLE)
@@ -426,6 +431,7 @@ class AudioExportDialog(wx.Dialog):
                    self._measure_lb):
             lb.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self._on_ok(None))
         self._source_lb.Bind(wx.EVT_LISTBOX, lambda e: self._update_enabled())
+        self._output_lb.Bind(wx.EVT_LISTBOX, lambda e: self._update_enabled())
         self._normalize_cb.Bind(wx.EVT_CHECKBOX, lambda e: self._update_enabled())
 
         ok_btn     = wx.Button(self, wx.ID_OK,     "Ok")
@@ -453,6 +459,7 @@ class AudioExportDialog(wx.Dialog):
         vbox.Add(self._end_lb,       0, wx.EXPAND | wx.ALL, 6)
         vbox.Add(self._format_lb,    0, wx.EXPAND | wx.ALL, 6)
         vbox.Add(self._output_lb,    0, wx.EXPAND | wx.ALL, 6)
+        vbox.Add(self._stems_master_cb, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 6)
         vbox.Add(self._normalize_cb, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 6)
         vbox.Add(self._measure_lb,   0, wx.EXPAND | wx.ALL, 6)
         vbox.Add(level_row,          0, wx.ALL, 6)
@@ -471,6 +478,7 @@ class AudioExportDialog(wx.Dialog):
         self._left.Enable(selection)
         self._right.Enable(selection)
         self._end_lb.SetString(1, f"Fin : {self.SOURCE_UNITS[source]} + résonance")
+        self._stems_master_cb.Enable(self.get_output_idx() != 0)    # pistes séparées (14h1)
         on = self._normalize_cb.GetValue()
         self._measure_lb.Enable(on)
         self._level.Enable(on)
@@ -527,6 +535,9 @@ class AudioExportDialog(wx.Dialog):
     def get_output_idx(self):
         sel = self._output_lb.GetSelection()
         return sel if sel != wx.NOT_FOUND else 0
+
+    def get_stems_via_master(self):
+        return self._stems_master_cb.GetValue()
 
     def get_normalize(self):
         return self._normalize_cb.GetValue()
