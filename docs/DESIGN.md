@@ -19918,3 +19918,14 @@ piste, quel qu'en soit le nombre.
   test_audio_export_ui, test_song_export_ui), cas sans points
   (test_post_fader, un test ajouté).
 - Second essai de l'utilisateur : concluant.
+
+### Notes de réalisation 14i1
+
+- Nouveau tests/test_master_export.py (42 tests) : rendu, fenêtre, case
+  du dialogue, suites de l'essai (dossier des pistes, source Boucle,
+  retour du focus) ; aucun défaut.
+- Mutations par un script borné (original en mémoire, 180 s par passage) :
+  29 sur 30 tuées ; 1 équivalente (`sync_chain` après `Chain.load` : les
+  paramètres et le bypass de chaque effet sont déjà posés) ; 3 tests
+  ajoutés pour les survivantes (régime établi, aucune chaîne tout en
+  bypass ou abîmée).
