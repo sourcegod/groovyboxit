@@ -19818,3 +19818,15 @@ piste, quel qu'en soit le nombre.
   volume de départ 100 au lieu de 42 sur Track_21 signalé une fois, non
   reproduit (le test par la vraie fenêtre donne 42 → 43) : à revoir à
   l'essai de 14f1.
+
+### Notes de réalisation 14e1
+
+- Nouveau `tests/test_variable_tracks.py` (29 tests) ; mutations par
+  tools/tests.sh : 26 sur 26 tuées (5 tests ajoutés pour les survivantes :
+  annonce = le plus grand et non la somme, borne 99 du projet, avance du
+  song, poursuite des ports externes, éditeur MIDI au-delà de 16).
+- Volume de Track_21 : revu par l'utilisateur, juste (42 → 47 → Ctrl+Z →
+  37). « Pad 1: Volume 100 » venait d'Alt+Haut avec le focus sur la barre
+  d'état, où Alt+flèches règlent le volume du pad courant, comme avant.
+  Remarque de l'utilisateur : « pas logique, faut le savoir » — suite
+  possible, pas décidée : Alt+flèches de la barre d'état sur la piste.

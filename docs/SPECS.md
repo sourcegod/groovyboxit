@@ -326,6 +326,7 @@ groovyboxit/
     ├── test_transport.py
     ├── test_undo_clean_point.py
     ├── test_undo_manager.py
+    ├── test_variable_tracks.py
     └── test_voice_manager.py
 ```
 
@@ -3262,6 +3263,7 @@ Cette table et l'arborescence plus haut doivent lister chaque `tests/test_*.py` 
 | `test_transport.py` | Transport : navigate_bar, move_by_*, GotoDialog |
 | `test_undo_clean_point.py` | Point propre de l'Undo : Ctrl+Z jusqu'à l'état sauvegardé, annulations, prise live, historique vidé par Ctrl+O/Ctrl+N |
 | `test_undo_manager.py` | UndoManager : add, undo, redo, pop_last |
+| `test_variable_tracks.py` | Nombre de pistes variable, 16 à 99 (Phase 9 étape 14e1, tests de 14d1) : Pattern (bornes, pattern à 24 pistes chargé et aller-retour, au-delà de 99 pistes ignorées, à 99 rien d'ignoré, _truncate_tracks, pistes ajoutées en Post-Fader) ; TrackRouter (16 par défaut, set_num_tracks : défauts des pistes ajoutées, canal 16 au-delà, listes remplacées, pistes retirées coupées, même nombre sans effet ; volume, Mute, Solo, tout démuter sur 24 pistes ; render_copy avec nombre et ports MIDI ; poursuite des ports externes au-delà de 16) ; export (le pattern porte le routeur du rendu à son nombre) ; VoiceManager.get_name hors des pads ; import MIDI toujours fusionné au-delà de 16 ; éditeur MIDI : Program Change d'une piste au-delà de 16 ; vraie fenêtre : Ctrl+O à 24 et 120 pistes (message une fois, le plus grand et non la somme), un nombre par projet borné à 99, Ctrl+N (piste courante ramenée), pattern neuf complété (store, song), Undo, Alt+Haut sur la piste 21 (29 tests) |
 | `test_voice_manager.py` | VoiceManager : volume, pan, mute, solo, durée, mute_group |
 
 ---
