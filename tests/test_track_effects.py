@@ -1993,7 +1993,7 @@ def test_checks_set_when_the_bar_is_built():
     try:
         assert frame.checks() == {"Activer / retirer les effets": True,
                                   "Bypass de la chaîne": False, "Bypass des effets": True,
-                                  "Volume Post-Fader": False,
+                                  "Effets Pré-Fader": False,
                                   "Afficher la piste Master": False}
     finally:
         frame.Destroy()
@@ -2007,7 +2007,7 @@ def test_refresh_checks_follows_the_window_state():
         menu_bar.refresh_checks(frame)
         assert frame.checks() == {"Activer / retirer les effets": True,
                                   "Bypass de la chaîne": False, "Bypass des effets": True,
-                                  "Volume Post-Fader": False,
+                                  "Effets Pré-Fader": False,
                                   "Afficher la piste Master": False}
         frame.state["_fx_menu_active"] = False
         frame.ProcessEvent(wx.MenuEvent(wx.wxEVT_MENU_OPEN, 0, None))      # ouverture d'un menu

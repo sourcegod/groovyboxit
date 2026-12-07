@@ -14,7 +14,7 @@
     - chaîne Master : ajout, F9, Ctrl+F9, Activer / retirer, au pilote
       (aucune chaîne sans effet), pistes intactes, Undo ;
     - sans objet : touches propres aux pistes (vraies touches), Entrée /
-      Alt+Entrée, Appliquer les effets, Volume Post-Fader ; touches gardées ;
+      Alt+Entrée, Appliquer les effets, Effets Pré-Fader ; touches gardées ;
     - projet : clé "master" du .gvp, Ctrl+N, Ctrl+O, projet d'avant 14f1,
       l'Undo rétablit la chaîne mais pas l'affichage.
     Date: Mon, 07/12/2026
@@ -498,7 +498,21 @@ def test_apply_effects_and_post_fader_no_object(win):
     assert win.beeps == [1, 1]
     assert win.statuses[-1] == "Master : sans objet"
     assert win._router._track_post_fader == pf
+    assert win._fx_menu_post_fader() is True       # chaîne avant le volume global (16b1)
+
+
+def test_post_fader_check_master_line_then_track(win):
+    """Case « Effets Pré-Fader » (Phase 9 étape 16c1, tests de 16b1) :
+    cochée sur la ligne Master, quel que soit le réglage de la piste
+    courante ; hors de la ligne, celui de la piste courante."""
+    cur = win._player._cur_track
+    win._router.set_post_fader(cur, False)         # piste courante en Post-Fader
+    _show(win)
+    assert win._fx_menu_post_fader() is True
+    win._track_list.SetSelection(cur)              # retour sur la piste
     assert win._fx_menu_post_fader() is False
+    win._router.set_post_fader(cur, True)
+    assert win._fx_menu_post_fader() is True
 
 
 # ---------------------------------------------------------------------------

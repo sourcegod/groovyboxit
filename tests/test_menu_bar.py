@@ -1049,7 +1049,7 @@ def test_greyed_items_of_each_window():
         # 6d1 : + 3 (+3 dB, −3 dB, Inverser : fenêtre principale seule) ;
         # 6f1 : + 3 (Gain…, Normaliser…, Fondu / Enveloppe…) ; 11d1 : + 9 (menu
         # Effets de la fenêtre principale) ; 12h1 : + 1 (Activer / retirer les effets) ;
-        # 12i3 : + 1 (Bypass des effets, Ctrl+F9) ; 13d1 : + 1 (Volume Post-Fader) ;
+        # 12i3 : + 1 (Bypass des effets, Ctrl+F9) ; 13d1 : + 1 (Effets Pré-Fader, nommé ainsi en 16b1) ;
         # Phase 9 étape 14f1 : + 1 (Afficher la piste Master, Ctrl+F8) ;
         # Phase 9 étape 15d1 : + 2 (Ajouter des pistes…, Supprimer les pistes)
         assert len(greyed[menu_bar.MIDI]) == 88 and len(greyed[menu_bar.SONGS]) == 126
@@ -1424,7 +1424,7 @@ def test_main_window_effects_check_items(bar_mode, monkeypatch):
 # ----------------------------------------------------------------------
 
 class _PfFrame(_Frame):
-    """Fenêtre à la case « Volume Post-Fader » : son état, ses exécutions."""
+    """Fenêtre à la case « Effets Pré-Fader » : son état, ses exécutions."""
 
     def __init__(self):
         super().__init__()
@@ -1540,7 +1540,7 @@ SPACE, ENTER, ESCAPE = 0x20, 0xff0d, 0xff1b
 
 @pytest.mark.gui
 def test_main_window_check_item_by_real_keys(bar_mode, monkeypatch):
-    """Vraies touches GTK sur Mixer > Volume Post-Fader (essai de 13d1 :
+    """Vraies touches GTK sur Mixer > Effets Pré-Fader (essai de 13d1 :
     Espace puis Entrée exécutaient deux fois). Les deux suites qui
     dépendent de GTK (fermeture du menu avant l'activation sur Entrée,
     fermeture par Échap) ; les autres : tests sur la barre construite
@@ -1565,7 +1565,7 @@ def test_main_window_check_item_by_real_keys(bar_mode, monkeypatch):
         win._menukeys._open(TITLES.index("Mixer"), False)
         _yield()
         _real_key(win, 0xff52)                    # Haut : dernier élément
-        assert _state(win) == ("Mixer", "Volume Post-Fader")
+        assert _state(win) == ("Mixer", "Effets Pré-Fader")      # nom de 16b1
         for k in keys:
             _real_key(win, k)                     # attend déjà la boucle d'événements
             menu_bar.refresh_checks(win)          # minuterie du monitoring

@@ -156,7 +156,7 @@ def test_mixer_steps_are_those_of_the_shortcuts():
         ("Volume et pan globaux normaux", "Ctrl+Retour arrière", "_menu_master_mix_reset", ()),
         ("Volume et pan de la piste normaux", "Shift+Retour arrière",
          "_menu_track_mix_reset", ()),
-        ("Volume Post-Fader", None, "_menu_toggle_post_fader", ())]      # 13d1
+        ("Effets Pré-Fader", None, "_menu_toggle_post_fader", ())]       # 13d1, 16b1
 
 
 def test_demo_and_random_pattern_are_gone():

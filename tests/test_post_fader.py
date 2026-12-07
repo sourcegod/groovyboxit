@@ -14,7 +14,8 @@
       ajoutées), copies (pattern figé du song, render_copy) ;
     - export : même niveau qu'en Pré-Fader, sans rampe au début, bus des
       pistes en Post-Fader, fermés ensuite ; échos baissés avec le volume ;
-    - Mixer > Volume Post-Fader : bascule, pistes visées, Undo, annonce ;
+    - Mixer > Effets Pré-Fader (« Volume Post-Fader » jusqu'à la Phase 9
+      étape 16b1, mots de Reaper) : bascule, pistes visées, Undo, annonce ;
     - source « Boucle » de l'export audio (13d3).
     Date: Sun, 06/12/2026
     Author: Coolbrother
@@ -431,7 +432,7 @@ def test_export_session_buses_follow_post_fader_and_close(live):
 
 
 # ----------------------------------------------------------------------
-# Mixer > Volume Post-Fader (F3)
+# Mixer > Effets Pré-Fader (F3 ; mots de Reaper depuis 16b1, § 16a G1)
 # ----------------------------------------------------------------------
 
 class PfWin(EffectsMixin):
@@ -455,11 +456,12 @@ def test_menu_toggle_current_track(live):
     assert w._fx_menu_post_fader() is True
     w._menu_toggle_post_fader()
     assert live.router._track_post_fader[0] is False and w._fx_menu_post_fader() is False
-    assert w.undos == ["Volume Pré-Fader : piste 1"]
-    assert w.statuses == ["Volume piste 1 : Pré-Fader"]
+    assert w.undos == ["Effets Post-Fader : piste 1"]     # effets après le volume
+    assert w.statuses == ["Effets piste 1 : Post-Fader"]
     assert _gain(live.driver, 0) == (1.0, 1.0)
     w._menu_toggle_post_fader()
-    assert w.statuses[-1] == "Volume piste 1 : Post-Fader"
+    assert w.statuses[-1] == "Effets piste 1 : Pré-Fader"     # chaîne avant le volume
+    assert w.undos[-1] == "Effets Pré-Fader : piste 1"
     assert _gain(live.driver, 0) == _fader(0.25, 0)
 
 
@@ -471,7 +473,8 @@ def test_menu_toggle_selected_tracks_from_the_current_state(live):
     w._menu_toggle_post_fader()
     assert [live.router._track_post_fader[t] for t in (1, 2, 5)] == [False] * 3
     assert live.router._track_post_fader[0] is True
-    assert w.undos == ["Volume Pré-Fader : pistes 2, 3, 6"]
+    assert w.undos == ["Effets Post-Fader : pistes 2, 3, 6"]
+    assert w.statuses == ["Effets pistes 2, 3, 6 : Post-Fader"]
 
 
 def test_menu_check_without_post_fader_router():

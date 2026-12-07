@@ -20444,3 +20444,24 @@ avant chaque commit d'implémentation.
   `test_menu_items`, `test_track_effects` (libellé) : 7 tests rouges au
   niveau Avancé, tous sur les nouveaux mots.
 - Essai de l'utilisateur (6 points) : concluant.
+
+### Avancement 16c1 (tests — renommage)
+
+- Adaptés aux mots de 16b1 : `test_post_fader` (annonce et Undo, les
+  deux sens, pistes sélectionnées), `test_master_track` (case cochée sur
+  la ligne Master), `test_track_effects` (2 : cases de la barre),
+  `test_menu_items`, `test_menu_bar` (vraies touches GTK sur la case).
+- Nouveau : `test_post_fader_check_master_line_then_track` (case cochée
+  sur la ligne Master même si la piste courante est en Post-Fader ;
+  celle de la piste courante ailleurs).
+- Mutations par script borné : 4 sur 4 tuées (mots inversés, case de la
+  Master, titre d'Undo, libellé du menu).
+- **Échec au hasard noté (non lié)** : au premier passage Avancé,
+  `test_audio_process::test_menu_item_runs_in_the_main_window` a trouvé
+  la prise dans « ../Prises » au lieu de « Audios » ; seul, le fichier
+  passe 3 fois sur 3, et le second passage Avancé passe en entier. Piste :
+  le dossier des prises (« ../Prises », posé par
+  `test_audio_tracks_data::test_real_main_window_save_and_reopen`) ou
+  un autre état reste sur la fenêtre partagée d'un même processus ; à
+  chercher dans une étape à part.
+- Avancé vert au second passage : 6095 + 268 + 28.
