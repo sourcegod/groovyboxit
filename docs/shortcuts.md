@@ -362,7 +362,19 @@ Ctrl+T / Entrée  Assigner le slot sélectionné dans la liste des slots à la p
                  (Undo « Piste N → canal M ») ; les notes de la piste sont
                  coupées avant
 Ctrl+Entrée      Ouvrir la boîte de sélection de pistes + plage temporelle (bar:beat:tick)
-Ctrl+Shift+T     Propriétés de la piste courante, quel que soit le focus (≡ Alt+Entrée)
+Ctrl+Shift+T     Ajout de pistes, quel que soit le focus (menu Piste > Ajouter des
+                 pistes…) : liste du type (« Piste MIDI », « Piste audio »), liste
+                 du nombre (« 1 piste » à « 99 pistes », Bas = nombre suivant) ;
+                 Entrée valide ; pistes insérées après la piste courante, la première
+                 devient la piste courante ; pistes MIDI sur le canal 1 ; au-delà
+                 du nombre maximum de pistes (Préférences, onglet Général, 99 par
+                 défaut) : alerte, rien d'ajouté ; un point d'Undo
+Suppr            Supprimer les pistes sélectionnées (ou la courante) : retirées de
+                 la liste avec leurs réglages et leur contenu, sans confirmation
+                 (Ctrl+Z les rétablit) ; la piste courante devient celle qui
+                 suivait la dernière supprimée (sinon la précédente), la sélection
+                 est vidée ; la dernière piste, ou toutes : alerte, rien de
+                 supprimé ; impossible pendant l'enregistrement
 Alt+Entrée       Ouvrir les propriétés de la piste sélectionnée :
                  Type de piste (MIDI ou Audio ; une piste audio enregistre une entrée
                  audio, ses réglages MIDI sont grisés), Entrée audio (entrées cochées
@@ -460,7 +472,8 @@ Mixer > Volume Post-Fader
   Shift+V          Coller par fusion (les événements existants sont conservés)
   Ctrl+Suppr       Effacer grille et tape sans presse-papier
   Shift+Suppr      Réinitialiser (vider) le pattern entier (annulable)
-  Suppr            Effacer piste(s) sélectionnée(s) sans presse-papier (annulable)
+  Suppr            (liste des pistes) supprimer les pistes ; pour effacer leur
+                   contenu : Ctrl+Suppr
 
 --- Effets en temps réel (menu Effets, fenêtre principale) ---
                  Chaque piste du pattern a sa chaîne d'effets en série

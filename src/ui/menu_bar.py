@@ -184,7 +184,11 @@ MENUS = [
         Item("Piste pré&cédente", call="_menu_step_track", args=(-1,), windows=P),
         Item("Piste suiva&nte", call="_menu_step_track", args=(1,), windows=P),
         SEP,
-        Item("&Propriétés de la piste…", "Ctrl+Shift+T", windows=P),
+        # Phase 9 étape 15d1 (§ 15a D3, D6, D10) : Ctrl+Shift+T = Ajout de
+        # pistes ; Propriétés sur Alt+Entrée (liste des pistes), sans raccourci ici
+        Item("&Ajouter des pistes…", "Ctrl+Shift+T", call="_add_tracks_dialog", windows=P),
+        Item("Supprimer les pis&tes", "Suppr", call="_remove_tracks", windows=P),
+        Item("&Propriétés de la piste…", call="_track_properties_dialog", windows=P),
         SEP,
         # avenant 3b2 (A1) : piste courante quel que soit le focus
         Item("M&ute de la piste", "X", call="_menu_track_mute", windows=P),

@@ -173,6 +173,13 @@ class EffectsMixin:
                     self._show_status(f"Effets de la piste {t + 1} : {e}")
             if t not in buses or driver.bus_chain(t) is not chain:
                 driver.set_bus(t, chain=chain)
+        # bus des pistes qui n'existent plus (pistes supprimées, pattern plus
+        # court : Phase 9 étape 15d1, § 15a D11) ; ses voix vont au mix
+        n = len(self._router._track_effects)
+        if hasattr(driver, "remove_bus"):
+            for b in [b for b in buses if isinstance(b, int) and b >= n]:
+                driver.remove_bus(b)
+                self._fx_chains.pop(b, None)
         self._sync_master_chain(driver, rate)           # chaîne Master (14f1)
         owner = getattr(self._router, "channel_owner", None)
         if owner is not None:

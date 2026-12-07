@@ -20118,3 +20118,63 @@ coup.
   survivante est équivalente (branche `_track_effects` de
   `TrackRouter._new_track_value` : `Pattern.new_track_values` donne déjà
   un dict d'effets neuf à chaque appel).
+
+### Avancement 15d1 (implémentation — appli)
+
+- **`src/ui/mw_add_tracks.py`** (`TrackCountMixin`) :
+  - `_add_tracks_dialog` (Ctrl+Shift+T, Piste > « Ajouter des pistes… »)
+    ouvre `AddTracksDialog` (dialogs_simple : liste « Type de piste »
+    MIDI / Audio, liste « Nombre de pistes » 1 à 99, Entrée sur une liste
+    valide ; derniers choix gardés pour la session) ;
+  - `_add_tracks(n, kind)` : au-delà de `cfg.max_tracks`, bip d'alerte et
+    annonce (« … impossible : maximum 99 pistes, 3 pistes possibles »),
+    rien d'ajouté ; sinon Undo « Ajout de 3 pistes MIDI » (« d'une
+    piste … » pour une), pistes insérées après la courante, la première
+    devient la courante (D3-D5, D9) ;
+  - `_remove_tracks` (Suppr sur la liste des pistes, Piste > « Supprimer
+    les pistes ») : pistes sélectionnées ou la courante ; la dernière ou
+    toutes : bip et « Impossible de supprimer la dernière piste » /
+    « … toutes les pistes » ; Undo « Suppression des pistes 2, 5 » ;
+    piste courante selon D8, sélection vidée ; ligne Master : « sans
+    objet » (D6-D9).
+- **Ordre des décalages** (lecture en cours) : pattern du store (déjà
+  à jour par le flush de `_add_undo`), puis pour un ajout le routeur avant
+  le pattern joué (listes plus longues que la tape), pour une suppression
+  la tape avant le routeur.
+- **État de la fenêtre** (D11) : sélection décalée (ajout) ou vidée
+  (suppression) ; `_exclusive_saved` décalé (pistes neuves sans Mute ni
+  Solo) et mode exclusif réappliqué à la nouvelle piste courante, sans
+  Undo de plus ; monitoring F8 fermé, rouvert au top suivant ; chaînes
+  d'effets des pistes déplacées oubliées (refaites depuis leur
+  description, les notes étant coupées) ; `_sync_effect_buses` retire les
+  bus des pistes qui n'existent plus (aussi après Ctrl+O, Undo ou un
+  changement vers un pattern plus court).
+- **Ajout au plan** : ajout et suppression refusés pendant un
+  enregistrement (MIDI, décompte ou prise audio : bip et annonce), la
+  piste enregistrée ne devant pas changer de numéro.
+- **Touches et menus** : Ctrl+Shift+T = Ajout de pistes (D10), Propriétés
+  de la piste au menu sans raccourci (Alt+Entrée sur la liste) ;
+  `KeyManager.delete_tracks` supprime, `erase_tracks` garde l'effacement ;
+  Edition > Supprimer : supprime les pistes si la liste des pistes a le
+  focus, sinon efface leur contenu comme avant ; Ctrl+Suppr inchangé.
+- **Essai de l'utilisateur** (2026-12-07) : concluant, sauf le nombre de
+  pistes, d'abord un SpinCtrl : Haut / Bas et Page précédente / suivante y
+  vont « à l'envers » pour l'utilisateur, comme dans TOUS les SpinCtrl de
+  l'appli (Préférences, champ Vol de la fenêtre principale). En
+  simulation (wx.UIActionSimulator, dialogue seul, parent fenêtre
+  principale, modal), Haut augmente : rien dans le code n'inverse les
+  touches. Choix de l'utilisateur : une liste « Nombre de pistes » (1 à
+  99), comme la liste des canaux des propriétés de la piste, où Bas =
+  suivant, Haut = précédent. **Suite notée** : les autres SpinCtrl
+  (chantier à part, à proposer). Second essai : la liste n'avait pas de
+  titre pour Orca (le StaticText avant une ListBox n'est pas lu, wxGTK ne
+  pose aucune relation « libellé de » ; c'est pour cela qu'on préférait le
+  SpinCtrl). Un nom ATK posé sur le GtkTreeView n'est pas lu non plus
+  (troisième essai) : comme « Canal 1 » des propriétés de la piste, chaque
+  ligne porte son sens — « Piste MIDI » / « Piste audio », « 1 piste »,
+  « 2 pistes » … « 99 pistes ».
+- **Aide** : docs/shortcuts.md (F1) ; SPECS (arborescence).
+- **Tests rouges jusqu'à 15e1** : `test_key_manager::
+  test_ctrl_shift_t_opens_track_properties`, `test_menu_bar::
+  test_greyed_items_of_each_window` (deux éléments de plus, grisés dans
+  l'éditeur MIDI et Songs).

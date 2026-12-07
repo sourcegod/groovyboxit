@@ -6,6 +6,7 @@ from .dialogs_simple import (
     AudioExportDialog,
     RecordOptionsDialog,
     ExportTargetDialog,
+    AddTracksDialog,
     ImportModeDialog,
     SaveSongDialog,
     SavePatternDialog,

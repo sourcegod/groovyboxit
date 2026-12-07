@@ -119,7 +119,9 @@ class CtrlHandler:
             win._save_pattern_as()
             return True
         if shift and not alt and key == ord('T'):
-            win._track_properties_dialog()
+            # Ajout de pistes (Phase 9 étape 15d1, § 15a D3, D10 : les
+            # Propriétés de la piste restent sur Alt+Entrée)
+            win._add_tracks_dialog()
             return True
         if not shift and not alt and key == ord('T'):
             win._assign_track_slot()

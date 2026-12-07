@@ -3,6 +3,7 @@ import wx
 from pattern import Pattern
 from ui.dialogs_temporal import BBTHelper
 from ui import ui_beep
+from ui.gtk_listbox import select_with_cursor
 
 
 def _load_keyboard_help():
@@ -316,6 +317,63 @@ class ExportTargetDialog(wx.Dialog):
     def get_target_idx(self):
         sel = self._target_lb.GetSelection()
         return sel if sel != wx.NOT_FOUND else self.TARGET_PATTERN
+
+
+class AddTracksDialog(wx.Dialog):
+    """Ajout de pistes (Phase 9 étape 15d1, docs/DESIGN.md § Phase 9 étape
+    15a D3) : liste « Type de piste » (MIDI, Audio ; MIDI par défaut),
+    liste « Nombre de pistes » (1 à 99), Ok / Annuler. Le nombre est une
+    liste, pas un SpinCtrl : Bas = nombre suivant, Haut = précédent, comme
+    la liste des canaux des propriétés de la piste (essai de 15d1 : les
+    SpinCtrl vont à l'envers pour l'utilisateur). Orca ne lit pas le
+    libellé d'une liste : chaque ligne porte son sens (« Piste MIDI »,
+    « 3 pistes »), comme « Canal 1 » dans les propriétés de la piste.
+    Entrée sur une liste valide (GTK : EVT_LISTBOX_DCLICK)."""
+
+    KINDS  = ["midi", "audio"]                 # pattern.TRACK_MIDI, TRACK_AUDIO
+    LABELS = ["Piste MIDI", "Piste audio"]
+    COUNT_MAX = 99
+
+    def __init__(self, parent, kind_idx=0, count=1):
+        super().__init__(parent, title="Ajout de pistes")
+        kind_label = wx.StaticText(self, label="Type de piste :")
+        self._kind_lb = wx.ListBox(self, choices=self.LABELS, style=wx.LB_SINGLE)
+        self._kind_lb.SetSelection(max(0, min(kind_idx, len(self.LABELS) - 1)))
+        self._kind_lb.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self.EndModal(wx.ID_OK))
+        count_label = wx.StaticText(self, label=f"Nombre de pistes (1 à {self.COUNT_MAX}) :")
+        self._count = wx.ListBox(self, choices=[f"{i} piste{'s' if i > 1 else ''}"
+                                                for i in range(1, self.COUNT_MAX + 1)],
+                                 style=wx.LB_SINGLE, size=(-1, 120))
+        select_with_cursor(self._count, max(1, min(count, self.COUNT_MAX)) - 1)
+        self._count.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self.EndModal(wx.ID_OK))
+
+        ok_btn     = wx.Button(self, wx.ID_OK,     "Ok")
+        cancel_btn = wx.Button(self, wx.ID_CANCEL, "Annuler")
+        ok_btn.SetDefault()
+        btn_sizer = wx.StdDialogButtonSizer()
+        btn_sizer.AddButton(ok_btn)
+        btn_sizer.AddButton(cancel_btn)
+        btn_sizer.Realize()
+
+        grid = wx.FlexGridSizer(0, 2, 6, 8)
+        grid.Add(kind_label,    0, wx.ALIGN_TOP)
+        grid.Add(self._kind_lb, 0, wx.EXPAND)
+        grid.Add(count_label,   0, wx.ALIGN_TOP)
+        grid.Add(self._count,   0, wx.EXPAND)
+        vbox = wx.BoxSizer(wx.VERTICAL)
+        vbox.Add(grid,      0, wx.EXPAND | wx.ALL, 8)
+        vbox.Add(btn_sizer, 0, wx.EXPAND | wx.ALL, 6)
+        self.SetSizer(vbox)
+        self.Fit()
+        self._kind_lb.SetFocus()
+
+    def get_kind(self):
+        sel = self._kind_lb.GetSelection()
+        return self.KINDS[sel if sel != wx.NOT_FOUND else 0]
+
+    def get_count(self):
+        sel = self._count.GetSelection()
+        return sel + 1 if sel != wx.NOT_FOUND else 1
 
 
 class ImportModeDialog(wx.Dialog):

@@ -57,9 +57,15 @@ class NavigationHandler:
         win._show_status("Pattern réinitialisé")
 
     def delete_tracks(self):
-        """Efface les pistes sélectionnées (ou la courante) sans presse-papier,
-        avec Undo (Suppr sur la liste des pistes ; Edition > Supprimer ;
-        Undo : Phase 9 étape 3b1, § 3a E7)."""
+        """Suppr sur la liste des pistes : supprime les pistes sélectionnées
+        (ou la courante), avec Undo (Phase 9 étape 15d1, § 15a D6 ; avant :
+        effacement du contenu, resté sur Ctrl+Suppr, erase_tracks)."""
+        return self._win._remove_tracks()
+
+    def erase_tracks(self):
+        """Efface le contenu des pistes sélectionnées (ou de la courante)
+        sans presse-papier, avec Undo (Edition > Supprimer hors de la liste
+        des pistes ; Undo : Phase 9 étape 3b1, § 3a E7)."""
         win = self._win
         te  = win._track_editor
         cur = win._player._cur_track

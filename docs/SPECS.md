@@ -158,6 +158,7 @@ groovyboxit/
 │       ├── midi_editor_window.py # Fenêtre Éditeur MIDI (Alt+4)
 │       ├── midi_handler_window.py # Logique MIDI (séparée de MainWindow)
 │       ├── mw_devices.py       # Mixin MainWindow : périphériques MIDI (démarrage, F12, tests), HardwareAccess
+│       ├── mw_add_tracks.py    # Mixin MainWindow : ajout (Ctrl+Shift+T) et suppression (Suppr) de pistes, Undo, état de la fenêtre décalé (Phase 9 étape 15d1)
 │       ├── mw_audio_monitor.py # Mixin MainWindow : monitoring de l'entrée audio, F8 (Phase 8 étape 20d1)
 │       ├── mw_effects.py # Mixin MainWindow : menu Effets (Appliquer, Audio, cases Activer / Bypass F9 / Ctrl+F9), chaîne de la piste monitorée (Phase 9 étape 11d1)
 │       ├── mw_audio_process.py # Mixin MainWindow : menu Traitement > Audio (pistes visées, limiteurs, Undo ; éléments directs 6d1, dialogues et préécoute AudioPreview 6f1)
