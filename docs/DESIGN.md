@@ -20766,3 +20766,63 @@ dossier du projet, pas dans un dossier temporaire qui peut être vidé.
 
 **Suites** : celles de l'étape 16 (SpinCtrl en listes, rendu en tâche de
 fond, dossier des projets isolé dans les tests, deux tests lents).
+
+## Phase 9 étape 18a — Rendu en une seule piste (plan)
+
+**Demande** de l'utilisateur (2026-12-08) : rendre les pistes
+sélectionnées dans une seule piste, audio existante ou nouvelle, en
+mutant les originales — « En une seule piste », reporté à l'étape 16.
+Les stems (16f1) donnent une piste par piste source. Modèle : « Bounce to
+Track(s) » de Sonar, notre référence (une destination choisie dans une
+liste, « Nouvelle piste » comprise).
+
+**Décisions** (proposées, acceptées par l'utilisateur) :
+
+- **R1 — Menu** : « Rendu en une seule &piste… », dernier élément de
+  Piste > Rendu / Gel des pistes (après « Dégeler les pistes »), sans
+  raccourci ; ouvre un dialogue.
+- **R2 — Sources** : les pistes sélectionnées, sinon la piste courante,
+  comme le reste du sous-menu ; affichées dans le dialogue en lecture
+  seule (une liste), sans cases à cocher (navigation par Tab entre cases
+  et champs bloquée par GTK, cf. TrackSelectDialog). Pour changer les
+  sources : fermer et refaire la sélection. Mêmes refus qu'en 16f1 avant
+  le dialogue : ligne Master (sans objet), enregistrement ou décompte en
+  cours ; pistes laissées et annoncées : vides, vers une sortie MIDI
+  externe ; aucune source restante → refus, sans dialogue. Une piste
+  gelée peut être source (son clip est rendu, comme pour les stems).
+- **R3 — Destination** : une liste, « Nouvelle piste » en premier et
+  choisie par défaut, puis les **pistes audio** du pattern
+  (« 5 - Voix »), **jamais les pistes MIDI**, ni les sources, ni les
+  pistes gelées, ni la Master.
+- **R4 — Mono / Stéréo** : une liste (« Stéréo », « Mono »), stéréo par
+  défaut.
+- **R5 — Muter les originales** : une case, cochée par défaut.
+- **R6 — Rendu** : les sources mélangées dans un seul fichier,
+  **post-fader** (effets, volume et pan de chaque source), comme les
+  stems ; pattern en régime établi (END_LOOP), Mutes et Solos ignorés,
+  sans chaîne Master ni volume / pan globaux, non écrêté ; WAV float 32 du
+  dossier des prises, nom `…_rendu_NNN.wav` (piste de destination).
+  Données : `audio_export.render_track` accepte une liste de pistes
+  (`render_tracks`), sans changer le rendu d'une piste seule.
+- **R7 — Nouvelle piste** : piste audio insérée juste après la dernière
+  source ; nom « nom (rendu) » pour une source, « Rendu des pistes 2, 4 »
+  pour plusieurs ; volume 100, pan 0, sans effet ; un clip au début du
+  pattern ; maximum de pistes des Préférences vérifié avant le rendu
+  (refus, sans fichier).
+- **R8 — Piste audio existante** : son contenu est **remplacé** par le
+  clip rendu, sur toute la durée du pattern (anciens clips retirés de la
+  piste, leurs fichiers gardés) ; son nom, son volume, son pan et ses
+  effets restent.
+- **R9 — Après** : un seul point d'Undo (« Rendu des pistes 2, 4 dans
+  une nouvelle piste » / « … dans la piste 5 ») ; sélection vidée ;
+  piste courante = destination ; annonce aux numéros d'après l'insertion
+  (« Rendu des pistes 2, 4 dans la piste 6 ; originales mutées ;
+  laissées : piste 8 vide »).
+- **R10 — Accessibilité** : listes (wx.ListBox, Bas = suivant), pas de
+  SpinCtrl ; libellé créé avant son contrôle ; Entrée valide, Échap
+  annule ; focus sur la liste des destinations à l'ouverture.
+
+**Étapes** : 18a (ce plan), 18b1 (données et rendu : `render_tracks`) →
+18c1 (tests), 18d1 (dialogue et appli : menu, refus, destination,
+remplacement, Undo, annonce, aide F1, SPECS) → 18e1 (tests), 18f1
+(clôture).
