@@ -20630,3 +20630,40 @@ avant chaque commit d'implémentation.
   la première de la sélection).
 - Essai de l'utilisateur (Ctrl+Suppr, Ctrl+X, grille par Entrée, autre
   piste libre) : concluant.
+
+### Clôture de l'étape 16 (16h1)
+
+**Bilan** (Phase 9 étapes 16a à 16g1, 2026-12-07 / 08, 6216 + 268 + 28
+tests verts) : « Effets Pré-Fader », mots de Reaper (G1) ; sous-menu
+Piste > Rendu / Gel des pistes (G2), portée et refus (G3, G4) ; rendu du
+pattern en régime établi, pré-fader pour le gel, post-fader pour les
+stems, mono, WAV float 32 (G5-G8) ; stems juste après leur piste,
+originales mutées (G9) ; gel, piste verrouillée, dégel, Undo (G10-G13).
+
+**Commits** : 16a (plan), 16b1 / 16c1 (Effets Pré-Fader), 16d1 / 16e1
+(données et rendu), 16f1 / 16g1 (appli), 16h1 (clôture).
+
+**Écarts au plan** :
+- sous-menu à la fin du menu Piste (essai de 16f1) ;
+- défaut de 16d1 trouvé en 16e1 : une piste MIDI gelée passait à la
+  courbe de volume linéaire ; `bus_fader` prend la courbe du type
+  d'origine, et Effets Pré-Fader est refusé sur une piste gelée ;
+- verrou complété en 16g1 : Ctrl+Suppr (son propre chemin), Ctrl+X,
+  grille ;
+- annonce des stems aux numéros d'après l'insertion (essai provisoire) ;
+- défaut ancien des tests : deux fixtures à vraie fenêtre ouvraient le
+  vrai `project_01.gvp` de l'utilisateur, corrigé en 16g1.
+
+**Essais de l'utilisateur** : 16b1, 16d1, 16f1, 16g1 : concluants.
+
+**Suites** :
+- blocage de Gauche / Droite sur « Mesure précédente » dans le menu
+  « Aller à », revenu (signalé à l'essai de 16f1) : étape suivante ;
+- autres SpinCtrl de l'appli en listes à lignes parlantes ;
+- rendu en tâche de fond avec avancement (aujourd'hui : curseur occupé) ;
+- « En une seule piste », gel de la Master, rendu d'une zone de temps ;
+- `isolated_preferences` n'isole pas le dossier des projets : un test à
+  vraie fenêtre qui ne part pas d'un projet neuf lit le vrai
+  `project_01.gvp` ;
+- deux tests lents sans marque (`test_loop_folds_the_echoes`,
+  `test_chorus_independent_of_block_size[1]`).

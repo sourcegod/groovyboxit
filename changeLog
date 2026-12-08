@@ -17,6 +17,53 @@ Rubriques :
 
 # Phase 9 — Interface
 
+## Phase 9 étape 16 — Rendu et gel des pistes
+
+2026-12-08 · tag `Phase_9_Etape_16_Rendu_Gel_Pistes_Complet`
+
+### Ajouté
+- **Piste > Rendu / Gel des pistes** (à la fin du menu, sans raccourci),
+  d'après le sous-menu de Reaper ; sur les pistes sélectionnées, sinon la
+  courante, du pattern courant :
+  - **Rendu en pistes stems Mono / Stéréo (muter les originaux)** : le son
+    de chaque piste, avec ses effets, son volume et son pan, dans une
+    nouvelle piste audio juste après elle, « nom (rendu) » ; les
+    originales sont mutées ;
+  - **Geler les pistes en Mono / Stéréo** : la piste devient, à sa place,
+    une piste audio qui joue son rendu (le son et les effets, sans le
+    volume ni le pan), « [Gelée] » ; son contenu (type, slot, canal,
+    effets, notes et clips) est mis de côté et enregistré dans le projet ;
+    elle sonne pareil, et son volume, son pan, Mute, Solo et son nom
+    restent réglables ; moins de calcul pendant la lecture ;
+  - **Dégeler les pistes** : le contenu mis de côté revient, avec le
+    volume et le pan du moment.
+- Rendu du pattern en boucle (les échos de la fin reviennent au début),
+  dans un fichier WAV float 32 du dossier des prises, jamais effacé ;
+  Mutes, Solos, Master, volume et pan globaux ignorés ; un point d'Undo.
+- Pistes laissées et annoncées : vides, vers une sortie MIDI externe,
+  déjà gelées. Ligne Master : sans objet ; impossible pendant
+  l'enregistrement.
+- **Piste gelée verrouillée** : enregistrer, coller, couper, effacer,
+  grille, Propriétés, éditeur MIDI, effets, traitements audio : bip,
+  « piste 3 gelée ».
+- « Enregistrer sous » copie aussi les clips mis de côté par un gel.
+
+### Modifié
+- Menu Mixer : « Volume Post-Fader » devient **« Effets Pré-Fader »**,
+  comme Reaper (cochée : les effets avant le volume) ; annonces
+  « Effets piste 2 : Pré-Fader / Post-Fader ». Même réglage, même son ;
+  cochée sur la ligne Master.
+
+### Technique
+- `src/track_freeze.py` (contenu mis de côté) ; `Pattern` et
+  `TrackRouter` : 14e liste par piste `_track_frozen`, clé `track_frozen`
+  du `.gvp`, `freeze_track` / `unfreeze_track`, `set_track_values` ;
+  `audio_export.render_track` (pré-fader / post-fader, mono) ; noms
+  `…_gel_NNN.wav` / `…_rendu_NNN.wav` ; une piste MIDI gelée garde la
+  courbe de volume GM ; `src/ui/mw_freeze.py` (`TrackFreezeMixin`) ;
+  nouveaux `tests/test_track_freeze.py`, `test_freeze_window.py` ;
+  6216 + 268 + 28 tests.
+
 ## Phase 9 étape 15 — Ajout et suppression de pistes
 
 2026-12-07 · tag `Phase_9_Etape_15_Ajout_Suppression_Pistes_Complet`
