@@ -20534,3 +20534,67 @@ avant chaque commit d'implémentation.
 - Tests de rendu accélérés (signalés lents par l'Avancé, jusqu'à 3,3 s) :
   écho de 600 ms sans réinjection au lieu de 1500 ms à 40 % (≤ 0,25 s
   chacun) ; mutations du rendu et de la courbe repassées : 9 sur 9.
+
+### Avancement 16f1 (implémentation — appli)
+
+- **Nouveau `src/ui/mw_freeze.py`** (`TrackFreezeMixin`) :
+  - sous-menu Piste > « Rendu / &Gel des pistes » (G2), sans raccourci :
+    Rendu en pistes stems M&ono / S&téréo (muter les originaux), &Geler
+    les pistes en Mono / en &Stéréo, &Dégeler les pistes ;
+  - portée (G3) : pistes sélectionnées, sinon la courante, du pattern
+    courant ; ligne Master sans objet ; refus pendant l'enregistrement
+    (`_track_count_refused`) ;
+  - rendu (`_render_tracks`, sous `wx.BusyCursor`) : `render_track`,
+    fichier `next_take(…, what=FREEZE / RENDER)` en float 32 ; laissées
+    (G4) : sortie MIDI externe, rendu silencieux (« vide »), écriture
+    impossible, déjà gelée ; aucune piste : bip et la raison ;
+  - stems (G9) : maximum des Préférences vérifié avant le rendu ;
+    insertion du bas vers le haut (store, routeur, pattern joué), clip au
+    début, nom « nom (rendu) » ou « Track_03 (rendu) », originale mutée,
+    état de la fenêtre décalé (`_shift_window_tracks`), sélection vidée,
+    première nouvelle piste courante ; annonce aux numéros d'après
+    l'insertion (« … : pistes 3, 6 ; originales mutées : pistes 2, 5 ;
+    laissées : piste 8 vide ») ;
+  - gel (G10) : `Pattern.freeze_track` sur le store, puis pattern joué et
+    routeur au niveau (`_set_live_track` : tape, `set_track_values`) ;
+    dégel (G12) de même ; annonces « Gel mono de la piste 2 », « Dégel des
+    pistes 2, 5 », « … ; piste 5 non gelée » ;
+  - un point d'Undo par commande (G13), titre aux numéros du moment.
+- **Verrou (G11)** : `_frozen_refused(tracks, action)` → bip, « action :
+  piste 3 gelée ». Appelé par : R, Shift+R, Ctrl+R (enregistrement) ;
+  Ctrl+V, Shift+V (coller) ; Ctrl+Suppr (effacer) ; Propriétés de la
+  piste ; ouverture de l'éditeur MIDI ; effets (Ajouter un effet, menu et
+  dialogue, Paramètres, Activer / retirer, Appliquer, F9, Ctrl+F9,
+  **Effets Pré-Fader** — sinon le volume passerait par les voix, à la
+  courbe linéaire, voir 16e1) ; traitements audio (direct et dialogues).
+- Libellé de la piste : « Track_02 - Audio 1 [Gelée] ».
+- **Enregistrer sous (G8)** : les clips mis de côté sont copiés avec les
+  prises et repointés (patterns et routeur).
+- Aide F1 (`docs/shortcuts.md`), SPECS.
+- Essai provisoire sur la vraie fenêtre (retiré) : stems et Undo, gel,
+  libellé, refus (Paramètres, R), déjà gelée, dégel, Ctrl+Z revient au
+  gel, piste non gelée.
+- Libellé de piste et Propriétés tolèrent une fenêtre sans le mixin
+  (fenêtres factices des tests de mixins) ; les touches R / Shift+R /
+  Ctrl+R / Ctrl+V / Shift+V et Ctrl+Suppr appellent le verrou
+  directement.
+- Tests rouges jusqu'à 16g1 (30, au niveau Avancé) : `FakeWindow` sans
+  `_cur_track_frozen_refused` (`test_key_manager` 10, `test_record_mpc` 9,
+  `test_record_options` 10) ; `test_menu_bar` (93 éléments grisés dans
+  l'éditeur MIDI au lieu de 88 : les 5 du sous-menu).
+- **Essai de l'utilisateur (7 points) : concluant.** Remarque appliquée :
+  le sous-menu « Rendu / Gel des pistes » passe à la fin du menu Piste,
+  après un séparateur (plus facile d'accès).
+- **Défaut ancien des tests révélé par l'essai** : les fixtures `main_win`
+  de `test_apply_effects` et `test_audio_process` créent une vraie
+  fenêtre avec les Préférences de l'utilisateur (« startup »: « last »,
+  `last_project` = `project_01.gvp`) : le projet enregistré à l'essai (un
+  écho sur la piste 2) fait échouer `test_real_window_apply_then_undo` et
+  `test_real_preview_renders_three_stems`, même seuls. Sans doute aussi la
+  cause de l'échec au hasard « ../Prises » noté en 16c1. À corriger en
+  16g1 (`isolated_preferences`).
+- **Signalé par l'utilisateur, hors de cette étape** : le blocage de
+  Gauche / Droite sur « Mesure précédente » dans le menu « Aller à »
+  (corrigé en Phase 9 étape 12h2, pointeur de la souris) est revenu : de
+  n'importe quel menu avant « Aller à » sauf Insertion, et en venant de la
+  droite. À traiter dans une étape à part.

@@ -70,6 +70,8 @@ class NavigationHandler:
         te  = win._track_editor
         cur = win._player._cur_track
         tracks = te.get_effective_tracks(cur)
+        if win._frozen_refused(tracks, "Effacer"):          # piste gelée (16f1, G11)
+            return
         names  = f"{'s' if len(tracks) > 1 else ''} {', '.join(str(i + 1) for i in tracks)}"
         win._add_undo(f"Effacer piste{names}")
         te.erase(win._player._pattern, cur)

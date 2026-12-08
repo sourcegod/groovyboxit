@@ -101,6 +101,15 @@ class EffectsMixin:
             return [MASTER]
         return self._track_editor.get_effective_tracks(self._player._cur_track)
 
+    def _fx_frozen_refused(self, action, tracks=None):
+        """Piste gelée parmi les pistes visées (Phase 9 étape 16f1, § 16a
+        G11) : bip, annonce, vrai ; sa chaîne est dans son rendu."""
+        refused = getattr(self, "_frozen_refused", None)
+        if refused is None:
+            return False
+        tracks = self._fx_target_tracks() if tracks is None else tracks
+        return refused([t for t in tracks if t != MASTER], action)
+
     def _is_audio_track(self, t):
         kinds = self._router._track_kinds
         return 0 <= t < len(kinds) and kinds[t] == TRACK_AUDIO
@@ -243,6 +252,8 @@ class EffectsMixin:
         piste courante, avec Undo."""
         t = self._fx_target()
         label = effects.label_of(name)
+        if self._fx_frozen_refused("Ajouter un effet", [t]):
+            return
         self._add_undo(f"Effet ajouté : {label}, {fx_name(t)}")
         fx = track_effects.normalize(self._track_fx(t))
         fx["effects"].append(track_effects.new_effect(name))
@@ -256,6 +267,8 @@ class EffectsMixin:
         12i4 : seules les pistes qui ont des effets ; état pris sur la piste
         courante si elle en a, sinon sur la première ; aucune : bip, rien
         de changé."""
+        if self._fx_frozen_refused("Activer / retirer les effets"):
+            return
         targets = self._fx_target_tracks()
         tracks = [t for t in targets if self._track_fx(t)["effects"]]
         if not tracks:                       # rien à activer ni retirer (12i4)
@@ -295,6 +308,8 @@ class EffectsMixin:
         if getattr(self, "_audio_rec", None) is not None:
             self._alert_beep()
             self._show_status(f"{title} : impossible pendant une prise audio")
+            return 0
+        if self._fx_frozen_refused(title):
             return 0
         tracks = [t for t in self._fx_target_tracks() if self._fx_heard_effects(t)]
         audio = [t for t in tracks if self._is_audio_track(t)]
@@ -372,6 +387,8 @@ class EffectsMixin:
         if self._fx_target() == MASTER:                # chaîne fixe (14f1, M5)
             self._master_no_object()
             return
+        if self._fx_frozen_refused("Effets Pré-Fader"):   # volume par le bus (16e1)
+            return
         tracks = self._fx_target_tracks()
         on = not self._fx_menu_post_fader()
         word = "Pré-Fader" if on else "Post-Fader"
@@ -384,6 +401,8 @@ class EffectsMixin:
     def _toggle_effects_bypass(self):
         """F9 : Bypass de la chaîne des pistes visées (sur l'état de la piste
         courante) ; projet modifié, pas de point d'Undo (E6)."""
+        if self._fx_frozen_refused("Bypass de la chaîne"):
+            return
         tracks = self._fx_target_tracks()
         on = not self._track_fx(self._fx_target())["bypass"]
         for t in tracks:
@@ -401,6 +420,8 @@ class EffectsMixin:
         actifs s'ils l'étaient tous sur la piste courante ; Bypass de la
         chaîne inchangé. Projet modifié, pas de point d'Undo (comme F9).
         Aucun effet sur les pistes visées : bip."""
+        if self._fx_frozen_refused("Bypass des effets"):
+            return
         tracks = [t for t in self._fx_target_tracks() if self._track_fx(t)["effects"]]
         if not tracks:
             self._alert_beep()
@@ -425,6 +446,8 @@ class EffectsMixin:
         courante (E7). Chaque changement est entendu tout de suite ; Ok :
         un point d'Undo par opération ; Annuler : chaîne de l'ouverture."""
         t = self._fx_target()
+        if self._fx_frozen_refused("Ajouter un effet", [t]):
+            return
         orig = track_effects.normalize(self._track_fx(t))
         mark = self._fx_actions_mark()
         dlg = self._add_effect_dialog_class(
@@ -463,6 +486,8 @@ class EffectsMixin:
         (E8) : chaque changement est entendu tout de suite ; Ok : un seul
         point d'Undo ; Annuler : paramètres et bypass de l'ouverture."""
         t = self._fx_target()
+        if self._fx_frozen_refused("Paramètres des effets", [t]):
+            return
         orig = track_effects.normalize(self._track_fx(t))
         if not orig["effects"]:
             where = "le Master" if t == MASTER else fx_name(t).replace("piste", "la piste")

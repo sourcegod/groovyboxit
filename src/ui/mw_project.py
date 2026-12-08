@@ -18,6 +18,7 @@ from audio import audio_export
 from audio import audio_takes
 import record_modes
 import track_effects
+import track_freeze
 from ui import ui_beep
 from devices import audio_device as audio_devices
 from .dialogs import AudioExportDialog, ExportTargetDialog, \
@@ -1190,7 +1191,13 @@ class ProjectMixin:
         introuvables."""
         pats = self._all_patterns()
         rels = [ev.payload.get("file", "") for p in pats for _, ev in p.audio_clips()]
-        rels = [r for r in rels if r]
+        # clips mis de côté par un gel (Phase 9 étape 16f1, § 16a G8) ; le
+        # routeur fait foi pour le pattern joué
+        frozen = getattr(getattr(self, "_router", None), "_track_frozen", None)
+        rels += [rel for p in pats for rel in p.frozen_audio_files()]
+        if isinstance(frozen, list):
+            rels += [rel for s in frozen for rel in track_freeze.clip_files(s)]
+        rels = list(dict.fromkeys(r for r in rels if r))
         if not rels:
             return []
         mapping, missing = audio_takes.copy_takes(old_project, new_project, rels,
@@ -1200,6 +1207,10 @@ class ProjectMixin:
                 rel = ev.payload.get("file", "")
                 if rel in mapping and mapping[rel] != rel:
                     ev.payload = dict(ev.payload, file=mapping[rel])
+            p.repoint_frozen_files(mapping)
+        repoint = getattr(self, "_repoint_frozen", None)
+        if repoint is not None:
+            repoint(mapping)
         if missing:
             self._show_status("Prises audio introuvables : " + ", ".join(missing))
         return missing

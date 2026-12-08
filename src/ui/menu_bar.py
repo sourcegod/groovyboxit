@@ -199,6 +199,20 @@ MENUS = [
         Item("&Mute exclusif", "F3", windows=P),
         Item("&Solo exclusif", "F4", windows=P),
         Item("&Réinitialiser les Mute et Solo", "F5", windows=P),
+        SEP,
+        # Phase 9 étape 16f1 (§ 16a G2) : comme le sous-menu de Reaper, sans
+        # raccourci ;
+        # à la fin du menu (essai de l'utilisateur : plus facile d'accès)
+        Submenu("Rendu / &Gel des pistes", [
+            Item("Rendu en pistes stems M&ono (muter les originaux)",
+                 call="_render_stems", args=(True,), windows=P),
+            Item("Rendu en pistes stems S&téréo (muter les originaux)",
+                 call="_render_stems", args=(False,), windows=P),
+            Item("&Geler les pistes en Mono", call="_freeze_tracks", args=(True,), windows=P),
+            Item("Geler les pistes en &Stéréo", call="_freeze_tracks", args=(False,),
+                 windows=P),
+            Item("&Dégeler les pistes", call="_unfreeze_tracks", windows=P),
+        ]),
     ]),
     # Pattern (Phase 9 étape 3b1, § 3a E5) : Alt+P ; Ctrl+W et Ctrl+Shift+W
     # viennent de Fichier

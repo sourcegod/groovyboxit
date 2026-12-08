@@ -287,6 +287,13 @@ class AudioProcessMixin:
         tracks = self._track_editor.get_effective_tracks(self._player._cur_track)
         return [t for t in tracks if 0 <= t < len(kinds) and kinds[t] == TRACK_AUDIO]
 
+    def _process_frozen_refused(self, title):
+        """Piste gelée visée (Phase 9 étape 16f1, § 16a G11) : son clip est
+        son rendu, on ne le traite pas ; bip, annonce, vrai."""
+        refused = getattr(self, "_frozen_refused", None)
+        tracks = self._track_editor.get_effective_tracks(self._player._cur_track)
+        return refused is not None and refused(tracks, title)
+
     def _audio_process_range(self):
         """(a, b) en pas, limiteur droit exclu ; (None, None) sans les deux
         limiteurs."""
@@ -341,6 +348,8 @@ class AudioProcessMixin:
         if getattr(self, "_audio_rec", None) is not None:
             self._alert_beep()
             self._show_status(f"{title} : impossible pendant une prise audio")
+            return 0
+        if self._process_frozen_refused(title):
             return 0
         jobs, missing = self._audio_process_jobs()
         if not jobs:
@@ -401,6 +410,8 @@ class AudioProcessMixin:
         if getattr(self, "_audio_rec", None) is not None:
             self._alert_beep()
             self._show_status(f"{process.label_of(name)} : impossible pendant une prise audio")
+            return 0
+        if self._process_frozen_refused(process.label_of(name)):
             return 0
         jobs, missing = self._audio_process_jobs()
         if not jobs:

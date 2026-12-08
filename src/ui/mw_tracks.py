@@ -160,6 +160,9 @@ class TrackMixin:
                 "sfz": slot_type == InstrumentType.SFZ}
 
     def _track_properties_dialog(self):
+        refused = getattr(self, "_cur_track_frozen_refused", None)
+        if refused is not None and refused("Propriétés de la piste"):   # 16f1, G11
+            return
         tidx = self._player._cur_track
         rack_mode = self._router.rack_mode
         orig = dict(
@@ -432,6 +435,9 @@ class TrackMixin:
         if audio:                                   # piste audio (14f1, essai) : « Audio N »
             rank = sum(1 for k in kinds[:idx + 1] if k == TRACK_AUDIO)
             label = f"{head} - Audio {rank}"
+            frozen = getattr(self, "_frozen_tracks", None)   # piste gelée (16f1, G11)
+            if frozen is not None and frozen([idx]):
+                label += " [Gelée]"
         elif self._router.rack_mode:                # M14 : canal → ce qu'il joue
             ch = self._router.track_channel_now(idx)
             label = f"{head} - Canal {ch + 1} → {self._rack_channel_desc(ch)}" + (

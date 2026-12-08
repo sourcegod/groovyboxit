@@ -85,6 +85,8 @@ class CtrlHandler:
             )
             return True
         if not shift and not alt and key == ord('V'):
+            if win._cur_track_frozen_refused("Coller"):      # piste gelée (16f1, G11)
+                return True
             te         = win._track_editor
             cur        = win._player._cur_track
             pat        = win._player._pattern
@@ -180,6 +182,8 @@ class CtrlHandler:
             return True
         if not shift and not alt and key == ord('R'):
             mode = win._record_mode()       # le mode des Options (16b1, O1)
+            if win._cur_track_frozen_refused(mode.short):   # piste gelée (16f1, G11)
+                return True
             if win._cur_track_is_audio() and not win._audio_rec_prepare(
                     replace=mode.replace, mpc=mode.then_overdub):
                 return True                 # prise audio (14f1)

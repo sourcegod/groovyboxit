@@ -375,6 +375,34 @@ Suppr            Supprimer les pistes sélectionnées (ou la courante) : retiré
                  suivait la dernière supprimée (sinon la précédente), la sélection
                  est vidée ; la dernière piste, ou toutes : alerte, rien de
                  supprimé ; impossible pendant l'enregistrement
+Piste > Rendu / Gel des pistes (sans raccourci, comme Reaper) :
+                 sur les pistes sélectionnées, sinon la courante, du pattern
+                 courant ; rendu du pattern en boucle (les échos de la fin
+                 reviennent au début), dans un fichier WAV float 32 du dossier
+                 des prises ; Mutes, Solos, Master, volume et pan globaux
+                 ignorés ; pistes laissées : vides, ou vers une sortie MIDI
+                 externe ; un point d'Undo ; impossible pendant
+                 l'enregistrement ; ligne Master : sans objet
+  Rendu en pistes stems Mono / Stéréo (muter les originaux)
+                 rendu post-fader (avec le volume et le pan de la piste) dans
+                 une nouvelle piste audio juste après chacune, « nom (rendu) »,
+                 à volume 100, pan 0, sans effet ; les originales sont mutées ;
+                 Mono : moyenne des deux canaux
+  Geler les pistes en Mono / Stéréo
+                 rendu pré-fader (le son et les effets, sans le volume ni le
+                 pan) : la piste devient, à sa place, une piste audio qui joue
+                 ce rendu, « [Gelée] » ; son contenu (type, slot, canal,
+                 effets, notes et clips) est mis de côté avec elle ; volume,
+                 pan, Mute, Solo, nom (F2) restent réglables. Verrouillée :
+                 enregistrer, coller, Ctrl+Suppr, Propriétés, effets (dont
+                 Effets Pré-Fader), traitements audio, éditeur MIDI : bip,
+                 « piste 3 gelée ». Moins de calcul pendant la lecture. Tempo
+                 ou longueur du pattern changés ensuite : le rendu ne suit pas,
+                 dégeler puis regeler
+  Dégeler les pistes
+                 le contenu mis de côté revient ; volume, pan, Mute, Solo et
+                 nom restent ceux du moment ; le fichier du gel reste sur le
+                 disque (Ctrl+Z revient au gel)
 Alt+Entrée       Ouvrir les propriétés de la piste sélectionnée :
                  Type de piste (MIDI ou Audio ; une piste audio enregistre une entrée
                  audio, ses réglages MIDI sont grisés), Entrée audio (entrées cochées

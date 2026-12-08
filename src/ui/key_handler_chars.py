@@ -128,6 +128,8 @@ class CharHandler:
 
         # Shift+V : coller en mélangeant (merge) à partir de la position courante
         if not ctrl and shift and not alt and key == ord('V'):
+            if win._cur_track_frozen_refused("Coller"):      # piste gelée (16f1, G11)
+                return True
             te  = win._track_editor
             cur = win._player._cur_track
             pat = win._player._pattern
@@ -336,6 +338,8 @@ class CharHandler:
                 win._refresh_track_list()
                 win._show_status("Replace Rec: Off")
             else:
+                if win._cur_track_frozen_refused("Remplacement"):   # piste gelée (16f1, G11)
+                    return True
                 audio = win._cur_track_is_audio()            # prise audio (14f1)
                 if audio and not win._audio_rec_prepare(replace=True):   # Remplacer (14g2)
                     return True
@@ -358,6 +362,8 @@ class CharHandler:
                 win._show_status("Rec: Off")
             else:
                 mode = win._record_mode()                    # le mode des Options (16b1, O1)
+                if win._cur_track_frozen_refused(mode.short):   # piste gelée (16f1, G11)
+                    return True
                 audio = win._cur_track_is_audio()            # prise audio (14f1)
                 if audio and not win._audio_rec_prepare(replace=mode.replace,
                                                         mpc=mode.then_overdub):
