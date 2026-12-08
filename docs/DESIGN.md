@@ -20667,3 +20667,45 @@ originales mutées (G9) ; gel, piste verrouillée, dégel, Undo (G10-G13).
   `project_01.gvp` ;
 - deux tests lents sans marque (`test_loop_folds_the_echoes`,
   `test_chorus_independent_of_block_size[1]`).
+
+## Phase 9 étape 17a — Menu « Aller à » : Gauche / Droite bloquées (plan)
+
+**Signalé** à l'essai de la Phase 9 étape 16f1 (2026-12-07), précisé à
+l'essai du 2026-12-08 : Alt+R (Traitement), Droite jusqu'à Outils, Gauche
+jusqu'à « Aller à » : tout va bien ; Bas, puis Droite : on passe bien de
+menu en menu ; mais au retour par Gauche dans « Aller à », Droite et
+Gauche y restent bloquées, Orca dit « Mesure précédente ». Même symptôme
+que la régression corrigée en 12h2 (pointeur de la souris immobile
+au-dessus du menu), mais seulement après être entré dans un menu.
+
+**Non reproduit sous écran virtuel** : les touches simulées des tests
+(`send_real_key`) entrent directement dans le menu, sans le serveur
+graphique ni la prise du clavier de GTK ; le scénario de l'utilisateur,
+le pointeur posé à sept hauteurs dans « Aller à », passe.
+
+**Diagnostic par une trace** provisoire (variable `MENUKEYS_TRACE`, jamais
+committée) dans la vraie session de l'utilisateur : touches reçues par
+les menus, élément sélectionné, `bar_item`, `keyboard`, entrées du
+pointeur bloquées ou non. Elle montre :
+- à chaque changement de menu, `pointer_blocked` est appelé par une
+  entrée du pointeur sur la barre à l'instant où l'ancien menu est fermé
+  et le suivant pas encore ouvert : « aucun menu ouvert », il relâche le
+  blocage (`keyboard = False`) ;
+- en mode barre (sur un titre), `_open` le reprend aussitôt : Gauche /
+  Droite marchaient ;
+- après Bas, c'est GTK seul qui change de menu : le blocage, relâché au
+  premier Droite, n'est jamais repris ; revenu sur « Aller à », ouvert
+  sous le pointeur, GTK y sélectionne « Mesure précédente » et y revient à
+  chaque flèche.
+
+**Correctif (A1)** : `pointer_blocked` vrai tant que la barre ouverte au
+clavier n'est pas refermée, et non plus « tant qu'un menu est ouvert ».
+Le blocage tombe au signal GTK `deactivate` de la barre (fin de sa prise
+du clavier : Échap, élément choisi, clic ailleurs), branché par
+`gtk_menu.on_deactivate` sur `MenuKeys._bar_closed`, et à `close()`.
+Une fois la barre refermée, le pointeur retrouve son rôle (A2).
+
+**Étapes** : 17a (ce plan), 17b1 (correctif), 17c1 (tests : `pointer_blocked`
+ne tombe plus entre deux menus, `deactivate` le fait tomber, scénario de
+l'essai sur la vraie fenêtre autant que l'écran virtuel le permet,
+mutations), 17d1 (clôture).
