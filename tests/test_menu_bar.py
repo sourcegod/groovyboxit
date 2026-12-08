@@ -406,10 +406,25 @@ class _Frame(menu_bar.MenuBarMixin, wx.Frame):
 
 
 def _yield(n=10, sleep=0.0):
+    """Événements en attente traités n fois. Pas wx.SafeYield (Phase 9 étape
+    18b2) : il désactive puis réactive toutes les fenêtres à chaque appel,
+    environ 110 ms sur la vraie fenêtre principale (passage M de l'Avancé :
+    154 s, dont 98 s pour quatre tests). Une action différée (CallLater)
+    s'attend par _wait, pas par la lenteur des passages."""
     for _ in range(n):
         if sleep:
             time.sleep(sleep)
-        wx.SafeYield()
+        wx.GetApp().Yield(True)
+
+
+def _wait(cond, timeout=2.0):
+    """Événements traités jusqu'à cond() vrai (au plus timeout secondes) ;
+    rend cond()."""
+    end = time.monotonic() + timeout
+    while not cond() and time.monotonic() < end:
+        time.sleep(0.005)
+        wx.GetApp().Yield(True)
+    return cond()
 
 
 @pytest.fixture(scope="module")
@@ -1228,7 +1243,7 @@ def _warp(x, y):
     gdk.gdk_device_warp.argtypes = [V, V, ctypes.c_int, ctypes.c_int]
     seat = gdk.gdk_display_get_default_seat(gdk.gdk_display_get_default())
     gdk.gdk_device_warp(gdk.gdk_seat_get_pointer(seat), gdk.gdk_screen_get_default(), x, y)
-    _yield(10)
+    _yield(10, 0.01)          # entrée et mouvement du pointeur : par le serveur X (18b2)
 
 
 def _pointer_in_menu(win, index, dy=90):
@@ -1352,7 +1367,7 @@ def test_main_window_down_then_items_run_by_their_letter(bar_mode, monkeypatch):
     _real_key(win, DOWN)
     assert _state(win) == ("Aide", "Aide clavier")
     _real_key(win, ord("c"))
-    _yield(10)
+    assert _wait(lambda: shown)                       # après MENU_DELAY_MS
     assert _state(win) is None
     assert shown == [1] and win.bells == []
 

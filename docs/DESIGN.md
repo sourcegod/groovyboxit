@@ -20841,3 +20841,29 @@ remplacement, Undo, annonce, aide F1, SPECS) → 18e1 (tests), 18f1
   défaut `pre_fader=True` du gel est gardé) : rendu d'une piste seule
   inchangé.
 - Rien de visible dans l'appli avant 18d1.
+
+### Avenant 18b2 (tests — durée du passage M de l'Avancé)
+
+Signalé par l'utilisateur à l'essai de 18b1 : les tests sont nettement
+plus longs depuis quelque temps.
+
+- **Mesure** : Avancé en 223 s, dont le **passage M** (vrais menus GTK)
+  en **154 s** pour 275 tests (≈ 9 s pour 192 tests en 6g4) ; quatre
+  tests de `test_menu_bar.py` sur la vraie fenêtre principale en 98 s
+  (17c1 : 38 s, 12h2 : 24 s, 9b1 : 19 s, 13d1 : 16 s).
+- **Pas une régression de l'appli** : le test de 9b1 prend ≈ 18 s aux
+  tags des étapes 10, 12, 14 et 16. La durée vient de chaque nouveau test
+  sur la vraie fenêtre.
+- **Cause** : `_yield` de `test_menu_bar.py` appelait `wx.SafeYield`,
+  qui désactive puis réactive toutes les fenêtres à chaque appel :
+  ≈ 110 ms sur la vraie fenêtre principale (190 appels, 22 s pour un
+  test ; les touches GTK elles-mêmes : 0,09 s).
+- **Correctif** : `wx.GetApp().Yield(True)`. Deux attentes cachées par
+  la lenteur, rendues explicites : `_wait(cond)` pour l'action différée
+  d'un élément de menu (`MENU_DELAY_MS`, 150 ms ; sans elle, l'action
+  partait après le test sur la vraie boîte d'aide et bloquait la suite) ;
+  10 ms par passage dans `_warp` (entrée du pointeur par le serveur X ;
+  sans elles, le test de 12h2 ne voyait plus « pointeur jamais bloqué »).
+- **Mutations** : ancien `pointer_blocked` (17b1) et pointeur jamais
+  bloqué (12h2) : tuées. `test_menu_bar.py` : 124 tests en 5,5 s au lieu
+  de ≈ 150 s (trois passages de suite verts).
