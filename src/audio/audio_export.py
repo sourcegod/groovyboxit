@@ -42,6 +42,9 @@
     repliées), Mutes, Solos, chaîne Master, volume et pan globaux ignorés ;
     pré-fader (gel) : la piste à volume 100 et pan 0 (neutral) ; post-fader
     (stems) : avec son volume et son pan ; mono : moyenne des deux canaux.
+    render_tracks (Phase 9 étape 18b1, § 18a R6) : plusieurs pistes
+    mélangées dans un seul fichier, mêmes règles, post-fader par défaut
+    (rendu en une seule piste) ; render_track passe par lui.
 
     Prototype, cible C/C++ (moteur audio) : aucune dépendance à wx ;
     événements à un indice d'échantillon, rendu par blocs dans un tampon
@@ -622,11 +625,33 @@ def render_track(pattern, tempo_map, router, voice_manager, track, *, pre_fader=
     sa chaîne d'effets comprise ; sinon (stems) : avec son volume et son
     pan. mono : moyenne des deux canaux, données (n, 1). Le routeur de
     l'écoute n'est pas modifié. Retourne un RenderResult."""
+    return render_tracks(pattern, tempo_map, router, voice_manager, [track],
+                         pre_fader=pre_fader, mono=mono, samplerate=samplerate,
+                         progress=progress, cancelled=cancelled, status_cb=status_cb)
+
+
+def render_tracks(pattern, tempo_map, router, voice_manager, tracks, *, pre_fader=False,
+                  mono=False, samplerate=Mixer.SAMPLERATE, progress=None, cancelled=None,
+                  status_cb=None):
+    """Rendu de plusieurs pistes mélangées dans un seul fichier (Phase 9
+    étape 18b1, § 18a R6) : comme render_track (régime établi, Mutes et
+    Solos ignorés, sans chaîne Master ni volume / pan globaux, non écrêté),
+    les pistes de tracks seules. Post-fader par défaut (rendu en une seule
+    piste : effets, volume et pan de chaque piste) ; pre_fader : chacune à
+    volume 100 et pan 0. Doublons ignorés ; ValueError si tracks est vide ou
+    si une piste est hors du pattern. Retourne un RenderResult."""
+    tracks = sorted(set(tracks))
+    if not tracks:
+        raise ValueError("aucune piste à rendre")
+    count = len(pattern._tape)
+    for t in tracks:
+        if not 0 <= t < count:
+            raise ValueError(f"piste {t + 1} hors du pattern ({count} pistes)")
     result = render_pattern(pattern, tempo_map, router, voice_manager, end=END_LOOP,
                             master_pan=0, master_volume=1.0, samplerate=samplerate,
                             progress=progress, cancelled=cancelled, status_cb=status_cb,
-                            tracks=[track], use_mutes=False, use_solos=False,
-                            master_fx=None, neutral=(track,) if pre_fader else ())
+                            tracks=tracks, use_mutes=False, use_solos=False,
+                            master_fx=None, neutral=tuple(tracks) if pre_fader else ())
     if mono:
         result = replace(result, data=mono_data(result.data))
     return result

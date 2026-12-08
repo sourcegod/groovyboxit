@@ -20826,3 +20826,18 @@ liste, « Nouvelle piste » comprise).
 18c1 (tests), 18d1 (dialogue et appli : menu, refus, destination,
 remplacement, Undo, annonce, aide F1, SPECS) → 18e1 (tests), 18f1
 (clôture).
+
+### Avancement 18b1 (implémentation — données et rendu)
+
+- **`audio_export.render_tracks(pattern, tempo_map, router,
+  voice_manager, tracks, *, pre_fader=False, mono=False, …)`** : les
+  pistes de `tracks` mélangées dans un seul `RenderResult`, mêmes règles
+  que `render_track` (régime établi END_LOOP, Mutes / Solos ignorés, sans
+  chaîne Master ni volume / pan globaux, non écrêté) ; **post-fader par
+  défaut** (R6 : effets, volume et pan de chaque piste) ; `pre_fader` :
+  chacune à volume 100 et pan 0 ; doublons ignorés ; `ValueError` si la
+  liste est vide ou si une piste est hors du pattern.
+- `render_track` passe par `render_tracks` avec une seule piste (son
+  défaut `pre_fader=True` du gel est gardé) : rendu d'une piste seule
+  inchangé.
+- Rien de visible dans l'appli avant 18d1.
