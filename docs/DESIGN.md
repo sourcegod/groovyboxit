@@ -20745,3 +20745,24 @@ mutations), 17d1 (clôture).
   n'échoue que sur le blocage tombé. Un test de la démonstration avec
   pointeur, qui ne voyait pas l'ancien défaut, a été retiré.
 - Mutations : 9 sur 9 tuées.
+
+### Clôture de l'étape 17 (17d1)
+
+**Bilan** (2026-12-08, 6216 + 275 + 28 tests verts) : le blocage du
+pointeur de la barre de menus tient jusqu'à la fermeture de la barre
+(`deactivate`), et non plus « tant qu'un menu est ouvert » ; Gauche /
+Droite ne restent plus bloquées sur « Mesure précédente » au retour dans
+« Aller à » après être entré dans un menu (A1, A2).
+
+**Commits** : 17a (plan), 17b1 (correctif), 17c1 (tests), 17d1 (clôture).
+
+**Leçon** : non reproductible sous écran virtuel (touches simulées sans la
+prise du clavier de GTK, pointeur dans un coin) ; une trace conditionnée
+par une variable d'environnement, dans la session de l'utilisateur, a
+donné la cause en un essai, comme en 12h2. Journal à écrire dans le
+dossier du projet, pas dans un dossier temporaire qui peut être vidé.
+
+**Essai de l'utilisateur** : 17b1 concluant.
+
+**Suites** : celles de l'étape 16 (SpinCtrl en listes, rendu en tâche de
+fond, dossier des projets isolé dans les tests, deux tests lents).

@@ -17,6 +17,27 @@ Rubriques :
 
 # Phase 9 — Interface
 
+## Phase 9 étape 17 — Menu « Aller à » : Gauche / Droite bloquées
+
+2026-12-08 · tag `Phase_9_Etape_17_Menu_Aller_A_Bloque_Complet`
+
+### Corrigé
+- Barre de menus : après être entré dans un menu (Bas), puis passé d'un
+  menu à l'autre par Droite / Gauche, le retour dans « Aller à » y
+  bloquait Droite et Gauche sur « Mesure précédente ». La souris immobile
+  au-dessus de ce menu reprenait la main : son blocage, posé en Phase 9
+  étape 12, tombait un instant entre deux menus et n'était plus repris.
+  Il tient maintenant jusqu'à la fermeture de la barre (Échap, élément
+  choisi, clic ailleurs) ; la souris retrouve ensuite son rôle.
+
+### Technique
+- `menukeys` : `gtk_menu.on_deactivate` (signal `deactivate` de la
+  barre) → `MenuKeys._bar_closed` ; `pointer_blocked` ne regarde plus les
+  menus ouverts ; cause trouvée par une trace dans la session de
+  l'utilisateur (non reproductible sous écran virtuel) ;
+  `tests/gtk_keys.call_between_menus` imite l'instant entre deux menus ;
+  6216 + 275 + 28 tests.
+
 ## Phase 9 étape 16 — Rendu et gel des pistes
 
 2026-12-08 · tag `Phase_9_Etape_16_Rendu_Gel_Pistes_Complet`
