@@ -110,6 +110,7 @@ class MenuKeys:
         gtk_menu.watch_alt(gtk_menu.toplevel(bar), self.alt_state,
                            lambda: wx.CallAfter(self._alt_alone), keep=frame)
         gtk_menu.ignore_pointer(gtk_menu.menubar_widget(bar), self.pointer_blocked, keep=frame)
+        gtk_menu.on_deactivate(gtk_menu.menubar_widget(bar), self._bar_closed, keep=frame)
         for i, bar_item in enumerate(gtk_menu.bar_items(bar)):
             letter = self.extra_letters.get(i)
             if letter and letter not in self.taken:
@@ -209,11 +210,19 @@ class MenuKeys:
         return self._open((opened[0] + step) % count, select=False)
 
     def pointer_blocked(self):
-        """Vrai tant que des menus ouverts au clavier le sont encore ; une
-        fois tout fermé, le pointeur retrouve son rôle (clic sur un titre)."""
-        if self.keyboard and not self.open_menus():
-            self.keyboard = False
+        """Vrai tant que la barre ouverte au clavier n'est pas refermée ; une
+        fois refermée, le pointeur retrouve son rôle (clic sur un titre).
+        Pas « tant qu'un menu est ouvert » (Phase 9 étape 17) : entre deux
+        menus, aucun n'est ouvert un instant ; le blocage tombait alors, et
+        après Bas (GTK seul change de menu) n'était jamais repris — le menu
+        rouvert sous le pointeur (« Aller à ») y sélectionnait « Mesure
+        précédente » et Gauche / Droite y restaient bloquées."""
         return self.keyboard
+
+    def _bar_closed(self):
+        """La barre s'est refermée (signal deactivate de GTK)."""
+        self.keyboard = False
+        self.bar_item = None
 
     def close(self):
         self.keyboard = False

@@ -467,6 +467,37 @@ def ignore_pointer(widget, blocked, keep):
         _gobject().g_signal_connect_data(widget, signal, cb, None, None, 0)
 
 
+_VOID_CB = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p)
+_gobj_void = None
+
+
+def on_deactivate(widget, callback, keep):
+    """callback() quand la barre (GtkMenuShell) widget se referme vraiment :
+    signal « deactivate », émis à la fin de sa prise du clavier (Échap, élément
+    choisi, clic ailleurs) ; jamais entre deux menus, quand l'un se ferme et
+    que le suivant n'est pas encore ouvert (Phase 9 étape 17)."""
+    global _gobj_void
+    if not available() or not widget:
+        return
+
+    def _cb(_widget, _data):
+        try:
+            callback()
+        except Exception:               # jamais d'exception à travers GTK
+            pass
+    cb = _VOID_CB(_cb)
+    if not hasattr(keep, "_gtk_menu_callbacks"):
+        keep._gtk_menu_callbacks = []
+    keep._gtk_menu_callbacks.append(cb)
+    if _gobj_void is None:              # autre instance : autres argtypes
+        lib = ctypes.CDLL("libgobject-2.0.so.0")
+        lib.g_signal_connect_data.restype = ctypes.c_ulong
+        lib.g_signal_connect_data.argtypes = [ctypes.c_void_p, ctypes.c_char_p, _VOID_CB,
+                                              ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int]
+        _gobj_void = lib
+    _gobj_void.g_signal_connect_data(widget, b"deactivate", cb, None, None, 0)
+
+
 def menubar_widget(menubar):
     """GtkMenuBar d'une vraie wx.MenuBar, ou None."""
     if not available() or not isinstance(menubar, wx.MenuBar):

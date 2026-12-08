@@ -20709,3 +20709,17 @@ Une fois la barre refermée, le pointeur retrouve son rôle (A2).
 ne tombe plus entre deux menus, `deactivate` le fait tomber, scénario de
 l'essai sur la vraie fenêtre autant que l'écran virtuel le permet,
 mutations), 17d1 (clôture).
+
+### Avancement 17b1 (correctif)
+
+- `gtk_menu.on_deactivate(widget, callback, keep)` : signal `deactivate`
+  de la barre (rappel sans valeur de retour, instance à part de
+  libgobject pour ses argtypes) ;
+- `MenuKeys._decorate` le branche sur `_bar_closed` (`keyboard` et
+  `bar_item` oubliés) ; `pointer_blocked` renvoie `keyboard`, sans plus
+  regarder les menus ouverts ;
+- trace de diagnostic retirée ;
+- essai de l'utilisateur concluant (sa suite, depuis un menu de gauche,
+  mode barre seul, Échap, Entrée) ;
+- rouge jusqu'à 17c1 : `test_pointer_blocked_while_keyboard_menus_are_open`
+  (décrit l'ancien relâchement « aucun menu ouvert »).
