@@ -576,6 +576,11 @@ class MainWindow(PatternMixin, SongMixin, ProjectMixin, TrackMixin, PadMixin,
         if col >= self._active_cols():         # hors de la mesure (20d1)
             wx.Bell()
             return
+        refused = getattr(self, "_cur_track_frozen_refused", None)
+        if refused is not None and refused("Grille"):     # piste gelée (16g1, G11)
+            self._cells[row][col].SetValue(bool(self._player._pattern.get_cell(
+                self._player._cur_track, row, 0, col)))
+            return
         self._cells[row][col].SetValue(bool(value))
         self._player._pattern.set_cell(
             self._player._cur_track, row, 0, col, 100 if value else 0

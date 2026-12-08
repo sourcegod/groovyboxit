@@ -302,6 +302,14 @@ class FakeWindow:
     def _track_properties_dialog(self):   self.calls.append('_track_properties_dialog')
     def _add_tracks_dialog(self):         self.calls.append('_add_tracks_dialog')      # 15d1
     def _remove_tracks(self):             self.calls.append('_remove_tracks')          # 15d1
+    frozen_tracks = ()                                                                  # 16f1
+    def _frozen_refused(self, tracks, action):
+        hit = [t for t in tracks if t in self.frozen_tracks]
+        if hit:
+            self.calls.append(('_frozen_refused', action, tuple(hit)))
+        return bool(hit)
+    def _cur_track_frozen_refused(self, action):
+        return self._frozen_refused([self._player._cur_track], action)
     def _assign_track_slot(self):         self.calls.append('_assign_track_slot')
     def _move(self, dr, dc):              self.calls.append(('_move', dr, dc))
     def _on_tab_order(self, shift):       self.calls.append(('_on_tab_order', shift))

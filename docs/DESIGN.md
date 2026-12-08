@@ -20598,3 +20598,35 @@ avant chaque commit d'implémentation.
   (corrigé en Phase 9 étape 12h2, pointeur de la souris) est revenu : de
   n'importe quel menu avant « Aller à » sauf Insertion, et en venant de la
   droite. À traiter dans une étape à part.
+
+### Avancement 16g1 (tests — appli)
+
+- **Nouveau** `tests/test_freeze_window.py` (64 tests, vraie fenêtre,
+  projet dans un dossier temporaire) : menu (dernier élément, ce qu'il
+  appelle) ; gel (fichier float 32 stéréo / mono à la longueur du
+  pattern, « [Gelée] », volume gardé, **même son qu'avant**, pistes
+  laissées, Master, enregistrement, Undo) ; dégel (mix du moment, Ctrl+Z
+  revient au gel) ; stems (place, noms, originales mutées, annonce aux
+  numéros d'après l'insertion, **post-fader = le son entendu**, mono,
+  maximum, Undo) ; verrou par les vraies touches et les commandes ;
+  projet enregistré et relu, Enregistrer sous.
+- **Adaptés** : `FakeWindow` de `test_key_manager` (`_frozen_refused`,
+  `_cur_track_frozen_refused`, utilisée aussi par `test_record_mpc` et
+  `test_record_options`) ; `test_menu_bar` (93 / 131 éléments grisés).
+- **Défaut ancien des tests corrigé** : les fixtures `main_win` de
+  `test_apply_effects` et `test_audio_process` partent d'un projet neuf.
+  Sans Préférences, la fenêtre ouvre `PROJECTS/project_01.gvp`, le vrai
+  projet de l'utilisateur (`isolated_preferences` isole les Préférences,
+  pas le dossier des projets).
+- **Trous du verrou de 16f1 trouvés et fermés** :
+  - Ctrl+Suppr a son propre chemin (`key_handler_ctrl`), distinct de
+    `erase_tracks` (Edition > Supprimer) : refusé aussi ;
+  - Ctrl+X (couper) : refusé ;
+  - grille (Entrée sur une case, `_set_cell` ; Espace lance la lecture) :
+    refusée, la case garde son état.
+- **Mutations** par script borné : 41 sur 41 tuées, après 4 tests ajoutés
+  (sélection hors du pattern, Mute de l'originale dans le store, clips mis
+  de côté d'un autre pattern à Enregistrer sous, piste gelée qui n'est pas
+  la première de la sélection).
+- Essai de l'utilisateur (Ctrl+Suppr, Ctrl+X, grille par Entrée, autre
+  piste libre) : concluant.

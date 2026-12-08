@@ -372,6 +372,11 @@ def test_effets_menu_items():
 def main_win():
     from ui.main_window import MainWindow
     w = MainWindow()
+    # projet neuf : sans Préférences, la fenêtre ouvre project_01.gvp du
+    # vrai dossier des projets (Phase 9 étape 16g1 : un projet enregistré à
+    # l'essai de 16f1, avec un écho sur la piste 2, faisait échouer ce test)
+    w._project_modified = False
+    w._new_project()
     yield w
     w._router.wait_loaded()
     w._close_midi_devices()

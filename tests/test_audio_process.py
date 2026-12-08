@@ -435,6 +435,10 @@ def test_audio_menu_items():
 def main_win():
     from ui.main_window import MainWindow
     win = MainWindow()
+    # projet neuf : sans Préférences, la fenêtre ouvre project_01.gvp du
+    # vrai dossier des projets (Phase 9 étape 16g1, voir test_apply_effects)
+    win._project_modified = False
+    win._new_project()
     yield win
     win._router.wait_loaded()
     win._close_midi_devices()

@@ -73,6 +73,8 @@ class CtrlHandler:
             te = win._track_editor
             cur = win._player._cur_track
             tracks = te.get_effective_tracks(cur)
+            if win._frozen_refused(tracks, "Couper"):        # piste gelée (16g1, G11)
+                return True
             win._add_undo(
                 f"Effacer grille piste{'s' if len(tracks) > 1 else ''} "
                 f"{', '.join(str(i + 1) for i in tracks)}"
@@ -222,6 +224,8 @@ class CtrlHandler:
             te = win._track_editor
             cur = win._player._cur_track
             tracks = te.get_effective_tracks(cur)
+            if win._frozen_refused(tracks, "Effacer"):       # piste gelée (16g1, G11)
+                return True
             win._add_undo(
                 f"Effacer piste{'s' if len(tracks) > 1 else ''} "
                 f"{', '.join(str(i + 1) for i in tracks)}"
