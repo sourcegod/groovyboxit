@@ -20723,3 +20723,25 @@ mutations), 17d1 (clôture).
   mode barre seul, Échap, Entrée) ;
 - rouge jusqu'à 17c1 : `test_pointer_blocked_while_keyboard_menus_are_open`
   (décrit l'ancien relâchement « aucun menu ouvert »).
+
+### Avancement 17c1 (tests)
+
+- `tests/gtk_keys.py` : `call_between_menus(widgets, fn)` appelle fn au
+  signal « unmap » d'un menu (après son gestionnaire de classe : l'ancien
+  menu n'est plus affiché, le suivant pas encore) — l'instant où, dans la
+  session de l'utilisateur, une entrée du pointeur sur la barre appelait
+  `pointer_blocked` ; le pointeur de l'écran virtuel, dans un coin, n'en
+  produit pas.
+- `test_menukeys` : `test_pointer_blocked_while_keyboard_menus_are_open`
+  devient `test_pointer_blocked_until_the_bar_closes` (tenu entre deux
+  menus, relâché par `_bar_closed`) ; `enable` branche `on_deactivate` sur
+  la barre seule ; 6 nouveaux : `on_deactivate` sans GTK / sans widget,
+  blocage tenu entre deux menus après Bas et en mode barre, relâché à la
+  fermeture par GTK et à l'élément choisi.
+- `test_menu_bar` : scénario de l'essai sur la vraie fenêtre (Outils,
+  Gauche jusqu'à « Aller à », Bas, Droite / Gauche, pointeur dans « Aller
+  à »). Limite : sous l'écran virtuel, GTK ne sélectionne pas l'élément du
+  pointeur ; le code d'avant 17b1 garde la bonne suite de menus et
+  n'échoue que sur le blocage tombé. Un test de la démonstration avec
+  pointeur, qui ne voyait pas l'ancien défaut, a été retiré.
+- Mutations : 9 sur 9 tuées.

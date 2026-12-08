@@ -81,3 +81,44 @@ def send_real_key(widget, etype, keyval, state=0):
         return g.gtk_widget_event(widget, event)
     finally:
         gdk.gdk_event_free(event)                     # rend aussi la fenêtre
+
+
+_VOID_CB = ctypes.CFUNCTYPE(None, V, V)
+_gobj_unmap = None
+
+
+class call_between_menus:
+    """Appelle fn() quand l'un des menus GTK widgets se ferme (signal
+    « unmap », après le gestionnaire de classe : le menu n'est déjà plus
+    affiché et le suivant pas encore) — l'instant, entre deux menus, où une
+    entrée du pointeur sur la barre appelait pointer_blocked (Phase 9 étape
+    17c1, docs/DESIGN.md § 17a ; le pointeur de l'écran virtuel, dans un
+    coin, n'en produit pas). Gestionnaire de contexte : rappels retirés à
+    la sortie."""
+
+    def __init__(self, widgets, fn):
+        self.widgets, self.fn, self.ids, self.calls = list(widgets), fn, [], 0
+
+    def __enter__(self):
+        global _gobj_unmap
+        if _gobj_unmap is None:
+            lib = ctypes.CDLL("libgobject-2.0.so.0")
+            lib.g_signal_connect_data.restype = ctypes.c_ulong
+            lib.g_signal_connect_data.argtypes = [V, ctypes.c_char_p, _VOID_CB, V, V,
+                                                  ctypes.c_int]
+            lib.g_signal_handler_disconnect.argtypes = [V, ctypes.c_ulong]
+            _gobj_unmap = lib
+
+        def _cb(_widget, _data):
+            self.calls += 1
+            self.fn()
+        self.cb = _VOID_CB(_cb)
+        self.ids = [(w, _gobj_unmap.g_signal_connect_data(w, b"unmap", self.cb, None, None, 0))
+                    for w in self.widgets]
+        return self
+
+    def __exit__(self, *exc):
+        for w, i in self.ids:
+            _gobj_unmap.g_signal_handler_disconnect(w, i)
+        self.ids = []
+        return False

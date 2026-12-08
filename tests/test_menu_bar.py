@@ -1285,6 +1285,50 @@ def test_main_window_pointer_over_goto_menu(bar_mode):
 
 
 @pytest.mark.gui
+def test_main_window_pointer_over_goto_after_down(bar_mode):
+    """Régression signalée à l'essai de la Phase 9 étape 16f1 (corrigée en
+    17b1, docs/DESIGN.md § 17a) : de Traitement, Droite jusqu'à Outils,
+    Gauche jusqu'à « Aller à », Bas, Droite ; au retour par Gauche dans
+    « Aller à », Droite et Gauche y restaient bloquées sur « Mesure
+    précédente » (pointeur immobile au-dessus). L'instant entre deux menus,
+    où une entrée du pointeur sur la barre relâchait le blocage, est imité
+    par call_between_menus ; le pointeur est remis dans « Aller à » chaque
+    fois qu'il s'ouvre. Sous l'écran virtuel, GTK n'y sélectionne pas
+    l'élément du pointeur comme dans la session de l'utilisateur : le code
+    d'avant 17b1 garde la bonne suite de menus, mais échoue sur le blocage
+    tombé (dernière vérification)."""
+    from gtk_keys import call_between_menus
+    win = bar_mode
+    mb = win.GetMenuBar()
+    goto, outils = TITLES.index("Aller à"), TITLES.index("Outils")
+    menus = [_submenu(it) for it in gtk_menu.bar_items(mb)]
+    try:
+        with call_between_menus(menus, win._menukeys.pointer_blocked):
+            for _ in range(outils):
+                _real_key(win, RIGHT)
+            assert _state(win) == ("Outils", None)
+            for _ in range(outils - goto):
+                _real_key(win, LEFT)
+                if _state(win)[0] == "Aller à":
+                    _pointer_in_menu(win, goto)
+            assert _state(win) == ("Aller à", None)
+            _real_key(win, DOWN)
+            first = gtk_menu.label(gtk_menu.menu_items(gtk_menu.bar_items(mb)[goto])[0])
+            assert _state(win) == ("Aller à", first)
+            seen = []
+            for keyval in (RIGHT, LEFT, RIGHT, LEFT, LEFT):
+                _real_key(win, keyval)
+                if _state(win)[0] == "Aller à":
+                    _pointer_in_menu(win, goto)
+                seen.append(_state(win)[0])
+            assert seen == ["Insertion", "Aller à", "Insertion", "Aller à", "Transport"]
+            assert win._menukeys.pointer_blocked()
+        assert win.seen == [] and win.bells == []
+    finally:
+        _warp(0, 0)
+
+
+@pytest.mark.gui
 def test_main_window_alt_letter_stays_on_the_title(bar_mode):
     win = bar_mode
     gtk_menu.close(win.GetMenuBar())

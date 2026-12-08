@@ -27,7 +27,7 @@ import pytest
 import wx
 
 import menukeys
-from gtk_keys import send_real_key
+from gtk_keys import call_between_menus, send_real_key
 from menukeys import gtk_menu, keys
 from menukeys.gtk_menu import (AltState, GDK_FOCUS_CHANGE, GDK_KEY_PRESS,
                                GDK_KEY_RELEASE, GDK_MOD1_MASK, GDK_CONTROL_MASK,
@@ -1016,17 +1016,26 @@ def test_bar_move_without_a_keyboard_menu_uses_the_open_one(items):
     assert mk.bar_move(1) and calls[0] == ("open", 3)
 
 
-def test_pointer_blocked_while_keyboard_menus_are_open(items):
+def test_pointer_blocked_until_the_bar_closes(items):
+    """Phase 9 étape 17c1 (§ 17a A1-A2) : bloqué tant que la barre ouverte
+    au clavier n'est pas refermée — aucun menu ouvert un instant (entre deux
+    menus) ne le relâche plus ; la fermeture de la barre (deactivate) si."""
     mk, _calls, _bells, now, _fake = items
     assert not mk.pointer_blocked()                      # rien d'ouvert au clavier
     now[:] = [0]
     assert not mk.pointer_blocked()                      # ouvert à la souris
     mk.open_first()
     assert mk.pointer_blocked()
-    now[:] = []                                          # tout refermé (clic, élément choisi)
-    assert not mk.pointer_blocked() and mk.keyboard is False
+    now[:] = []                                          # entre deux menus
+    assert mk.pointer_blocked() and mk.keyboard
+    now[:] = [1]
+    mk.bar_item = None                                   # entré au clavier (Bas)
+    assert mk.pointer_blocked()
+    now[:] = []
+    mk._bar_closed()                                     # barre refermée (clic, élément choisi)
+    assert not mk.pointer_blocked() and mk.keyboard is False and mk.bar_item is None
     now[:] = [0]
-    assert not mk.pointer_blocked()                      # puis ouvert à la souris : libre
+    assert not mk.pointer_blocked()                      # puis ouverte à la souris : libre
 
 
 def test_close_forgets_the_keyboard(items, monkeypatch):
@@ -1186,6 +1195,9 @@ def test_bar_and_every_menu_ignore_the_pointer(monkeypatch):
     seen = []
     monkeypatch.setattr(gtk_menu, "ignore_pointer",
                         lambda widget, blocked, keep: seen.append((widget, blocked)))
+    closed = []
+    monkeypatch.setattr(gtk_menu, "on_deactivate",
+                        lambda widget, callback, keep: closed.append((widget, callback, keep)))
     try:
         mk = menukeys.enable(frame)
         _pump(5)
@@ -1193,6 +1205,8 @@ def test_bar_and_every_menu_ignore_the_pointer(monkeypatch):
         assert widgets[0] == gtk_menu.menubar_widget(mb) and widgets[0]
         assert sorted(widgets[1:]) == sorted(gtk_menu.submenu(it) for it in gtk_menu.bar_items(mb))
         assert all(b == mk.pointer_blocked for _w, b in seen)
+        # fermeture de la barre suivie sur la barre seule (Phase 9 étape 17c1)
+        assert closed == [(gtk_menu.menubar_widget(mb), mk._bar_closed, frame)]
     finally:
         frame.Destroy()
         _pump(5)
@@ -1221,3 +1235,81 @@ def test_item_selected_behind_the_keyboard_keeps_the_bar_mode(bar):
     _key(bar, DOWN)
     assert _where(bar) == ("Edition", "Refaire", True)                  # puis GTK
     assert bar.bells == [] and bar.hooked == []
+
+
+
+# ----------------------------------------------------------------------
+# Blocage du pointeur jusqu'à la fermeture de la barre (Phase 9 étape
+# 17c1, tests de 17b1 ; docs/DESIGN.md § 17a : il tombait entre deux
+# menus et, après Bas, n'était jamais repris — « Aller à » ouvert sous le
+# pointeur y sélectionnait « Mesure précédente »)
+# ----------------------------------------------------------------------
+
+def test_on_deactivate_without_gtk_or_widget(no_gtk):
+    keep = type("K", (), {})()
+    gtk_menu.on_deactivate(None, lambda: None, keep)
+    assert not hasattr(keep, "_gtk_menu_callbacks")
+
+
+def test_on_deactivate_without_widget():
+    if not gtk_menu.available():
+        pytest.skip("GTK seulement")
+    keep = type("K", (), {})()
+    gtk_menu.on_deactivate(None, lambda: None, keep)
+    assert not hasattr(keep, "_gtk_menu_callbacks")
+
+
+def _menus(frame):
+    return [_menu_of(frame, i) for i in range(len(TITLES))]
+
+
+@pytest.mark.gui
+def test_blocked_between_two_menus_after_down(bar):
+    """Bas puis Droite / Gauche : GTK seul change de menu ; appelé à
+    l'instant où l'ancien est fermé, pointer_blocked reste vrai."""
+    _key(bar, ord("e"))
+    _key(bar, DOWN)
+    assert _where(bar) == ("Edition", "Annuler", True) and bar.keys.bar_item is None
+    with call_between_menus(_menus(bar), bar.keys.pointer_blocked) as spy:
+        seen = []
+        for keyval in (RIGHT, RIGHT, LEFT, LEFT):
+            _key(bar, keyval)
+            seen.append(_where(bar)[0])
+            assert bar.keys.keyboard and bar.keys.pointer_blocked()
+    assert spy.calls >= 4
+    assert seen == ["Affichage", "Outils", "Affichage", "Edition"]
+
+
+@pytest.mark.gui
+def test_blocked_between_two_menus_in_bar_mode(bar):
+    with call_between_menus(_menus(bar), bar.keys.pointer_blocked) as spy:
+        for keyval in (RIGHT, RIGHT, LEFT):
+            _key(bar, keyval)
+            assert bar.keys.keyboard and bar.keys.pointer_blocked()
+    assert spy.calls >= 3 and _where(bar) == ("Edition", None, True)
+
+
+@pytest.mark.gui
+def test_released_when_the_bar_closes_by_gtk(bar):
+    """La barre refermée par GTK seul (deactivate), sans close() :
+    keyboard et bar_item oubliés, le pointeur est libre."""
+    assert bar.keys.pointer_blocked() and bar.keys.bar_item is not None
+    gtk_menu.close(bar.GetMenuBar())
+    _pump()
+    assert _where(bar) is None
+    assert bar.keys.keyboard is False and bar.keys.bar_item is None
+    assert not bar.keys.pointer_blocked()
+
+
+@pytest.mark.gui
+def test_released_when_an_item_is_chosen(bar, monkeypatch):
+    chosen = []
+    monkeypatch.setattr(bar, "ProcessCommand", lambda *a: chosen.append(a) or True,
+                        raising=False)
+    _key(bar, ord("e"))
+    _key(bar, DOWN)
+    assert bar.keys.pointer_blocked()
+    _key(bar, RETURN)
+    _pump()
+    assert _where(bar) is None
+    assert bar.keys.keyboard is False and not bar.keys.pointer_blocked()
