@@ -20940,3 +20940,31 @@ première ligne choisie à l'ouverture (R3 révisé).
 - Tests rouges jusqu'à 18e1 (3) : `test_submenu_is_the_last_of_the_track_menu`
   (cinq éléments), `test_menu_items_run_in_the_window` (positions dans le
   sous-menu), `test_greyed_items_of_each_window` (nombre d'éléments).
+
+### Avancement 18e1 (tests — dialogue et appli)
+
+- **Nouveau** `tests/test_render_single_window.py` (24 tests, vraie
+  fenêtre, faux dialogue pour la commande, vrai dialogue pour ses
+  listes) : menu (après les rendus en stems, avant les gels, exécuté) ;
+  dialogue (pistes rendables, « * », Espace, dernière source gardée,
+  curseur gardé, destinations refaites hors sources, « Nouvelle piste » à
+  la fin, choix gardé ou première ligne, focus sur les sources) ; ce que
+  reçoit le dialogue ; nouvelle piste (place, noms, mix neutre, clip,
+  fichier float 32 nommé d'après la destination, post-fader = ce qu'on
+  entend, mono, mute ou non, sélection, piste courante, annonce, Undo,
+  maximum sans fichier) ; piste audio existante (contenu remplacé, réglages
+  gardés, Undo) ; sources changées dans le dialogue ; refus ; piste gelée
+  source.
+- **Adaptés** (rouges depuis 18d1) : `test_submenu_is_the_last_of_the_track_menu`
+  (six éléments), `test_menu_items_run_in_the_window` (positions),
+  `test_greyed_items_of_each_window` (94 / 132).
+- **Mutations** : 28 sur 28 tuées (commande 19, dialogue 9). Un premier
+  passage a fait planter la machine pendant la 6e mutation (cause non
+  trouvée ; la mutation laissée dans `mw_freeze.py`, le `finally` n'ayant
+  pas tourné, a été retirée à la main). Repris par lots de 5 à 9, au
+  premier plan, un seul fichier de tests, garde-fou mémoire (groupe tué
+  sous 1,5 Go disponibles) et contrôle des processus restants : minimum
+  ≈ 5,6 Go disponibles, aucun Xvfb restant ; la 6e, seule : tuée,
+  normalement.
+- SPECS (arborescence, table, ligne de `test_freeze_window.py`),
+  `check_specs_tests`.

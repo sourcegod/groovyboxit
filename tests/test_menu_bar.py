@@ -1067,8 +1067,9 @@ def test_greyed_items_of_each_window():
         # 12i3 : + 1 (Bypass des effets, Ctrl+F9) ; 13d1 : + 1 (Effets Pré-Fader, nommé ainsi en 16b1) ;
         # Phase 9 étape 14f1 : + 1 (Afficher la piste Master, Ctrl+F8) ;
         # Phase 9 étape 15d1 : + 2 (Ajouter des pistes…, Supprimer les pistes) ;
-        # Phase 9 étape 16f1 : + 5 (sous-menu Rendu / Gel des pistes)
-        assert len(greyed[menu_bar.MIDI]) == 93 and len(greyed[menu_bar.SONGS]) == 131
+        # Phase 9 étape 16f1 : + 5 (sous-menu Rendu / Gel des pistes) ;
+        # Phase 9 étape 18d1 : + 1 (Rendu en une seule piste…)
+        assert len(greyed[menu_bar.MIDI]) == 94 and len(greyed[menu_bar.SONGS]) == 132
         # Fichier, Fenêtres, Aide jamais grisés
         for kind in menu_bar.ALL:
             for text in ("Nouveau projet", "Ouvrir un projet…", "Enregistrer sous…",

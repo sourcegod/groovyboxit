@@ -4,8 +4,8 @@
     Rendu et gel des pistes dans la fenêtre principale (Phase 9 étape 16g1,
     tests de 16f1, docs/DESIGN.md § Phase 9 étape 16a G2-G14) — vraie
     fenêtre, projet dans un dossier temporaire :
-    - menu Piste > Rendu / Gel des pistes : à la fin du menu, cinq
-      éléments, sans raccourci, ce qu'ils appellent ;
+    - menu Piste > Rendu / Gel des pistes : à la fin du menu, six
+      éléments (rendu en une seule piste : 18d1), sans raccourci, ce qu'ils appellent ;
     - gel : piste audio jouant le clip de son rendu, fichier float 32 du
       dossier des prises, mono ou stéréo, libellé « [Gelée] », volume gardé,
       même son qu'avant, Undo ; pistes laissées (vide, sortie MIDI externe,
@@ -91,6 +91,7 @@ def test_submenu_is_the_last_of_the_track_menu():
     assert [(it.label, it.call, it.args, it.accel) for it in sub.items] == [
         ("Rendu en pistes stems M&ono (muter les originaux)", "_render_stems", (True,), None),
         ("Rendu en pistes stems S&téréo (muter les originaux)", "_render_stems", (False,), None),
+        ("Rendu en une seule &piste…", "_render_single_track", (), None),     # 18d1
         ("&Geler les pistes en Mono", "_freeze_tracks", (True,), None),
         ("Geler les pistes en &Stéréo", "_freeze_tracks", (False,), None),
         ("&Dégeler les pistes", "_unfreeze_tracks", (), None)]
@@ -98,9 +99,9 @@ def test_submenu_is_the_last_of_the_track_menu():
 
 def test_menu_items_run_in_the_window(win, proj):
     sub = [it for it in _sub_items() if it is not None][-1]
-    menu_bar.run(win, sub.items[3])                       # Geler en Stéréo
+    menu_bar.run(win, sub.items[4])                       # Geler en Stéréo
     assert win._router.is_frozen(1)
-    menu_bar.run(win, sub.items[4])                       # Dégeler
+    menu_bar.run(win, sub.items[5])                       # Dégeler
     assert not win._router.is_frozen(1)
 
 
