@@ -20968,3 +20968,37 @@ première ligne choisie à l'ouverture (R3 révisé).
   normalement.
 - SPECS (arborescence, table, ligne de `test_freeze_window.py`),
   `check_specs_tests`.
+
+### Clôture de l'étape 18 (18f1)
+
+**Bilan** (2026-12-09, 6256 + 275 + 28 tests verts) : « Rendu en une
+seule piste… » dans Piste > Rendu / Gel des pistes ; sources mélangées
+post-fader dans une nouvelle piste audio ou une piste audio existante
+(contenu remplacé), mono ou stéréo, originales mutées au choix, un point
+d'Undo (R1-R10 ; R2 et R3 revus à l'essai : sources changées dans le
+dialogue par « * » et Espace, « Nouvelle piste » à la fin des
+destinations, première ligne choisie, focus sur les sources).
+
+**Commits** : 18a (plan), 18b1 (`render_tracks`), 18b2 (durée des tests
+de menus : 154 s → 11 s), 18c1 (tests), 18d1 (dialogue et appli), 18e1
+(tests), 18f1 (clôture).
+
+**Leçons** :
+- `wx.SafeYield` en boucle sur la vraie fenêtre principale : ≈ 110 ms par
+  appel ; sa lenteur cachait des attentes réelles (action différée d'un
+  menu, pointeur par le serveur X), à rendre explicites ; refaire les
+  mutations après un tel changement (18b2).
+- Mutations : un passage de 28 d'affilée a fait planter la machine, le
+  `finally` n'a pas tourné et une mutation est restée dans `src/` ;
+  après un plantage, `git diff src/` d'abord ; lots courts, garde-fou
+  mémoire, contrôle des processus restants (18e1).
+
+**Essais de l'utilisateur** : 18b1, 18d1 (deux essais) : concluants.
+
+**Suites** :
+- Orca ne lit pas le nouvel état « * » d'une source après Espace dans le
+  dialogue (il le voit en revenant sur la ligne) ; `SetString`, puis ligne
+  retirée et remise : sans effet ; à reprendre (piste : curseur déplacé
+  sur une ligne voisine puis ramené) ;
+- celles de l'étape 16 (SpinCtrl en listes, rendu en tâche de fond,
+  dossier des projets isolé dans les tests, deux tests lents).

@@ -17,6 +17,40 @@ Rubriques :
 
 # Phase 9 — Interface
 
+## Phase 9 étape 18 — Rendu en une seule piste
+
+2026-12-09 · tag `Phase_9_Etape_18_Rendu_Une_Seule_Piste_Complet`
+
+### Ajouté
+- Piste > Rendu / Gel des pistes > « Rendu en une seule piste… » (après
+  les rendus en stems), comme le « Bounce to Track(s) » de Sonar :
+  plusieurs pistes mélangées dans une seule piste audio, post-fader
+  (effets, volume et pan de chacune), Mute et Solo ignorés. Dialogue :
+  - Pistes sources : toutes les pistes qui ont un contenu, « * » devant
+    les sources (au départ la sélection, sinon la piste courante) ; Espace
+    ajoute ou retire ; focus ici à l'ouverture ;
+  - Destination : une piste audio du pattern (jamais une piste MIDI, une
+    source ou une piste gelée), dont le contenu est remplacé (nom, volume,
+    pan et effets gardés), ou « Nouvelle piste », à la fin de la liste,
+    insérée juste après la dernière source (« nom (rendu) » ou « Rendu des
+    pistes 2, 4 ») ;
+  - Mode stéréo ou mono ; « Muter les originales » (cochée).
+  Un point d'Undo ; pistes vides ou vers une sortie MIDI externe
+  laissées et annoncées ; maximum de pistes des Préférences respecté.
+
+### Corrigé
+- Tests : le passage des vrais menus GTK du niveau Avancé prenait 154 s
+  (≈ 9 s à sa création) ; il en prend 11 (`wx.SafeYield` coûtait
+  ≈ 110 ms par appel sur la vraie fenêtre principale).
+
+### Technique
+- `audio_export.render_tracks` (pistes mélangées, post-fader par
+  défaut ; `render_track` passe par lui) ; `RenderSingleTrackDialog` ;
+  `TrackFreezeMixin._render_single_track` ; `test_render_single_track.py`,
+  `test_render_single_window.py` ; mutations 11 / 12 (1 équivalente) et
+  28 / 28 ; reste ouvert : Orca ne lit pas l'état « * » d'une source
+  après Espace ; 6256 + 275 + 28 tests.
+
 ## Phase 9 étape 17 — Menu « Aller à » : Gauche / Droite bloquées
 
 2026-12-08 · tag `Phase_9_Etape_17_Menu_Aller_A_Bloque_Complet`
