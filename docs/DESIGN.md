@@ -20867,3 +20867,19 @@ plus longs depuis quelque temps.
 - **Mutations** : ancien `pointer_blocked` (17b1) et pointeur jamais
   bloqué (12h2) : tuées. `test_menu_bar.py` : 124 tests en 5,5 s au lieu
   de ≈ 150 s (trois passages de suite verts).
+
+### Avancement 18c1 (tests — données et rendu)
+
+- **Nouveau** `tests/test_render_single_track.py` (22 tests) :
+  `render_tracks` — mélange = somme des pistes rendues seules
+  (post-fader, à 10⁻⁶ près) ; post-fader par défaut (volume, pan) ;
+  effets de chaque piste gardés (écho replié au début) ; pré-fader sur
+  demande ; Mutes, Solos, pan et volume globaux ignorés ; les autres
+  pistes absentes ; doublons, ordre et itérables sans effet ; refus avant
+  tout rendu (liste vide, piste hors du pattern avec son numéro) ; longueur
+  du pattern en boucle ; mono ; non écrêté ; routeur de l'écoute inchangé ;
+  `render_track` passe par lui et reste pré-fader par défaut.
+- **Mutations** par script borné : 11 sur 12 tuées ; « doublons gardés »
+  (`list` au lieu de `sorted(set())`) équivalente : le rendu ne regarde
+  que l'appartenance d'une piste à la liste.
+- SPECS (arborescence et table), `check_specs_tests`.
