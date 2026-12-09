@@ -21002,3 +21002,57 @@ de menus : 154 s → 11 s), 18c1 (tests), 18d1 (dialogue et appli), 18e1
   sur une ligne voisine puis ramené) ;
 - celles de l'étape 16 (SpinCtrl en listes, rendu en tâche de fond,
   dossier des projets isolé dans les tests, deux tests lents).
+
+## Phase 9 étape 19a — SpinCtrl : sens des flèches, puis listes (plan)
+
+**Demande** de l'utilisateur (2026-12-09) : chantier « SpinCtrl en
+listes » (suite des étapes 15 et 16) ; d'abord, pour les SpinCtrl de la
+fenêtre principale, faire aller Haut / Bas (et PageUp / PageDown) « dans
+le bon sens ». À son essai, tous les SpinCtrl vont à l'envers ; non
+reproductible ici (sous Xvfb, Haut augmente).
+
+**Constats** :
+- GTK 3 (GtkSpinButton) : Haut / KP_Up = step-up, Bas = step-down,
+  Page_Up = page-up, Page_Down = page-down, **quelle que soit
+  l'orientation** (elle ne place que les boutons + et −) : mettre le
+  champ à l'horizontale ou à la verticale ne change rien au clavier.
+- Ces touches se redéfinissent par une feuille de style GTK : un
+  `@binding-set` et `-gtk-key-bindings` sur les widgets d'un nom donné
+  (fournisseur pour l'écran, `gtk_style_context_add_provider_for_screen`),
+  nom posé par `gtk_widget_set_name` sur `GetGtkWidget()` (pas
+  `GetHandle`). Prototype sous Xvfb : depuis 100, Haut / Bas / PgUp /
+  PgDn donnent 101 / 99 / 110 / 90 sans inversion, 99 / 101 / 90 / 110
+  avec.
+- Fenêtre principale : BPM, Volume global et les 16 Volume / Pan des
+  pads laissent Haut / Bas à GTK (`event.Skip()`) ; le **Pan global** est
+  réglé par notre code (`key_handler_navigation` : Haut et Droite = +1).
+- **PageUp / PageDown** n'atteignent jamais GTK dans la fenêtre
+  principale : ils déplacent la position par mesure (Ctrl : par temps,
+  Maj : par tick) quel que soit le champ.
+
+**Décisions** (proposées) :
+
+- **S1 — Inversion** : nouveau module `src/ui/gtk_spin.py`,
+  `invert_spin(ctrl)` : installe une fois la feuille de style (Haut /
+  KP_Up = step-down, Bas / KP_Down = step-up, Page_Up / KP_Page_Up =
+  page-down, Page_Down / KP_Page_Down = page-up) et nomme le widget ;
+  sans effet hors GTK ou si la bibliothèque manque.
+- **S2 — Fenêtre principale** : BPM, Volume global, les 16 Volume et les
+  16 Pan des pads inversés : **Bas augmente, Haut diminue**, comme une
+  liste (Bas = suivant). Pan global : même sens dans notre code (Bas = +1,
+  Haut = −1) ; Gauche / Droite inchangés (Droite = +1).
+- **S3 — PageUp / PageDown** : gardés pour la navigation par mesure dans
+  la fenêtre principale (raccourci global) ; l'inversion des Page vaut
+  là où ils atteignent GTK (dialogues, si S5 retient l'inversion).
+- **S4 — Essai d'abord** : si le sens est le bon pour l'utilisateur, on
+  garde ; sinon on retire l'inversion et on passe aux listes.
+- **S5 — Dialogues** (≈ 50 SpinCtrl : éditeur MIDI, sélection
+  temporelle, propriétés, tempo, Préférences, SFZ, traitements, effets…) :
+  décidé d'après l'essai de S2 — même inversion (un appel par champ), ou
+  wx.ListBox (Bas = suivant, chaque ligne porte son sens, Orca ne lisant
+  pas le titre d'une liste) là où les valeurs sont peu nombreuses ; plan
+  complété en 19a2 après l'essai.
+
+**Étapes** : 19a (ce plan), 19b1 (S1-S2 : `gtk_spin`, fenêtre principale,
+Pan global, aide F1) → 19c1 (tests), puis selon l'essai 19a2 (avenant
+dialogues) et la suite, enfin la clôture.
