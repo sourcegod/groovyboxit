@@ -8,7 +8,9 @@
       stéréo (une piste audio juste après chacune, originales mutées),
       gel en mono ou en stéréo (la piste devient, à sa place, une piste
       audio jouant le clip de son rendu ; son contenu est mis de côté),
-      dégel ;
+      dégel, rendu en une seule piste (Phase 9 étape 18d1 : les sources
+      mélangées dans une nouvelle piste audio ou une piste audio existante,
+      contenu remplacé) ;
     - portée : pistes sélectionnées, sinon la courante, du pattern courant ;
       ligne Master sans objet ; refus pendant l'enregistrement ; pistes
       laissées : sortie MIDI externe, rendu silencieux, déjà gelée ;
@@ -26,6 +28,7 @@ from audio import audio_takes
 from pattern import TapeEvent, ETYPE_AUDIO, clip_payload
 import track_freeze
 from ui.mw_effects import tracks_text
+from ui.dialogs import RenderSingleTrackDialog
 
 
 def _mode(mono):
@@ -261,6 +264,133 @@ class TrackFreezeMixin:
                 if others else "")
         self._show_status(title + note)
         return tracks
+
+    # ------------------------------------------------------------------
+    # Rendu en une seule piste (Phase 9 étape 18d1, § 18a R1-R10)
+    # ------------------------------------------------------------------
+
+    _render_single_dialog_factory = RenderSingleTrackDialog     # remplacé en test
+
+    def _track_title(self, t):
+        """« Piste 5 - Voix » (nom F2), sinon « Piste 5 »."""
+        name = self._track_name(t)
+        return f"Piste {t + 1}" + (f" - {name}" if name else "")
+
+    def _single_why_left(self, t):
+        """Raison qui laisse la piste t hors du rendu, ou None : sortie MIDI
+        externe, piste sans événement."""
+        if self._router._track_midi_outs[t]:
+            return "sortie MIDI externe"
+        if not self._player._pattern._tape[t]:
+            return "vide"
+        return None
+
+    def _single_destinations(self):
+        """Pistes audio permises comme destination (R3) : ni MIDI, ni
+        gelée ; le dialogue retire les sources."""
+        kinds = self._router._track_kinds
+        frozen = set(self._frozen_tracks(range(len(kinds))))
+        return [t for t, k in enumerate(kinds) if k == "audio" and t not in frozen]
+
+    def _render_single_track(self):
+        """Piste > Rendu / Gel des pistes > Rendu en une seule piste… : les
+        sources (sélection, sinon piste courante, changeables dans le
+        dialogue) mélangées post-fader dans une piste audio existante, dont
+        le contenu est remplacé, ou dans une nouvelle piste audio, juste
+        après la dernière source ; originales mutées au choix ; un point
+        d'Undo. Retourne l'indice de la piste de destination (None si refusé
+        ou annulé)."""
+        action = "Rendu en une seule piste"
+        targets = self._freeze_targets(action)
+        if not targets:
+            return None
+        left = {t: why for t in targets if (why := self._single_why_left(t))}
+        chosen = [t for t in targets if t not in left]
+        if not chosen:
+            self._refuse_none_done(action, left)
+            return None
+        n = self._router.num_tracks
+        tracks = [(t, self._track_title(t)) for t in range(n) if not self._single_why_left(t)]
+        audio = [(t, self._track_title(t)) for t in self._single_destinations()]
+        dlg = self._render_single_dialog_factory(self, tracks, chosen, audio)
+        try:
+            if dlg.ShowModal() != wx.ID_OK:
+                self._show_status(f"{action} annulé")
+                return None
+            sources = [t for t in dlg.get_sources() if 0 <= t < n]
+            dest, mono, mute = dlg.get_destination(), dlg.get_mono(), dlg.get_mute()
+        finally:
+            dlg.Destroy()
+        if not sources:
+            self._refuse_none_done(action, left)
+            return None
+        left = {t: why for t, why in left.items() if t not in sources}
+        new = dest is None or dest in sources or not 0 <= dest < n
+        if new:
+            count, top = self._router.num_tracks, self._cfg.max_tracks
+            if count + 1 > top:
+                self._alert_beep()
+                self._show_status(f"{action} impossible : maximum {top} pistes, "
+                                  "aucune piste possible")
+                return None
+            dest = sources[-1] + 1                     # juste après la dernière source
+        live = self._player._pattern
+        p = self._player
+        sr = self._audio_driver.samplerate
+        with wx.BusyCursor():
+            res = audio_export.render_tracks(p._pattern, p.tempo_map(), self._router,
+                                             p.voice_manager, sources, mono=mono,
+                                             samplerate=sr)
+        if audio_export.is_silent(res):
+            self._alert_beep()
+            self._show_status(f"{action} : rendu silencieux, rien de fait")
+            return None
+        path, rel = audio_takes.next_take(self._project_path, self._cur_pattern_idx,
+                                          dest, self._audio_dir, what=audio_takes.RENDER)
+        try:
+            audio_takes.write_take(path, res.data, sr, subtype=audio_takes.FLOAT_SUBTYPE)
+        except (OSError, RuntimeError):
+            self._alert_beep()
+            self._show_status(f"{action} : écriture du fichier impossible")
+            return None
+        where = "une nouvelle piste" if new else f"la piste {dest + 1}"
+        title = f"Rendu {_of_tracks(sources)} dans {where}"
+        self._add_undo(title)                          # store = état joué (flush)
+        store = self._pattern_list[self._cur_pattern_idx]
+        clip = self._clip_event(rel, len(res.data))
+        if new:
+            store.insert_tracks(dest, 1, "audio")
+            self._router.insert_tracks(dest, 1, "audio")
+            live.insert_tracks(dest, 1, "audio")
+            names = list(store._track_names)
+            if len(sources) == 1:
+                t = sources[0]
+                names[dest] = f"{store._track_names[t] or f'Track_{t + 1:02d}'} (rendu)"
+            else:
+                names[dest] = f"Rendu des pistes {', '.join(str(t + 1) for t in sources)}"
+            store._track_names = names
+            self._shift_window_tracks(lambda u: u + 1 if u >= dest else u, dest,
+                                      inserted=(dest, 1))
+        store._tape = [list(lst) for lst in store._tape]
+        store._tape[dest] = [clip]                     # contenu remplacé (R8)
+        with live._lock:
+            tape = list(live._tape)
+            tape[dest] = [clip]
+            live._tape = tape
+        if mute:
+            store._track_mutes = list(store._track_mutes)
+            for t in sources:
+                store._track_mutes[t] = True
+                self._router.set_track_values(t, {"_track_mutes": True})
+        self._track_editor.clear_selection()
+        self._after_track_count_change(dest)
+        if new:                                        # numéros d'après l'insertion
+            left = {u + 1 if u >= dest else u: why for u, why in left.items()}
+        msg = f"Rendu {_of_tracks(sources)} dans la piste {dest + 1}"
+        if mute:
+            msg += " ; originales mutées"
+        self._show_status(msg + (f" ; laissées : {_left_text(left)}" if left else ""))
+        return dest
 
     # ------------------------------------------------------------------
     # Enregistrer sous (G8)

@@ -20883,3 +20883,60 @@ plus longs depuis quelque temps.
   (`list` au lieu de `sorted(set())`) équivalente : le rendu ne regarde
   que l'appartenance d'une piste à la liste.
 - SPECS (arborescence et table), `check_specs_tests`.
+
+### Avancement 18d1 (implémentation — dialogue et appli)
+
+**Revu à l'essai de l'utilisateur** (2026-12-09 ; le reste concluant :
+nouvelle piste, une source, piste audio existante, mono sans muter,
+Ctrl+Z, refus) : élément placé après les rendus en stems, avant les gels ;
+focus sur la liste des sources ; « * » devant les sources, parmi toutes les
+pistes rendables (Espace ajoute / retire : R2 révisé, les sources se
+changent dans le dialogue) ; « Nouvelle piste » à la fin des destinations,
+première ligne choisie à l'ouverture (R3 révisé).
+
+- **Menu** : « Rendu en une seule &piste… », troisième élément de Piste >
+  Rendu / Gel des pistes (après les deux rendus en stems, avant les gels),
+  sans raccourci (R1).
+- **`RenderSingleTrackDialog`** (`dialogs_simple.py`) :
+  - liste des sources : toutes les pistes qui peuvent être rendues (ni
+    vides, ni vers une sortie MIDI externe), « * Piste 2 - Basse » pour
+    une source, « Piste 6 » sinon ; Espace (EVT_CHAR_HOOK sur la liste
+    seule : sur le dialogue, il casserait l'activation des boutons par
+    Entrée sous GTK) ajoute ou retire ; la dernière source reste (bip) ;
+    focus ici à l'ouverture ;
+  - liste Destination : pistes audio permises hors sources (refaite à
+    chaque changement, choix gardé s'il reste permis), puis « Nouvelle
+    piste » ; première ligne choisie ;
+  - liste Mode (« Rendu stéréo » par défaut, « Rendu mono »), case
+    « Muter les originales » cochée ; Entrée sur une liste valide, Échap
+    annule (R4, R5, R10).
+- **`TrackFreezeMixin._render_single_track`** (`mw_freeze.py`) :
+  - portée et refus de 16f1 (`_freeze_targets` : ligne Master,
+    enregistrement) ; pistes de la sélection laissées avant le dialogue :
+    sortie MIDI externe, piste **sans événement** (vide) ; aucune source →
+    refus sans dialogue ; une piste gelée peut être source (R2) ;
+  - destinations : pistes audio non gelées, le dialogue retire les
+    sources (R3) ;
+  - nouvelle piste : maximum des Préférences vérifié après le dialogue,
+    avant le rendu (refus sans fichier) ; insérée juste après la dernière
+    source ; « nom (rendu) » ou « Rendu des pistes 2, 4 » (R7) ;
+  - rendu `render_tracks` post-fader sous `wx.BusyCursor` ; rendu
+    silencieux → refus sans fichier ; WAV float 32 `…_pisteNN_rendu_NNN`
+    au numéro de la destination (R6) ;
+  - piste existante : `_tape` de la piste remplacé par le clip, nom,
+    volume, pan et effets gardés, ancien fichier gardé (R8) ;
+  - un point d'Undo (« Rendu des pistes 2, 4 dans une nouvelle piste » /
+    « … dans la piste 8 »), originales mutées si la case est cochée,
+    sélection vidée, piste courante = destination, annonce aux numéros
+    d'après l'insertion (« … dans la piste 5 ; originales mutées ;
+    laissées : piste 7 vide ») (R9).
+- **Reste ouvert (second essai)** : après Espace sur la liste des
+  sources, Orca ne lit pas le nouvel état de la ligne (« * ») ; il le voit
+  en revenant dessus avec les flèches. `SetString` seul, puis ligne
+  retirée et remise avec le curseur dessus : sans effet (retiré). À
+  reprendre plus tard (décision de l'utilisateur), par exemple curseur
+  déplacé sur une ligne voisine puis ramené.
+- Aide F1 (`docs/shortcuts.md`), SPECS (arborescence : `mw_freeze.py`).
+- Tests rouges jusqu'à 18e1 (3) : `test_submenu_is_the_last_of_the_track_menu`
+  (cinq éléments), `test_menu_items_run_in_the_window` (positions dans le
+  sous-menu), `test_greyed_items_of_each_window` (nombre d'éléments).

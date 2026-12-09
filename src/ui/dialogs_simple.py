@@ -376,6 +376,133 @@ class AddTracksDialog(wx.Dialog):
         return sel + 1 if sel != wx.NOT_FOUND else 1
 
 
+class RenderSingleTrackDialog(wx.Dialog):
+    """Rendu en une seule piste (Phase 9 étape 18d1, docs/DESIGN.md § Phase 9
+    étape 18a R2-R5, R10, revus à l'essai de 18d1) :
+    - liste des sources : toutes les pistes qui peuvent être rendues,
+      « * » devant les sources (la sélection de départ) ; Espace ajoute ou
+      retire la piste de la ligne (la dernière source reste : bip) ; focus
+      ici à l'ouverture ;
+    - liste Destination : les pistes audio permises (ni sources : refaite à
+      chaque changement des sources), puis « Nouvelle piste » à la fin ; la
+      première ligne choisie à l'ouverture ;
+    - liste Mode (stéréo par défaut), case « Muter les originales »
+      (cochée), Ok / Annuler.
+    Des listes, pas de SpinCtrl ni de cases par source ; chaque ligne porte
+    son sens (Orca ne lit pas le libellé d'une liste). Entrée sur une liste
+    valide (GTK : EVT_LISTBOX_DCLICK), Échap annule. Espace est pris par
+    EVT_CHAR_HOOK sur la liste des sources seule : sur le dialogue, il
+    casserait sous GTK l'activation des boutons par Entrée."""
+
+    MODES = ["Rendu stéréo", "Rendu mono"]
+    NEW   = "Nouvelle piste"
+
+    def __init__(self, parent, tracks, chosen, audio, mono=False, mute=True):
+        """tracks : [(piste, libellé)] des pistes qui peuvent être rendues ;
+        chosen : pistes sources au départ ; audio : [(piste, libellé)] des
+        pistes audio permises comme destination (hors sources)."""
+        super().__init__(parent, title="Rendu en une seule piste")
+        self._tracks = list(tracks)
+        self._chosen = {t for t in chosen if any(t == u for u, _ in self._tracks)}
+        self._audio  = list(audio)
+        self._dests  = []                       # pistes de la liste Destination
+        src_label = wx.StaticText(self, label="Pistes sources (Espace : ajouter ou retirer) :")
+        self._sources = wx.ListBox(self, choices=[self._source_line(t, lbl)
+                                                  for t, lbl in self._tracks],
+                                   style=wx.LB_SINGLE, size=(-1, 120))
+        first = next((i for i, (t, _) in enumerate(self._tracks) if t in self._chosen), 0)
+        if self._tracks:
+            select_with_cursor(self._sources, first)
+        self._sources.Bind(wx.EVT_CHAR_HOOK, self._on_sources_key)
+        dest_label = wx.StaticText(self, label="Destination :")
+        self._dest = wx.ListBox(self, style=wx.LB_SINGLE, size=(-1, 100))
+        self._fill_destinations()
+        mode_label = wx.StaticText(self, label="Mode :")
+        self._mode = wx.ListBox(self, choices=self.MODES, style=wx.LB_SINGLE)
+        select_with_cursor(self._mode, 1 if mono else 0)
+        self._mute = wx.CheckBox(self, label="Muter les originales")
+        self._mute.SetValue(bool(mute))
+        for lb in (self._sources, self._dest, self._mode):
+            lb.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self.EndModal(wx.ID_OK))
+
+        ok_btn     = wx.Button(self, wx.ID_OK,     "Ok")
+        cancel_btn = wx.Button(self, wx.ID_CANCEL, "Annuler")
+        ok_btn.SetDefault()
+        btn_sizer = wx.StdDialogButtonSizer()
+        btn_sizer.AddButton(ok_btn)
+        btn_sizer.AddButton(cancel_btn)
+        btn_sizer.Realize()
+
+        grid = wx.FlexGridSizer(0, 2, 6, 8)
+        for label, ctrl in ((src_label, self._sources), (dest_label, self._dest),
+                            (mode_label, self._mode)):
+            grid.Add(label, 0, wx.ALIGN_TOP)
+            grid.Add(ctrl,  0, wx.EXPAND)
+        grid.AddSpacer(0)
+        grid.Add(self._mute, 0)
+        vbox = wx.BoxSizer(wx.VERTICAL)
+        vbox.Add(grid,      0, wx.EXPAND | wx.ALL, 8)
+        vbox.Add(btn_sizer, 0, wx.EXPAND | wx.ALL, 6)
+        self.SetSizer(vbox)
+        self.Fit()
+        self._sources.SetFocus()
+
+    def _source_line(self, t, label):
+        return f"* {label}" if t in self._chosen else f"  {label}"
+
+    def _fill_destinations(self):
+        """Pistes audio hors sources, puis « Nouvelle piste » ; la piste
+        choisie reste choisie si elle est encore permise, sinon la
+        première ligne."""
+        sel = self._dest.GetSelection()
+        old = (self._dests[sel] if self._dests and sel != wx.NOT_FOUND
+               and sel < len(self._dests) else "")
+        pairs = [(t, lbl) for t, lbl in self._audio if t not in self._chosen]
+        self._dests = [t for t, _ in pairs] + [None]
+        self._dest.Set([lbl for _, lbl in pairs] + [self.NEW])
+        select_with_cursor(self._dest, self._dests.index(old) if old in self._dests else 0)
+
+    def _on_sources_key(self, event):
+        if event.GetKeyCode() == wx.WXK_SPACE and not event.HasAnyModifiers():
+            self.toggle_source(self._sources.GetSelection())
+            return
+        event.Skip()
+
+    def toggle_source(self, row):
+        """Ajoute ou retire des sources la piste de la ligne row ; la
+        dernière source ne se retire pas (bip). Rend vrai si changé."""
+        if not 0 <= row < len(self._tracks):
+            return False
+        t, label = self._tracks[row]
+        if t in self._chosen:
+            if len(self._chosen) == 1:
+                ui_beep.alert(self)
+                return False
+            self._chosen.discard(t)
+        else:
+            self._chosen.add(t)
+        # Orca ne lit pas le nouvel état (essai de 18d1 : il faut revenir sur
+        # la ligne) ; ligne retirée puis remise : sans effet. À reprendre.
+        self._sources.SetString(row, self._source_line(t, label))
+        select_with_cursor(self._sources, row)
+        self._fill_destinations()
+        return True
+
+    def get_sources(self):
+        return sorted(self._chosen)
+
+    def get_destination(self):
+        """Piste audio de destination, ou None (nouvelle piste)."""
+        sel = self._dest.GetSelection()
+        return self._dests[sel] if 0 <= sel < len(self._dests) else None
+
+    def get_mono(self):
+        return self._mode.GetSelection() == 1
+
+    def get_mute(self):
+        return self._mute.GetValue()
+
+
 class ImportModeDialog(wx.Dialog):
     """Comment Alt+Shift+I joue le fichier importé (Phase 8 étape 5f1,
     docs/DESIGN.md § 5a M8, M17) : toutes les pistes sur le slot Banque

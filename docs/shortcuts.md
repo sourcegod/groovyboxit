@@ -388,6 +388,19 @@ Piste > Rendu / Gel des pistes (sans raccourci, comme Reaper) :
                  une nouvelle piste audio juste après chacune, « nom (rendu) »,
                  à volume 100, pan 0, sans effet ; les originales sont mutées ;
                  Mono : moyenne des deux canaux
+  Rendu en une seule piste…
+                 les pistes sources mélangées dans une seule piste audio,
+                 post-fader (effets, volume et pan de chacune), Mute et Solo
+                 ignorés. Dialogue : Pistes sources (focus à l'ouverture ;
+                 toutes les pistes qui ont un contenu, « * » devant les
+                 sources, au départ la sélection ou la piste courante ;
+                 Espace ajoute ou retire), Destination (une piste audio du
+                 pattern, jamais une piste MIDI ni une source : son contenu
+                 est remplacé, son nom, son volume, son pan et ses effets
+                 restent ; ou « Nouvelle piste », à la fin, insérée juste
+                 après la dernière source), Mode (stéréo ou mono), « Muter
+                 les originales » (cochée). Pistes vides ou vers une sortie
+                 MIDI externe laissées ; un point d'Undo
   Geler les pistes en Mono / Stéréo
                  rendu pré-fader (le son et les effets, sans le volume ni le
                  pan) : la piste devient, à sa place, une piste audio qui joue

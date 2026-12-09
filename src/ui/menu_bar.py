@@ -208,6 +208,9 @@ MENUS = [
                  call="_render_stems", args=(True,), windows=P),
             Item("Rendu en pistes stems S&téréo (muter les originaux)",
                  call="_render_stems", args=(False,), windows=P),
+            # Phase 9 étape 18d1 (§ 18a R1) : comme le Bounce to Track(s) de Sonar ;
+            # après les rendus, avant les gels (essai de 18d1)
+            Item("Rendu en une seule &piste…", call="_render_single_track", windows=P),
             Item("&Geler les pistes en Mono", call="_freeze_tracks", args=(True,), windows=P),
             Item("Geler les pistes en &Stéréo", call="_freeze_tracks", args=(False,),
                  windows=P),
