@@ -21287,3 +21287,22 @@ un suffixe (20a1), pour qu'un avenant imprévu puisse s'insérer (20a2).
 
 **Étapes** : 20a1 (ce plan), 20b1 (T1, T2) → 20c1 (tests), 20d1 (T3) →
 20e1 (tests), 20f1 (T4) → 20g1 (tests), 20h1 (clôture).
+
+### Avancement 20b1 (implémentation — T1, T2)
+
+- **T1** : `AppConfig.PROJECTS_ENV = "GROOVYBOXIT_PROJECTS"` ;
+  `projects_dir` la prend en premier (chemin absolu) ; les dossiers
+  rangés à côté (EXPORTS, SFZ, banques de l'utilisateur) la suivent.
+  `tests/conftest.py` : fixture de session `isolated_projects` (dossier
+  temporaire `…/groovybox/PROJECTS`). Le dernier projet des Préférences
+  passe toujours avant (essai : avec la variable, l'appli rouvrait le
+  projet retenu ; attendu) ; les tests, aux Préférences vides, partent
+  du dossier temporaire.
+- **T2** : `test_chorus_independent_of_block_size[1]` accéléré (3000
+  échantillons pour les blocs de 1 : 0,44 → 0,15 s) ;
+  `test_loop_folds_the_echoes` marqué `slow` (feedback 10 : encore 1,16 s
+  en parallèle ; réglage d'origine gardé).
+- Tests rouges jusqu'à 20c1 (25) : dossiers par défaut calculés depuis le
+  dossier des projets (`test_app_config`, `test_preferences`,
+  `test_preferences_dialog`, `test_preferences_effects`,
+  `test_midi_export_ui`).

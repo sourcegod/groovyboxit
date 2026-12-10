@@ -561,7 +561,9 @@ def test_chorus_mono():
 
 @pytest.mark.parametrize("block", [1, 100, 9000])
 def test_chorus_independent_of_block_size(block):
-    x = _stereo(9000)
+    # blocs de 1 : 3000 échantillons suffisent (Phase 9 étape 20b1 : 9000
+    # appels de process prenaient ≈ 0,45 s)
+    x = _stereo(3000 if block == 1 else 9000)
     assert np.allclose(_run(chorus, x, block=block), _run(chorus, x, block=256), atol=1e-5)
 
 

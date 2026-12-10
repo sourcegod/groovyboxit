@@ -87,6 +87,22 @@ def isolated_preferences(tmp_path_factory):
         os.environ["GROOVYBOXIT_PREFS"] = old
 
 
+@pytest.fixture(scope="session", autouse=True)
+def isolated_projects(tmp_path_factory):
+    """Dossier des projets hors du vrai PROJECTS pendant les tests (Phase 9
+    étape 20b1, § 20a1 T1) : sans lui, une vraie fenêtre qui ne part pas
+    d'un projet neuf ouvrait le vrai project_01.gvp de l'utilisateur. Les
+    dossiers rangés à côté (EXPORTS…) suivent : sous le même parent."""
+    path = tmp_path_factory.mktemp("groovybox") / "PROJECTS"
+    old = os.environ.get("GROOVYBOXIT_PROJECTS")
+    os.environ["GROOVYBOXIT_PROJECTS"] = str(path)
+    yield path
+    if old is None:
+        os.environ.pop("GROOVYBOXIT_PROJECTS", None)
+    else:
+        os.environ["GROOVYBOXIT_PROJECTS"] = old
+
+
 # ---------------------------------------------------------------------------
 # Garde-fou des tests lents non marqués (Phase 8 étape 17b1, § 17a T7) :
 # --slow-guard (niveau Avancé) signale en fin de suite tout test sans marque

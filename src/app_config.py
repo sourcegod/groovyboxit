@@ -28,6 +28,10 @@ class AppConfig:
     # GROOVYBOXIT_PREFS désigne un autre fichier (tests, essais).
     PREFS_ENV     = "GROOVYBOXIT_PREFS"
     PREFS_DEFAULT = os.path.join("~", ".config", "groovyboxit", "preferences.json")
+    # Dossier des projets imposé (Phase 9 étape 20b1, § 20a1 T1) : passe
+    # avant config.json et les préférences (tests, essais) ; les dossiers
+    # rangés à côté (EXPORTS…) le suivent.
+    PROJECTS_ENV  = "GROOVYBOXIT_PROJECTS"
 
     def __init__(self, base_dir, prefs_path=None):
         """prefs_path : fichier des préférences ; défaut : variable
@@ -166,6 +170,9 @@ class AppConfig:
 
     @property
     def projects_dir(self):
+        forced = os.environ.get(self.PROJECTS_ENV, "").strip()
+        if forced:
+            return os.path.abspath(os.path.expanduser(forced))
         value = self._data.get("projects_dir", "").strip()
         if not value:
             return "/home/com/groovybox/PROJECTS"

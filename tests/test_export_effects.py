@@ -166,6 +166,7 @@ def test_tail_capped(live, monkeypatch):
     assert res.tail_cut and res.tail_samples == 3 * SR
 
 
+@pytest.mark.slow           # ≈ 0,7 s, plus de 1 s en parallèle (Phase 9 étape 20b1)
 def test_loop_folds_the_echoes(live):
     pat = _pattern()
     _grid(pat, 0, 1, 12)
