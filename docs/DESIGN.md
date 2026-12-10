@@ -21085,3 +21085,14 @@ dialogues) et la suite, enfin la clôture.
 - Tests rouges jusqu'à 19c1 (16), tous à l'ancien sens :
   `test_mix_undo.py` (6), `test_key_manager.py` (2), `test_master_mix.py`
   (4), `test_master_track.py` (3), `test_menu_items.py` (1).
+
+### Avenant 19b2 (implémentation — raccourcis du menu Mixer)
+
+Trouvé en écrivant les tests de 19c1 : les éléments de Mixer > Volume
+rejouent leur raccourci ; « Volume global +1 » rejouait Ctrl+Haut et
+faisait donc −1 depuis 19b1. Raccourcis échangés : « Volume global +1 »
+= Ctrl+Bas, « −1 » = Ctrl+Haut ; « Volume de la piste +5 » = Alt+Bas,
+« −5 » = Alt+Haut (la méthode `_menu_track_volume` reçoit son pas, elle
+était juste ; seul l'affichage était faux). Essai de l'utilisateur
+concluant. Rouge jusqu'à 19c1 : `test_mixer_steps_are_those_of_the_shortcuts`
+(et les 16 de 19b1).

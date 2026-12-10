@@ -316,14 +316,14 @@ MENUS = [
     # Mixer (Phase 9 étape 3b1, § 3a E6) : Alt+M ; pas des raccourcis ;
     # piste courante par méthode, quel que soit le focus
     ("Mixer", "M", [
-        Submenu("&Volume", [
-            Item("Volume &global +1", "Ctrl+Haut", windows=P),
-            Item("Volume glo&bal −1", "Ctrl+Bas", windows=P),
+        Submenu("&Volume", [                    # Bas augmente (Phase 9 étape 19b2)
+            Item("Volume &global +1", "Ctrl+Bas", windows=P),
+            Item("Volume glo&bal −1", "Ctrl+Haut", windows=P),
             Item("&Régler le volume global…", call="_menu_set_master_volume", windows=P),
             SEP,
-            Item("Volume de la &piste +5", "Alt+Haut", call="_menu_track_volume",
+            Item("Volume de la &piste +5", "Alt+Bas", call="_menu_track_volume",
                  args=(5,), windows=P),
-            Item("Volume de la pis&te −5", "Alt+Bas", call="_menu_track_volume",
+            Item("Volume de la pis&te −5", "Alt+Haut", call="_menu_track_volume",
                  args=(-5,), windows=P),
             Item("Régler le &volume de la piste…", call="_menu_set_track_volume", windows=P),
         ]),
