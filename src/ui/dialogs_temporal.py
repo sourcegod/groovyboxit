@@ -188,7 +188,8 @@ class GotoDialog(wx.Dialog):
         self._text.ChangeValue(self._step_to_text(self._cur_unit, self._cur_step))
 
     def _on_spin_key(self, event):
-        """Flèche Bas → augmente, Flèche Haut → diminue (inverse du comportement standard)."""
+        """Flèche Bas → augmente, Flèche Haut → diminue : même sens que tous les
+        champs (gtk_spin, Phase 9 étape 19e1, S7 : gardé)."""
         key = event.GetKeyCode()
         mn, mx = self._spin_range(self._cur_unit)
         val = self._spin.GetValue()

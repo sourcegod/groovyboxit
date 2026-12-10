@@ -261,14 +261,17 @@ Ctrl+←           Pan Global -1 (-100..+100)
 Ctrl+Retour arrière   Volume et Pan Global aux valeurs des Préférences
                  (Retour arrière garde son rôle dans les champs BPM, Vol:, Pan:
                  et ceux des pads)
-↓ / ↑ (champs)   Dans les champs BPM, Vol:, Pan: et les Vol / Pan des pads :
-                 Bas augmente de 1, Haut diminue de 1, comme dans une liste
-                 (Bas = suivant) ; → / ← dans le champ Pan: : +1 / −1
-PageDown / PageUp (champs)   +10 / −10 dans ces champs
-Début / Fin (champs)         borne inférieure / supérieure dans ces champs
-                 (hors des champs, PageUp / PageDown et Début / Fin gardent
-                 la navigation dans le pattern ; avec Ctrl ou Maj aussi dans
-                 les champs)
+Champs BPM, Vol:, Pan: (et Vol / Pan des pads) : voir « Champs numériques »
+                 ci-dessous ; → / ← dans le champ Pan: : +1 / −1 ; hors des
+                 champs, PageUp / PageDown et Début / Fin gardent la
+                 navigation dans le pattern, et avec Ctrl ou Maj aussi dans
+                 les champs
+
+--- Champs numériques (toutes les fenêtres et tous les dialogues) ---
+↓ / ↑            +1 / −1 (un pas) : Bas augmente, Haut diminue, comme dans
+                 une liste (Bas = suivant)
+PageDown / PageUp   +10 / −10 (dix pas)
+Début / Fin      borne inférieure / supérieure du champ
 
 --- Grille (navigation) ---
 Flèches          Déplacer le curseur

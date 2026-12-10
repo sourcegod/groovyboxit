@@ -21169,3 +21169,20 @@ numérotation chronologique retenue, 19d1.)
 **Étapes** : 19d1 (cet avenant), 19e1 (implémentation : `install`,
 démarrage, fenêtre principale, « Aller à », aide F1) → 19f1 (tests), 19g1
 (clôture).
+
+### Avancement 19e1 (implémentation — tous les champs)
+
+- **`gtk_spin`** : `install()` (feuille de style sur le nœud CSS
+  `spinbutton`, une fois pour l'écran ; sans effet hors wxGTK ou sans
+  GTK), `uninstall()` (tests : sens GTK d'origine), `installed()` ;
+  `invert_spin` / `is_inverted` (19b1, champ par champ) retirés.
+- **`src/main.py`** : `gtk_spin.install()` juste après `wx.App`, avant la
+  fenêtre principale ; appels de 19b1 retirés de `main_window.py`.
+- **« Aller à »** (S7) : son code gardé (Bas augmente), commentaire
+  seul ; PageUp / PageDown / Début / Fin par GTK (Fin = 9999 mesures, le
+  champ n'ayant pas de borne liée au pattern).
+- Aide F1 : section « Champs numériques (toutes les fenêtres et tous les
+  dialogues) ».
+- Essai de l'utilisateur concluant (fenêtre principale, dialogues,
+  Préférences, éditeur MIDI, « Aller à »).
+- Tests rouges jusqu'à 19f1 : `test_gtk_spin.py` (20, ancienne API).

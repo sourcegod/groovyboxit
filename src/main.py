@@ -6,6 +6,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 import wx
 from ui.main_window import MainWindow
+from ui import gtk_spin
 
 
 def parse_args(argv=None):
@@ -26,6 +27,7 @@ def parse_args(argv=None):
 def main():
     args = parse_args()
     app = wx.App(False)
+    gtk_spin.install()    # tous les champs numériques : Bas augmente (Phase 9 étape 19e1)
     frame = MainWindow(no_fluidsynth=args.no_fluidsynth, no_sfizz=args.no_sfizz)
     frame.wait_loaded()   # patches + precompute terminés avant d'afficher la fenêtre
     frame.Show()

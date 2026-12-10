@@ -1,18 +1,19 @@
 #python3
 """
     File: gtk_spin.py
-    Sens inversé des flèches d'un wx.SpinCtrl : Bas augmente, Haut diminue,
-    comme une liste (Bas = suivant) ; PageDown augmente, PageUp diminue ;
-    Début = borne inférieure, Fin = borne supérieure (Phase 9 étape 19b1,
-    docs/DESIGN.md § Phase 9 étape 19a, S1 ; Début / Fin et les Page
-    demandés à l'essai).
+    Tous les champs numériques (wx.SpinCtrl, wx.SpinCtrlDouble) dans le sens
+    d'une liste : Bas augmente, Haut diminue (Bas = suivant) ; PageDown
+    augmente, PageUp diminue ; Début = borne inférieure, Fin = borne
+    supérieure (Phase 9 étapes 19b1 et 19e1, docs/DESIGN.md § Phase 9
+    étape 19a S1 et avenant 19d1 S6).
 
     Sous GTK 3, les touches d'un GtkSpinButton ne dépendent pas de son
     orientation : Haut = step-up, Bas = step-down, Page_Up = page-up,
     Page_Down = page-down. Une feuille de style, installée une fois pour
-    l'écran, les redéfinit (@binding-set + -gtk-key-bindings) pour les
-    widgets nommés INVERTED_NAME ; invert_spin nomme le widget.
-    Ailleurs que sous GTK, ou si GTK est introuvable : sans effet.
+    l'écran au démarrage de l'appli, les redéfinit (@binding-set +
+    -gtk-key-bindings) pour tous les nœuds CSS « spinbutton » : tous les
+    champs, de toutes les fenêtres et de tous les dialogues, présents et
+    futurs. Ailleurs que sous GTK, ou si GTK est introuvable : sans effet.
     Date: Wed, 09/12/2026
     Author: Coolbrother
 """
@@ -20,8 +21,6 @@
 import ctypes
 
 import wx
-
-INVERTED_NAME = b"gbx-spin-inverted"
 
 CSS = b"""
 @binding-set GbxSpinInvert {
@@ -38,7 +37,7 @@ CSS = b"""
   bind "End"          { "change-value" (end) };
   bind "KP_End"       { "change-value" (end) };
 }
-#gbx-spin-inverted { -gtk-key-bindings: GbxSpinInvert; }
+spinbutton { -gtk-key-bindings: GbxSpinInvert; }
 """
 
 _PRIORITY_USER = 800        # GTK_STYLE_PROVIDER_PRIORITY_USER
@@ -58,52 +57,46 @@ def _lib():
                                                             ctypes.c_ssize_t, V]
             lib.gtk_css_provider_load_from_data.restype = ctypes.c_int
             lib.gtk_style_context_add_provider_for_screen.argtypes = [V, V, ctypes.c_uint]
+            lib.gtk_style_context_remove_provider_for_screen.argtypes = [V, V]
             lib.gdk_screen_get_default.restype = V
-            lib.gtk_widget_set_name.argtypes = [V, ctypes.c_char_p]
-            lib.gtk_widget_get_name.restype = ctypes.c_char_p
-            lib.gtk_widget_get_name.argtypes = [V]
             _gtk = lib
         except (OSError, AttributeError):
             _gtk = False
     return _gtk
 
 
-def _install(lib):
-    """Installe une fois la feuille de style pour l'écran ; False si impossible."""
+def install():
+    """Installe une fois la feuille de style pour l'écran (après wx.App,
+    avant la première fenêtre) ; True si elle est en place."""
     global _provider
-    if _provider is None:
-        screen = lib.gdk_screen_get_default()
-        prov = lib.gtk_css_provider_new()
-        if not screen or not prov or not lib.gtk_css_provider_load_from_data(prov, CSS, -1, None):
-            return False
-        lib.gtk_style_context_add_provider_for_screen(screen, prov, _PRIORITY_USER)
-        _provider = prov
-    return True
-
-
-def _widget(ctrl):
-    try:
-        return int(ctrl.GetGtkWidget()) or None
-    except (AttributeError, NotImplementedError, TypeError):
-        return None
-
-
-def invert_spin(ctrl):
-    """Bas augmente, Haut diminue (PageDown / PageUp de même) ; True si fait."""
+    if _provider is not None:
+        return True
     if "wxGTK" not in wx.PlatformInfo:
         return False
     lib = _lib()
-    widget = _widget(ctrl)
-    if not lib or widget is None or not _install(lib):
+    if not lib:
         return False
-    lib.gtk_widget_set_name(ctypes.c_void_p(widget), INVERTED_NAME)
+    screen = lib.gdk_screen_get_default()
+    prov = lib.gtk_css_provider_new()
+    if not screen or not prov or not lib.gtk_css_provider_load_from_data(prov, CSS, -1, None):
+        return False
+    lib.gtk_style_context_add_provider_for_screen(screen, prov, _PRIORITY_USER)
+    _provider = prov
     return True
 
 
-def is_inverted(ctrl):
-    """Vrai si le widget GTK du champ porte le nom des champs inversés."""
+def uninstall():
+    """Retire la feuille de style (tests : sens GTK d'origine)."""
+    global _provider
+    if _provider is None:
+        return
     lib = _lib()
-    widget = _widget(ctrl)
-    if not lib or widget is None:
-        return False
-    return lib.gtk_widget_get_name(ctypes.c_void_p(widget)) == INVERTED_NAME
+    screen = lib.gdk_screen_get_default() if lib else None
+    if screen:
+        lib.gtk_style_context_remove_provider_for_screen(screen, _provider)
+    _provider = None
+
+
+def installed():
+    """Vrai si la feuille de style est en place."""
+    return _provider is not None
