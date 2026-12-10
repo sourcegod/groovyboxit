@@ -21186,3 +21186,18 @@ démarrage, fenêtre principale, « Aller à », aide F1) → 19f1 (tests), 19g1
 - Essai de l'utilisateur concluant (fenêtre principale, dialogues,
   Préférences, éditeur MIDI, « Aller à »).
 - Tests rouges jusqu'à 19f1 : `test_gtk_spin.py` (20, ancienne API).
+
+### Avancement 19f1 (tests de 19e1)
+
+- `tests/test_gtk_spin.py` réécrit pour `install` / `uninstall` /
+  `installed` (24 tests, gui) : vraies touches GDK sur un champ sans
+  réglage (pavé compris), champ créé avant l'installation, SpinCtrlDouble
+  (pas de 0,5), bornes, sens GTK rendu par `uninstall`, installée une
+  fois, sans GTK et hors wxGTK ; démarrage (`main.main` : installée avant
+  la fenêtre principale, faux `wx.App` et fausse fenêtre) ; vrais
+  dialogues (GenRowDialog ; « Aller à » : Bas par son code, PageDown par
+  GTK) ; vraie fenêtre principale (BPM annulable, Vol d'un pad). La
+  feuille vaut pour tout l'écran : retirée après chaque test.
+- **Mutations** : 9 sur 9 tuées (un lot, un fichier de tests, garde-fou
+  mémoire : minimum ≈ 6,1 Go disponibles).
+- SPECS (arborescence, table), `check_specs_tests`.
