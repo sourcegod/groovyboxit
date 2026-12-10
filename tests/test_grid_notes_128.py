@@ -14,6 +14,8 @@
     Date: Thu, 26/11/2026
     Author: Coolbrother
 """
+import os
+
 import pytest
 import wx
 
@@ -63,6 +65,17 @@ def test_convert_grid_to_patch_refuses_bad_values():
 def main_win():
     from ui.main_window import MainWindow
     win = MainWindow()
+    win._router.wait_loaded()
+    # Projet neuf, piste 1 sur un slot Synth WAV, piste 2 sur le Kit (Phase 9
+    # étape 20c1) : avant, ces pistes venaient du vrai preset_01.json de
+    # l'utilisateur, chargé faute de dossier des projets isolé.
+    from rack import InstrumentType
+    win._new_project()
+    win._router.wait_loaded()
+    win._rack.set_slot(SYNTH_SLOT, InstrumentType.SYNTH, "Piano WAV",
+                       {"patch": os.path.join(win._patches_dir, "piano_01.json")})
+    win._router.assign_slot(SYNTH, SYNTH_SLOT)
+    win._router.wait_loaded()
     yield win
     win._router.wait_loaded()
     win._close_midi_devices()
@@ -70,7 +83,8 @@ def main_win():
     win.Destroy()
 
 
-SYNTH, KIT = 0, 1                                                 # pistes 1 et 2 du projet neuf
+SYNTH, KIT = 0, 1                                                 # pistes 1 et 2
+SYNTH_SLOT = 2                                                    # slot Synth WAV de la piste 1
 
 
 @pytest.fixture

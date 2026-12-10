@@ -148,6 +148,12 @@ def test_loop_dialog_keeps_its_sources_and_options(parent, monkeypatch):
 def main_win():
     from ui.main_window import MainWindow
     win = MainWindow()
+    # projet neuf de 8 mesures de 16 pas (Phase 9 étape 20c1) : avant, le
+    # pattern venait du vrai preset_01.json de l'utilisateur
+    win._router.wait_loaded()
+    win._new_project()
+    win._resize_live_pattern(8, 16)
+    win._router.wait_loaded()
     yield win
     win._router.wait_loaded()
     win._close_midi_devices()

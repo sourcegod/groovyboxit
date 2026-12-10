@@ -333,6 +333,7 @@ def test_master_defaults_now(tmp_path):
     assert win._master_defaults == (150, -20)
 
 
+@pytest.mark.usefixtures("default_projects_dir")      # 20c1
 def test_dirs_now(tmp_path):
     win = _live_win(_cfg(tmp_path))
     user = tmp_path / "u"
@@ -467,6 +468,7 @@ def test_defaults_follow_config_json(dialog):
     assert dlg._sfizz_gain.GetValue() == 12
 
 
+@pytest.mark.usefixtures("default_projects_dir")      # 20c1
 def test_restore_project_paths(dialog, tmp_path):
     dlg, applied = dialog({"projects_dir": "/u/P", "app_banks_dir": "/opt/b"},
                           defaults={"projects_dir": "/gb/PROJECTS"})

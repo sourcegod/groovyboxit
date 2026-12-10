@@ -103,6 +103,14 @@ def isolated_projects(tmp_path_factory):
         os.environ["GROOVYBOXIT_PROJECTS"] = old
 
 
+@pytest.fixture
+def default_projects_dir(monkeypatch):
+    """Sans GROOVYBOXIT_PROJECTS, pour un test qui vérifie les dossiers par
+    défaut calculés depuis le dossier des projets (Phase 9 étape 20c1) ; le
+    test ne doit rien écrire dans ces dossiers."""
+    monkeypatch.delenv("GROOVYBOXIT_PROJECTS", raising=False)
+
+
 # ---------------------------------------------------------------------------
 # Garde-fou des tests lents non marqués (Phase 8 étape 17b1, § 17a T7) :
 # --slow-guard (niveau Avancé) signale en fin de suite tout test sans marque

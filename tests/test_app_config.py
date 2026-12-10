@@ -120,12 +120,14 @@ def test_fluidsynth_gain_invalid_gives_default(tmp_path, bad):
 # § 7a2 Z7, Z13, avancement 7b1)
 # ---------------------------------------------------------------------------
 
+@pytest.mark.usefixtures("default_projects_dir")      # 20c1
 def test_sfz_dir_default_next_to_projects_dir(tmp_path):
     # sans banks/sfz : l'ancien media/sfz, à côté du dossier des projets
     cfg = _cfg(tmp_path, {"projects_dir": str(tmp_path / "gb" / "PROJECTS")})
     assert cfg.sfz_dir == str(tmp_path / "gb" / "media" / "sfz")
 
 
+@pytest.mark.usefixtures("default_projects_dir")      # 20c1
 def test_sfz_dir_default_follows_projects_dir(tmp_path):
     cfg = _cfg(tmp_path, {"projects_dir": "/data/gb/PROJECTS"})
     assert cfg.sfz_dir == "/data/gb/media/sfz"
@@ -140,6 +142,7 @@ def test_sfz_dir_relative_to_base_dir(tmp_path):
         os.path.join(str(tmp_path), "instruments/sfz")
 
 
+@pytest.mark.usefixtures("default_projects_dir")      # 20c1
 @pytest.mark.parametrize("bad", ["", "   ", None, 3])
 def test_sfz_dir_empty_or_invalid_gives_default(tmp_path, bad):
     cfg = _cfg(tmp_path, {"projects_dir": str(tmp_path / "gb" / "PROJECTS"), "sfz_dir": bad})

@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 sys.path.insert(0, os.path.dirname(__file__))
 
 import mido
+import pytest
 import wx
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -43,6 +44,7 @@ def _config(tmp_path, data):
     (tmp_path / "data" / "config.json").write_text(json.dumps(data), encoding="utf-8")
     return AppConfig(str(tmp_path))
 
+@pytest.mark.usefixtures("default_projects_dir")      # 20c1
 def test_exports_dir_default_next_to_projects(tmp_path):
     assert AppConfig(str(tmp_path)).exports_dir == "/home/com/groovybox/EXPORTS"
     cfg = _config(tmp_path, {"projects_dir": "/srv/music/PROJECTS/"})
@@ -51,6 +53,7 @@ def test_exports_dir_default_next_to_projects(tmp_path):
     assert cfg.exports_dir == os.path.join(str(tmp_path), "EXPORTS")
     print("  exports_dir par défaut : EXPORTS à côté du dossier des projets : OK")
 
+@pytest.mark.usefixtures("default_projects_dir")      # 20c1
 def test_exports_dir_absolute_relative_or_blank(tmp_path):
     assert _config(tmp_path, {"exports_dir": "/data/midi"}).exports_dir == "/data/midi"
     assert _config(tmp_path, {"exports_dir": "out/midi"}).exports_dir == \

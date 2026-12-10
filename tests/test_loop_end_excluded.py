@@ -173,6 +173,12 @@ def test_limiter_dialog_end_of_loop_is_the_same_position(parent):
 def main_win():
     from ui.main_window import MainWindow
     win = MainWindow()
+    # projet neuf de 8 mesures de 16 pas (Phase 9 étape 20c1) : avant, le
+    # pattern venait du vrai preset_01.json de l'utilisateur
+    win._router.wait_loaded()
+    win._new_project()
+    win._resize_live_pattern(8, 16)
+    win._router.wait_loaded()
     yield win
     win._router.wait_loaded()
     win._close_midi_devices()

@@ -21319,3 +21319,23 @@ lues dans les vrais dossiers (lecture seule). Treize tests reposaient sur
 le contenu de ce projet (piste de synthé, pattern de plusieurs mesures) :
 rouges jusqu'à 20c1 (`test_grid_notes_128`, `test_limiters`,
 `test_loop_end_excluded`). Essai de l'utilisateur concluant.
+
+### Avancement 20c1 (tests de 20b1 et 20b2)
+
+- **Nouveau** `tests/test_isolated_projects.py` (16 tests) : priorité de
+  `GROOVYBOXIT_PROJECTS`, chemin absolu (`~`, relatif), blancs, vide
+  ignorée ; dossiers voisins qui la suivent (EXPORTS, banques, ancien
+  media/sfz, ancien PRESETS de 20b2), clés explicites gardées ;
+  garde-fou de la session (jamais le vrai PROJECTS) ; vraie fenêtre
+  principale partie du dossier temporaire.
+- `tests/conftest.py` : fixture `default_projects_dir` (variable retirée
+  pour un test) ; posée sur les 25 tests rouges de 20b1, qui vérifient les
+  dossiers par défaut sans y écrire.
+- **Tests qui reposaient sur le vrai projet de l'utilisateur** (rouges
+  depuis 20b2) : `test_grid_notes_128` (projet neuf, piste 1 sur un slot
+  Synth WAV), `test_limiters` et `test_loop_end_excluded` (projet neuf de
+  8 mesures de 16 pas).
+- Effet de bord : passage A de l'Avancé ≈ 59 s → 45 s (plus de projet de
+  616 Ko chargé par chaque vraie fenêtre).
+- **Mutations** : 8 sur 8 tuées (un lot, garde-fou mémoire).
+- SPECS (arborescence, table), `check_specs_tests`.

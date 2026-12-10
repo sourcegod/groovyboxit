@@ -187,6 +187,7 @@ def test_failed_write_keeps_old_file(tmp_path, monkeypatch):
     assert cfg.autoplay is True                # instance inchangée
 
 
+@pytest.mark.usefixtures("default_projects_dir")      # 20c1
 def test_saved_file_is_readable_utf8(tmp_path):
     cfg = _cfg(tmp_path)
     cfg.save_preferences({"projects_dir": "/home/é/Projets"})
@@ -249,6 +250,7 @@ def test_app_dirs_absolute_relative_and_home(tmp_path):
     assert cfg.app_banks_dir == os.path.expanduser("~/b")
 
 
+@pytest.mark.usefixtures("default_projects_dir")      # 20c1
 def test_user_banks_dir_defaults_to_parent_of_projects(tmp_path):
     cfg = _cfg(tmp_path, {"projects_dir": "/data/gb/PROJECTS"})
     assert cfg.user_banks_dir == "/data/gb"
@@ -289,6 +291,7 @@ def test_banks_subfolders_are_lowercase():
         ("banks", "sf2", "sfz")
 
 
+@pytest.mark.usefixtures("default_projects_dir")      # 20c1
 def test_old_folders_until_banks_exist(tmp_path):
     cfg = _cfg(tmp_path, {"projects_dir": str(tmp_path / "gb" / "PROJECTS")})
     assert cfg.soundfonts_dir == "/usr/share/sounds/sf2"
@@ -296,6 +299,7 @@ def test_old_folders_until_banks_exist(tmp_path):
     assert cfg.legacy_sfz_dir == cfg.sfz_dir
 
 
+@pytest.mark.usefixtures("default_projects_dir")      # 20c1
 def test_only_sf2_folder_present(tmp_path):
     gb = tmp_path / "gb"
     os.makedirs(gb / "banks" / "sf2")
@@ -336,15 +340,18 @@ def moved(tmp_path):
     return SimpleNamespace(cfg=cfg, gb=gb, sf2=sf2, sfz=sfz, top=top)
 
 
+@pytest.mark.usefixtures("default_projects_dir")      # 20c1
 def test_relocate_sfz_under_old_folder(moved):
     old = str(moved.gb / "media" / "sfz" / "Cello" / "Programs" / "01.sfz")
     assert moved.cfg.relocate(old) == moved.sfz
 
 
+@pytest.mark.usefixtures("default_projects_dir")      # 20c1
 def test_relocate_soundfont_under_system_folder(moved):
     assert moved.cfg.relocate("/usr/share/sounds/sf2/Copie.sf2") == moved.sf2
 
 
+@pytest.mark.usefixtures("default_projects_dir")      # 20c1
 def test_relocate_prefers_copy_even_if_old_exists(tmp_path, monkeypatch):
     # SF2 copiés : l'original du système existe encore, la copie l'emporte
     system = tmp_path / "system_sf2"
@@ -371,12 +378,14 @@ def test_relocate_existing_file_elsewhere_unchanged(moved, tmp_path):
     assert moved.cfg.relocate(other) == other
 
 
+@pytest.mark.usefixtures("default_projects_dir")      # 20c1
 def test_relocate_missing_by_name(moved):
     assert moved.cfg.relocate("/disparu/Copie.sf2") == moved.sf2
     assert moved.cfg.relocate("/disparu/COPIE.SF2") == "/disparu/COPIE.SF2"   # nom exact
     assert moved.cfg.relocate("/disparu/Seul.sfz") == moved.top
 
 
+@pytest.mark.usefixtures("default_projects_dir")      # 20c1
 def test_relocate_sf3_searched_in_soundfonts(moved):
     sf3 = _touch(moved.gb / "banks" / "sf2" / "Petit.sf3")
     assert moved.cfg.relocate("/disparu/Petit.sf3") == sf3
@@ -412,6 +421,7 @@ def _window(cfg, rack):
     return SimpleNamespace(_cfg=cfg, _rack=rack)
 
 
+@pytest.mark.usefixtures("default_projects_dir")      # 20c1
 def test_rack_files_relocated(moved):
     rack = Rack()
     rack.set_bank_file(0, "/usr/share/sounds/sf2/Copie.sf2")
@@ -439,6 +449,7 @@ def test_non_sfz_slot_config_untouched(moved):
     assert rack.get_slot(2).config["kit"] == "/disparu/Seul.sfz"
 
 
+@pytest.mark.usefixtures("default_projects_dir")      # 20c1
 def test_relocated_config_is_a_new_dict(moved):
     rack = Rack()
     config = {"sfz_source": "/disparu/Seul.sfz"}
@@ -449,6 +460,7 @@ def test_relocated_config_is_a_new_dict(moved):
     assert rack.get_slot(4).config["sfz_source"] == moved.top
 
 
+@pytest.mark.usefixtures("default_projects_dir")      # 20c1
 def test_bank_files_list_replaced_not_mutated(moved):
     rack = Rack()
     rack.set_bank_file(0, "/usr/share/sounds/sf2/Copie.sf2")

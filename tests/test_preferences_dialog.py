@@ -115,6 +115,7 @@ def test_later_tabs_carry_a_sentence(make, tab):
 # Valeurs lues dans AppConfig
 # ---------------------------------------------------------------------------
 
+@pytest.mark.usefixtures("default_projects_dir")      # 20c1
 def test_default_values(make):
     vals = make(defaults={"projects_dir": "/gb/PROJECTS"}).values()
     assert vals["startup"] == "last"
@@ -128,6 +129,7 @@ def test_default_values(make):
     assert vals["user_banks_dir"] == "/gb"
 
 
+@pytest.mark.usefixtures("default_projects_dir")      # 20c1
 def test_values_from_preferences(make):
     assert make(FULL_PREFS).values() == FULL_PREFS
 
@@ -286,6 +288,7 @@ def test_browse_ok_fills_the_field(make):
     assert dlg.changes() == {"user_banks_dir": "/nouveau/banques"}
 
 
+@pytest.mark.usefixtures("default_projects_dir")      # 20c1
 def test_browse_cancel_keeps_the_field(make):
     dlg = make({"projects_dir": "/u/P"})
     seen = {}
