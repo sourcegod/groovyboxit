@@ -21306,3 +21306,16 @@ un suffixe (20a1), pour qu'un avenant imprévu puisse s'insérer (20a2).
   dossier des projets (`test_app_config`, `test_preferences`,
   `test_preferences_dialog`, `test_preferences_effects`,
   `test_midi_export_ui`).
+
+### Avenant 20b2 (implémentation — ancien dossier PRESETS isolé aussi)
+
+Trouvé en écrivant les tests de 20c1 : sans `project_01.gvp` dans le
+dossier des projets, l'appli reprend l'ancien `PRESETS/preset_01.json`
+(`presets_dir`, chemin absolu de config.json) ; chaque vraie fenêtre de
+test chargeait donc encore le vrai `preset_01.json` de l'utilisateur. Avec
+`GROOVYBOXIT_PROJECTS`, `presets_dir` = `PRESETS` à côté du dossier
+imposé ; sans elle, inchangé. Les banques (KITS, PATCHS, SAMPLES) restent
+lues dans les vrais dossiers (lecture seule). Treize tests reposaient sur
+le contenu de ce projet (piste de synthé, pattern de plusieurs mesures) :
+rouges jusqu'à 20c1 (`test_grid_notes_128`, `test_limiters`,
+`test_loop_end_excluded`). Essai de l'utilisateur concluant.

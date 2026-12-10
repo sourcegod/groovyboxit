@@ -166,6 +166,13 @@ class AppConfig:
 
     @property
     def presets_dir(self):
+        """Ancien dossier des projets (preset_01.json, repris au démarrage
+        si project_01.gvp manque). Avec GROOVYBOXIT_PROJECTS : PRESETS à
+        côté du dossier imposé (Phase 9 étape 20b2 : sans cela, les tests
+        ouvraient le vrai preset_01.json de l'utilisateur)."""
+        if os.environ.get(self.PROJECTS_ENV, "").strip():
+            return os.path.join(os.path.dirname(os.path.normpath(self.projects_dir)),
+                                "PRESETS")
         return self._get_dir("presets_dir", "presets")
 
     @property
