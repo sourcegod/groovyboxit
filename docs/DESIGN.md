@@ -21056,3 +21056,32 @@ reproductible ici (sous Xvfb, Haut augmente).
 **Étapes** : 19a (ce plan), 19b1 (S1-S2 : `gtk_spin`, fenêtre principale,
 Pan global, aide F1) → 19c1 (tests), puis selon l'essai 19a2 (avenant
 dialogues) et la suite, enfin la clôture.
+
+### Avancement 19b1 (implémentation — fenêtre principale)
+
+- **`src/ui/gtk_spin.py`** : `invert_spin(ctrl)` installe une fois la
+  feuille de style pour l'écran et nomme le widget GTK du champ
+  (`gbx-spin-inverted`) ; `is_inverted(ctrl)` ; sans effet hors GTK.
+  Haut / Bas, Page_Up / Page_Down inversés (S1), **Début / Fin** (et
+  ceux du pavé) = borne inférieure / supérieure.
+- **Fenêtre principale** (S2) : BPM, Vol:, Pan: et les 16 Vol / Pan des
+  pads inversés ; Pan global dans notre code : Bas / Droite = +1.
+- **Revu à l'essai** (2026-12-09 / 10) :
+  - S3 remplacé : dans ces champs, sans modificateur, **PageDown / PageUp
+    = +10 / −10**, **Début / Fin = bornes** (GTK pour BPM et Vol:,
+    `NavigationHandler._spin_page_key` pour Pan:) ; avec Ctrl ou Maj, et
+    hors des champs, la navigation dans le pattern reste ;
+  - **Ctrl+Bas / Ctrl+Haut** = Volume global +1 / −1 ;
+  - **Alt+Bas / Alt+Haut** = volume de la piste (liste des pistes, ligne
+    Master comprise) ou du pad courant +5 / −5 ; Alt+Gauche / Droite
+    (pan) inchangés ; Alt+Haut / Bas de Songs (déplacer une entrée)
+    inchangés.
+- Constats de l'essai : « Pan Global: N » est dans la barre d'état,
+  qu'Orca ne lit pas (il lit le champ, « Pan: N ») : pas une régression,
+  SpeechAccess plus tard ; les Vol / Pan des pads ne sont pas dans
+  l'ordre de Tab (jamais atteints au clavier) : à décider plus tard
+  (ajoutés à l'ordre de Tab ou retirés).
+- Aide F1, SPECS (arborescence).
+- Tests rouges jusqu'à 19c1 (16), tous à l'ancien sens :
+  `test_mix_undo.py` (6), `test_key_manager.py` (2), `test_master_mix.py`
+  (4), `test_master_track.py` (3), `test_menu_items.py` (1).

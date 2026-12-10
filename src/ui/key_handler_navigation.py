@@ -78,6 +78,27 @@ class NavigationHandler:
         win._refresh_grid()
         win._show_status(f"Effacé: Piste{names}")
 
+
+    # PageUp / PageDown / Début / Fin sans modificateur dans un champ
+    # numérique (19b1, demandé à l'essai) : −10 / +10, borne inférieure /
+    # supérieure ; ailleurs, la navigation dans le pattern.
+    _SPIN_PAGE_KEYS = (wx.WXK_PAGEUP, wx.WXK_PAGEDOWN, wx.WXK_HOME, wx.WXK_END)
+
+    def _spin_page_key(self, event, ctx, key):
+        if key not in self._SPIN_PAGE_KEYS or ctx.ctrl or ctx.shift or ctx.alt:
+            return False
+        if ctx.on_pan:                                  # Pan global : notre code
+            win = self._win
+            pan = {wx.WXK_PAGEUP: win._player.pan - 10,
+                   wx.WXK_PAGEDOWN: win._player.pan + 10,
+                   wx.WXK_HOME: -100, wx.WXK_END: 100}[key]
+            pan = win._set_master_pan_undo(pan)
+            win._show_status(f"Pan Global: {pan}")
+            return True
+        if ctx.on_bpm or ctx.on_volume or ctx.on_voice_spin:
+            event.Skip()                                # GTK (gtk_spin)
+            return True
+        return False
     def _handle_navigation(self, event, ctx):
         win   = self._win
         key   = ctx.key
@@ -97,6 +118,9 @@ class NavigationHandler:
 
         if key == wx.WXK_TAB:
             win._on_tab_order(shift)
+            return True
+
+        if self._spin_page_key(event, ctx, key):        # champs : ±10, bornes (19b1)
             return True
 
         if key in (wx.WXK_PAGEUP, wx.WXK_PAGEDOWN):
@@ -165,7 +189,7 @@ class NavigationHandler:
             elif on_volume and key in (wx.WXK_UP, wx.WXK_DOWN):
                 event.Skip()
             elif on_pan and key in (wx.WXK_LEFT, wx.WXK_RIGHT, wx.WXK_UP, wx.WXK_DOWN):
-                step = 1 if key in (wx.WXK_UP, wx.WXK_RIGHT) else -1
+                step = 1 if key in (wx.WXK_DOWN, wx.WXK_RIGHT) else -1   # Bas augmente (19b1)
                 pan  = win._set_master_pan_undo(win._player.pan + step)
                 win._show_status(f"Pan Global: {pan}")
             elif on_bpm and key in (wx.WXK_UP, wx.WXK_DOWN):

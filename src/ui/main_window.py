@@ -32,6 +32,7 @@ from ui.dialogs import (
     SaveConfirmDialog,
 )
 from ui.key_manager import KeyManager
+from ui.gtk_spin import invert_spin              # Bas augmente (19b1)
 from ui.midi_handler_window import MidiHandler
 from ui.song_window import SongWindow
 from ui.mw_patterns    import PatternMixin
@@ -399,6 +400,8 @@ class MainWindow(PatternMixin, SongMixin, ProjectMixin, TrackMixin, PadMixin,
         pan_label = wx.StaticText(panel, label="Pan:")
         self._pan_ctrl = wx.SpinCtrl(panel, min=-100, max=100, initial=self._player.pan, size=(70, -1))
         self._pan_ctrl.Bind(wx.EVT_SPINCTRL, self._on_pan_spin)
+        for spin in (self._bpm_ctrl, self._volume_ctrl, self._pan_ctrl):
+            invert_spin(spin)                           # Bas augmente (19b1)
 
         quant_label = wx.StaticText(panel, label="Quant:")
         self._quant_list = wx.ListBox(
@@ -509,6 +512,8 @@ class MainWindow(PatternMixin, SongMixin, ProjectMixin, TrackMixin, PadMixin,
             s_btn   = wx.ToggleButton(panel, label="S", size=(26, -1))
             vol_sp  = wx.SpinCtrl(panel, min=0,    max=100,  initial=100, size=(60, -1))
             pan_sp  = wx.SpinCtrl(panel, min=-100, max=100,  initial=0,   size=(68, -1))
+            invert_spin(vol_sp)                         # Bas augmente (19b1)
+            invert_spin(pan_sp)
             m_btn.Bind(wx.EVT_TOGGLEBUTTON, lambda e, r=r: self._on_mute_btn(r))
             s_btn.Bind(wx.EVT_TOGGLEBUTTON, lambda e, r=r: self._on_solo_btn(r))
             vol_sp.Bind(wx.EVT_SPINCTRL, lambda e, r=r: self._on_vol_spin(r))

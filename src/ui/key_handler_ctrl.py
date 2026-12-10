@@ -199,11 +199,12 @@ class CtrlHandler:
                 f"Count-In: {n} mesure{'s' if n > 1 else ''}..." if n else f"{mode.short}: On"
             )
             return True
-        if not shift and not alt and key == wx.WXK_UP:
+        # Ctrl+Bas augmente, Ctrl+Haut diminue, comme les champs (19b1)
+        if not shift and not alt and key == wx.WXK_DOWN:
             vol = win._set_master_volume_undo(win._player.volume + 1)
             win._show_status(f"Volume Global: {win.master_volume_text(vol)}")
             return True
-        if not shift and not alt and key == wx.WXK_DOWN:
+        if not shift and not alt and key == wx.WXK_UP:
             vol = win._set_master_volume_undo(win._player.volume - 1)
             win._show_status(f"Volume Global: {win.master_volume_text(vol)}")
             return True

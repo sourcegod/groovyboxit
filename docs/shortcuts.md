@@ -153,8 +153,8 @@ F8               Monitoring de l'entrée audio On / Off (voir « Enregistrement 
                  modes exclusifs dans « Pistes »
 
 --- Volume / Pan par Pad ---
-Alt+↑            Volume du Pad courant +5
-Alt+↓            Volume du Pad courant -5
+Alt+↓            Volume du Pad courant +5 (Bas augmente, comme les champs)
+Alt+↑            Volume du Pad courant -5
 Alt+←            Pan du Pad courant -10 (vers la gauche)
 Alt+→            Pan du Pad courant +10 (vers la droite)
 Shift+Retour arrière  Volume du Pad courant à 100 et Pan à 0 (hors de la liste
@@ -246,8 +246,9 @@ Ctrl++           Traitement audio +3 dB des clips visés (Traitement > Audio ;
                  aussi Ctrl+= ; pas le « + » du pavé, qui reste aux pads)
 Ctrl+- ou Ctrl+6 Traitement audio −3 dB des clips visés (pas le « - » du pavé)
 Shift+N          Traitement audio : Normaliser… (crête visée en dBFS)
-Ctrl+↑           Volume Global +1 (0..200)
-Ctrl+↓           Volume Global -1 (0..200)
+Ctrl+↓           Volume Global +1 (0..200)
+Ctrl+↑           Volume Global -1 (0..200)
+                 (Bas augmente, Haut diminue, comme dans les champs)
                  100 = volume normal ; au-dessus, le mix est amplifié
                  (200 = +6 dB) et le limiteur d'écoute empêche la saturation ;
                  l'annonce donne le gain : « Volume Global: 150 (+3,5 dB) »
@@ -260,6 +261,14 @@ Ctrl+←           Pan Global -1 (-100..+100)
 Ctrl+Retour arrière   Volume et Pan Global aux valeurs des Préférences
                  (Retour arrière garde son rôle dans les champs BPM, Vol:, Pan:
                  et ceux des pads)
+↓ / ↑ (champs)   Dans les champs BPM, Vol:, Pan: et les Vol / Pan des pads :
+                 Bas augmente de 1, Haut diminue de 1, comme dans une liste
+                 (Bas = suivant) ; → / ← dans le champ Pan: : +1 / −1
+PageDown / PageUp (champs)   +10 / −10 dans ces champs
+Début / Fin (champs)         borne inférieure / supérieure dans ces champs
+                 (hors des champs, PageUp / PageDown et Début / Fin gardent
+                 la navigation dans le pattern ; avec Ctrl ou Maj aussi dans
+                 les champs)
 
 --- Grille (navigation) ---
 Flèches          Déplacer le curseur
@@ -450,7 +459,7 @@ F4               Solo exclusif On / Off : seule la piste courante est en solo ;
                  d'avant son activation)
 F5               Réinitialiser tous les Mute et Solo de piste et quitter le mode
                  exclusif (Shift+X et Shift+S à la fois)
-Alt+↑ / Alt+↓   Volume piste ±5 (0..100)
+Alt+↓ / Alt+↑   Volume piste +5 / −5 (0..100 ; Bas augmente, comme les champs)
 Alt+← / Alt+→   Pan piste ±10 (-100..+100)
 Shift+Retour arrière  Volume de la piste à 100 et Pan à 0 (depuis la liste des
                       pistes)

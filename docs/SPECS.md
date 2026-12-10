@@ -147,6 +147,7 @@ groovyboxit/
 │       ├── dialogs_tempo.py    # TempoDialog (Alt+Shift+T) et TempoEditDialog
 │       ├── dialogs_temporal.py # Boîtes temporelles (LoopSelectDialog, GotoDialog, QuantizeDialog)
 │       ├── gtk_listbox.py      # select_with_cursor : sélection d'une ListBox qui place aussi le curseur clavier GTK (Phase 8 étape 5d2)
+│       ├── gtk_spin.py         # invert_spin : SpinCtrl à Bas = augmente, Haut = diminue (feuille de style GTK, Phase 9 étape 19b1)
 │       ├── menu_bar.py         # Barre de menus : description unique MENUS, construction par fenêtre, éléments « (Indisponible) », actions (Phase 9 étape 1b1)
 │       ├── key_handler_alt.py  # Raccourcis Alt+*
 │       ├── key_handler_chars.py # Raccourcis caractères (H, R, E, Q…)

@@ -35,7 +35,8 @@ class AltHandler:
         on_track_list = ctx.on_track_list
         on_pad_list   = ctx.on_pad_list
 
-        if not ctrl and not shift and key == wx.WXK_UP:
+        # Alt+Bas augmente, Alt+Haut diminue, comme les champs (19b1)
+        if not ctrl and not shift and key == wx.WXK_DOWN:
             if on_track_list:
                 self.track_volume_step(5)
             else:
@@ -46,7 +47,7 @@ class AltHandler:
                 if on_pad_list:
                     win._play(win._cur_row)
             return True
-        if not ctrl and not shift and key == wx.WXK_DOWN:
+        if not ctrl and not shift and key == wx.WXK_UP:
             if on_track_list:
                 self.track_volume_step(-5)
             else:
