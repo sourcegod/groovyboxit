@@ -21239,3 +21239,51 @@ concluants.
 - celles de l'étape 18 (Orca et « * » après Espace) et de l'étape 16
   (rendu en tâche de fond, dossier des projets isolé dans les tests, deux
   tests lents).
+
+## Phase 9 étape 20a1 — Suites de l'étape 16 : tests isolés, rendu en tâche de fond, zone de temps (plan)
+
+**Demande** de l'utilisateur (2026-12-10) : traiter les suites de la
+Phase 9 étape 16 (§ Clôture 16h1). Déjà faites : « En une seule piste »
+(étape 18), SpinCtrl (étape 19). Numérotation : le plan porte lui aussi
+un suffixe (20a1), pour qu'un avenant imprévu puisse s'insérer (20a2).
+
+**Décisions** (proposées, acceptées par l'utilisateur) :
+
+- **T1 — Dossier des projets isolé dans les tests** : `isolated_preferences`
+  n'isole que les Préférences ; un test à vraie fenêtre qui ne part pas
+  d'un projet neuf lit le vrai `PROJECTS/project_01.gvp`. Variable
+  d'environnement `GROOVYBOXIT_PROJECTS` lue par `AppConfig.projects_dir`
+  (avant config.json et les Préférences, comme `GROOVYBOXIT_PREFS`) ;
+  `tests/conftest.py` la fait pointer, pour toute la session, vers un
+  dossier temporaire. Aucun test ne lit ni n'écrit plus `PROJECTS`.
+- **T2 — Deux tests lents sans marque** (`test_loop_folds_the_echoes`,
+  `test_chorus_independent_of_block_size[1]`) : accélérés sans perdre ce
+  qu'ils vérifient, sinon marqués `slow`.
+- **T3 — Rendu en tâche de fond** (stems, gel, rendu en une seule piste ;
+  aujourd'hui : curseur occupé, appli figée, Orca muet) :
+  - le rendu tourne dans un fil ; un **dialogue d'avancement bloquant**
+    (« Rendu en cours : 45 % », titre selon la commande) : toutes les
+    fenêtres de l'appli désactivées (principale, Songs, éditeur MIDI) —
+    ni Lecture, ni raccourci, ni menu, ni édition jusqu'à la fin ;
+  - bouton **Annuler** (focus), Échap annule aussi ; rendu annulé : rien
+    de changé (ni piste, ni Undo), fichiers commencés supprimés, annonce
+    « … annulé » ;
+  - **lecture en cours arrêtée avant le rendu** (position gardée) ; idem
+    pour l'enregistrement, déjà refusé ;
+  - à la fin : dialogue fermé, résultat appliqué dans le fil de l'UI
+    (pistes, Undo, mutes) comme aujourd'hui, même annonce, focus rendu ;
+  - erreur de rendu : annoncée, rien de changé ;
+  - l'export audio garde son avancement dans la barre d'état (il ne
+    modifie pas le projet).
+- **T4 — Zone de temps** (comme la sélection de temps du Bounce de
+  Sonar) : limiteurs posés (i / o) → les **stems** et le **rendu en une
+  seule piste** ne rendent que la zone [limiteur gauche, limiteur droit[
+  (droit exclu, comme partout depuis 4d1) ; le clip est placé au début de
+  la zone ; annonce « … de 2:1:1 à 4:1:1 ». Le **gel** rend toujours tout
+  le pattern (la piste gelée remplace toute sa lecture). Sans limiteurs :
+  tout le pattern, comme aujourd'hui.
+- **Écarté — gel de la Master** : la Master est la sortie ; la geler
+  rendrait le mix entier, ce que fait déjà l'export audio.
+
+**Étapes** : 20a1 (ce plan), 20b1 (T1, T2) → 20c1 (tests), 20d1 (T3) →
+20e1 (tests), 20f1 (T4) → 20g1 (tests), 20h1 (clôture).
