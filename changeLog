@@ -17,6 +17,30 @@ Rubriques :
 
 # Phase 9 — Interface
 
+## Phase 9 étape 19 — Champs numériques dans le sens d'une liste
+
+2026-12-10 · tag `Phase_9_Etape_19_SpinCtrl_Sens_Liste_Complet`
+
+### Modifié
+- Tous les champs numériques, dans toutes les fenêtres et tous les
+  dialogues : Bas augmente et Haut diminue, comme dans une liste (Bas =
+  suivant) ; PageDown / PageUp : +10 / −10 ; Début / Fin : borne
+  inférieure / supérieure.
+- Fenêtre principale : dans les champs BPM, Vol:, Pan: (et Vol / Pan des
+  pads), PageUp / PageDown et Début / Fin sans modificateur restent dans
+  le champ ; avec Ctrl ou Maj, et hors des champs, la navigation dans le
+  pattern reste. Champ Pan: : Bas / Droite = +1.
+- Ctrl+Bas / Ctrl+Haut : Volume global +1 / −1 ; Alt+Bas / Alt+Haut :
+  volume de la piste (ligne Master comprise) ou du pad +5 / −5 ; menu
+  Mixer > Volume dans le même sens. Alt+Gauche / Droite (pan) et Alt+Haut
+  / Bas de Songs (déplacer une entrée) inchangés.
+- Aide F1 : section « Champs numériques ».
+
+### Technique
+- Nouveau `src/ui/gtk_spin.py` : feuille de style GTK (@binding-set sur
+  le nœud `spinbutton`) installée au démarrage (`src/main.py`) ; tests
+  `test_gtk_spin.py` (vraies touches GDK).
+
 ## Phase 9 étape 18 — Rendu en une seule piste
 
 2026-12-09 · tag `Phase_9_Etape_18_Rendu_Une_Seule_Piste_Complet`

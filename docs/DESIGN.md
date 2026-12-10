@@ -21201,3 +21201,41 @@ démarrage, fenêtre principale, « Aller à », aide F1) → 19f1 (tests), 19g1
 - **Mutations** : 9 sur 9 tuées (un lot, un fichier de tests, garde-fou
   mémoire : minimum ≈ 6,1 Go disponibles).
 - SPECS (arborescence, table), `check_specs_tests`.
+
+### Clôture de l'étape 19 (19g1)
+
+**Bilan** (2026-12-10, 6320 + 275 + 28 tests verts) : tous les champs
+numériques de l'appli dans le sens d'une liste (Bas augmente, Haut
+diminue, PageDown / PageUp ±10, Début / Fin aux bornes) par une feuille de
+style GTK installée au démarrage ; fenêtre principale : Page et Début /
+Fin dans les champs sans modificateur, navigation gardée ailleurs ;
+Ctrl+Bas / Haut et Alt+Bas / Haut (volumes) et le menu Mixer > Volume
+dans le même sens. S5 tranché pour l'inversion partout (19d1), pas de
+SpinCtrl converti en liste.
+
+**Commits** : 19a (plan), 19b1 (fenêtre principale, revue à l'essai),
+19b2 (raccourcis du menu Mixer), 19c1 (tests), 19d1 (avenant : tous les
+champs), 19e1 (implémentation), 19f1 (tests), 19g1 (clôture).
+
+**Leçons** :
+- Les touches d'un GtkSpinButton ne dépendent pas de son orientation ;
+  une feuille de style (`@binding-set`, `-gtk-key-bindings`) les
+  redéfinit, sur un nœud CSS (`spinbutton`) pour toute l'appli d'un coup ;
+  elle vaut pour tout l'écran : la retirer après chaque test.
+- Les éléments de menu qui rejouent un raccourci suivent le raccourci :
+  changer le sens d'une touche, c'est aussi revoir l'élément qui la
+  rejoue (19b2).
+- Numérotation : un avenant au plan en cours de chantier prend la lettre
+  suivante (19d1), pas « 19a2 ».
+
+**Essais de l'utilisateur** : 19b1 (deux essais), 19b2, 19e1 :
+concluants.
+
+**Suites** :
+- Vol / Pan des pads hors de l'ordre de Tab (jamais atteints au
+  clavier) : les y mettre ou les retirer ;
+- « Pan Global: N » et autres annonces de la barre d'état non lues par
+  Orca : SpeechAccess ;
+- celles de l'étape 18 (Orca et « * » après Espace) et de l'étape 16
+  (rendu en tâche de fond, dossier des projets isolé dans les tests, deux
+  tests lents).
