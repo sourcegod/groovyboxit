@@ -139,11 +139,11 @@ def test_mixer_steps_are_those_of_the_shortcuts():
     mixer = _menu("Mixer")
     assert [s.text() for s in mixer if isinstance(s, Submenu)] == ["Volume", "Pan"]
     assert _row(_sub(mixer, "Volume").items) == [
-        ("Volume global +1", "Ctrl+Haut", None, ()),
-        ("Volume global −1", "Ctrl+Bas", None, ()),
+        ("Volume global +1", "Ctrl+Bas", None, ()),           # Bas augmente (19b2)
+        ("Volume global −1", "Ctrl+Haut", None, ()),
         ("Régler le volume global…", None, "_menu_set_master_volume", ()),
-        ("Volume de la piste +5", "Alt+Haut", "_menu_track_volume", (5,)),
-        ("Volume de la piste −5", "Alt+Bas", "_menu_track_volume", (-5,)),
+        ("Volume de la piste +5", "Alt+Bas", "_menu_track_volume", (5,)),
+        ("Volume de la piste −5", "Alt+Haut", "_menu_track_volume", (-5,)),
         ("Régler le volume de la piste…", None, "_menu_set_track_volume", ())]
     assert _row(_sub(mixer, "Pan").items) == [
         ("Pan global à droite +1", "Ctrl+Droite", None, ()),

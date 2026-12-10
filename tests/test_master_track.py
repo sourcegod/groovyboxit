@@ -268,7 +268,7 @@ def test_menu_next_track_stops_before_master(win):
 def test_alt_arrows_on_master_line(win, monkeypatch):
     _show(win)
     vol0, tvol = win._player.volume, win._router.get_track_volume(0)
-    _key(win, monkeypatch, wx.WXK_UP, alt=True)
+    _key(win, monkeypatch, wx.WXK_DOWN, alt=True)      # Bas augmente (19b1)
     assert win._player.volume == vol0 + 5
     assert win.statuses[-1].startswith(f"Master: Volume {vol0 + 5}")
     assert win._router.get_track_volume(0) == tvol
@@ -279,7 +279,7 @@ def test_alt_arrows_on_master_line(win, monkeypatch):
     assert win._audio_driver.master_pan == 10        # balance du mix (14b1)
     assert win._track_list.GetString(16) == f"Master - Volume {vol0 + 5} - Pan 10"
     _key(win, monkeypatch, wx.WXK_LEFT, alt=True)
-    _key(win, monkeypatch, wx.WXK_DOWN, alt=True)
+    _key(win, monkeypatch, wx.WXK_UP, alt=True)
     assert (win._player.volume, win._player.pan) == (vol0, 0)
 
 
@@ -288,7 +288,7 @@ def test_alt_arrows_elsewhere_still_on_track(win, monkeypatch):
     win._go_to_track(0)
     win._track_list.SetSelection(0)
     vol0 = win._player.volume
-    _key(win, monkeypatch, wx.WXK_DOWN, alt=True)
+    _key(win, monkeypatch, wx.WXK_UP, alt=True)        # Haut diminue (19b1)
     assert win._router.get_track_volume(0) == 95
     assert win._player.volume == vol0
 
@@ -305,10 +305,10 @@ def test_shift_backspace_on_master_line(win, monkeypatch):
     assert win._undo.last_entry() is last
 
 
-def test_ctrl_up_updates_master_line(win, monkeypatch):
+def test_ctrl_down_updates_master_line(win, monkeypatch):
     _show(win, on_line=False)
     vol0 = win._player.volume
-    _key(win, monkeypatch, wx.WXK_UP, ctrl=True, focus=win._pad_list)
+    _key(win, monkeypatch, wx.WXK_DOWN, ctrl=True, focus=win._pad_list)   # 19b1
     assert win._track_list.GetString(16) == f"Master - Volume {vol0 + 1} - Pan 0"
 
 

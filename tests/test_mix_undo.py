@@ -309,9 +309,10 @@ def test_shift_toggle_all_with_nothing_to_do_adds_nothing(win, letter, on_track_
 # Volume au clavier : Alt+↑/↓ (D1, D2)
 # ---------------------------------------------------------------------------
 
-def test_alt_up_track_volume_entry_and_undo(win):
+def test_alt_down_track_volume_entry_and_undo(win):
+    # Alt+Bas augmente, Alt+Haut diminue (Phase 9 étape 19b1)
     win._router.set_track_volume(0, 50)
-    _alt(win, wx.WXK_UP, on_track_list=True)
+    _alt(win, wx.WXK_DOWN, on_track_list=True)
     assert win._router.get_track_volume(0) == 55
     assert win.titles() == ["Volume piste 1: 55"]
     assert win._project_modified is True
@@ -319,26 +320,43 @@ def test_alt_up_track_volume_entry_and_undo(win):
     assert win._router.get_track_volume(0) == 50
 
 
-def test_alt_up_burst_gives_one_entry_undone_at_once(win):
+def test_alt_down_burst_gives_one_entry_undone_at_once(win):
     win._router.set_track_volume(0, 50)
     for t in (0.0, 0.3, 0.6):
         win.now = t
-        _alt(win, wx.WXK_UP, on_track_list=True)
+        _alt(win, wx.WXK_DOWN, on_track_list=True)
     assert win.titles() == ["Volume piste 1: 65"]
     win._undo_action()
     assert win._router.get_track_volume(0) == 50
 
 
-def test_alt_up_track_at_max_adds_nothing(win):
-    _alt(win, wx.WXK_UP, on_track_list=True)        # déjà à 100
+def test_alt_down_track_at_max_adds_nothing(win):
+    _alt(win, wx.WXK_DOWN, on_track_list=True)      # déjà à 100
     assert win.titles() == []
     assert win._project_modified is False
     assert win.status[-1] == "Piste 1: Volume 100"
 
 
-def test_alt_down_pad_volume_entry_and_undo(win):
+def test_alt_up_track_volume_lowers_it(win):
+    # Alt+Haut diminue (Phase 9 étape 19c1, tests de 19b1)
+    win._router.set_track_volume(0, 50)
+    _alt(win, wx.WXK_UP, on_track_list=True)
+    assert win._router.get_track_volume(0) == 45
+    assert win.titles() == ["Volume piste 1: 45"]
+
+
+def test_alt_down_pad_volume_raises_it(win):
+    # Alt+Bas augmente (Phase 9 étape 19c1, tests de 19b1)
     win._cur_row = 4
+    win.vm().set_volume(4, 50)
     _alt(win, wx.WXK_DOWN)
+    assert win.vm().get_voice(4).volume == 55
+    assert win.titles() == ["Volume pad 5: 55"]
+
+
+def test_alt_up_pad_volume_entry_and_undo(win):
+    win._cur_row = 4
+    _alt(win, wx.WXK_UP)
     assert win.vm().get_voice(4).volume == 95
     assert win.titles() == ["Volume pad 5: 95"]
     assert win._project_modified is True
@@ -346,9 +364,9 @@ def test_alt_down_pad_volume_entry_and_undo(win):
     assert win.vm().get_voice(4).volume == 100
 
 
-def test_alt_down_pad_at_min_adds_nothing(win):
+def test_alt_up_pad_at_min_adds_nothing(win):
     win.vm().set_volume(0, 0)
-    _alt(win, wx.WXK_DOWN)
+    _alt(win, wx.WXK_UP)
     assert win.titles() == []
     assert win._project_modified is False
 
@@ -527,7 +545,7 @@ def test_alt_left_pad_pan_entry_and_undo(win):
 
 def test_pan_and_volume_of_same_track_are_separate_entries(win):
     win._router.set_track_volume(0, 50)
-    _alt(win, wx.WXK_UP, on_track_list=True)
+    _alt(win, wx.WXK_DOWN, on_track_list=True)
     win.now = 0.2
     _alt(win, wx.WXK_RIGHT, on_track_list=True)
     win.now = 0.4

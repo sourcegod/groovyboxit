@@ -352,8 +352,8 @@ def _ctx(key, ukey=0, ctrl=False, on_pan=False):
 
 
 @pytest.mark.parametrize("key, start, expected, title", [
-    (wx.WXK_UP,    (90, 0), (91, 0),  "Volume global: 91"),
-    (wx.WXK_DOWN,  (90, 0), (89, 0),  "Volume global: 89"),
+    (wx.WXK_DOWN,  (90, 0), (91, 0),  "Volume global: 91"),    # Bas augmente (19b1)
+    (wx.WXK_UP,    (90, 0), (89, 0),  "Volume global: 89"),
     (wx.WXK_RIGHT, (90, 0), (90, 1),  "Pan global: 1"),
     (wx.WXK_LEFT,  (90, 0), (90, -1), "Pan global: -1"),
 ])
@@ -446,12 +446,80 @@ def test_plus_at_200_adds_nothing(win):
 
 
 @pytest.mark.parametrize("key, expected", [
-    (wx.WXK_UP, 1), (wx.WXK_RIGHT, 1), (wx.WXK_DOWN, -1), (wx.WXK_LEFT, -1),
+    (wx.WXK_DOWN, 1), (wx.WXK_RIGHT, 1), (wx.WXK_UP, -1), (wx.WXK_LEFT, -1),   # 19b1
 ])
 def test_arrows_in_pan_field(win, key, expected):
     assert KeyManager(win)._handle_navigation(_Event(key), _ctx(key, on_pan=True))
     assert win.master() == (100, expected)
     assert win.titles() == [f"Pan global: {expected}"]
+
+
+# --- PageUp / PageDown / Début / Fin dans les champs (Phase 9 étape 19c1,
+# tests de 19b1, revu à l'essai : ±10 et bornes ; navigation ailleurs)
+
+class _SkipEvent(_Event):
+    def __init__(self, key):
+        super().__init__(key)
+        self.skipped = False
+    def Skip(self):
+        self.skipped = True
+
+
+@pytest.mark.parametrize("key, start, expected", [
+    (wx.WXK_PAGEDOWN, 7, 17), (wx.WXK_PAGEUP, 7, -3),
+    (wx.WXK_HOME, 7, -100), (wx.WXK_END, 7, 100),
+    (wx.WXK_PAGEDOWN, 95, 100), (wx.WXK_PAGEUP, -95, -100),
+])
+def test_page_and_bounds_in_pan_field(win, key, start, expected):
+    win._apply_master(100, start)
+    win._undo.clear()
+    assert KeyManager(win)._handle_navigation(_Event(key), _ctx(key, on_pan=True))
+    assert win.master() == (100, expected)
+    assert win.titles() == [f"Pan global: {expected}"]
+    assert win.status[-1] == f"Pan Global: {expected}"
+
+
+def test_end_in_pan_field_at_the_bound_adds_nothing(win):
+    win._apply_master(100, 100)
+    win._undo.clear()
+    assert KeyManager(win)._spin_page_key(_Event(wx.WXK_END), _ctx(wx.WXK_END, on_pan=True),
+                                          wx.WXK_END)
+    assert win.master() == (100, 100) and win.titles() == []
+
+
+@pytest.mark.parametrize("field", ["on_bpm", "on_volume", "on_voice_spin"])
+@pytest.mark.parametrize("key", [wx.WXK_PAGEUP, wx.WXK_PAGEDOWN, wx.WXK_HOME, wx.WXK_END])
+def test_page_and_bounds_in_other_fields_are_left_to_gtk(win, field, key):
+    ctx = _ctx(key)
+    setattr(ctx, field, True)
+    event = _SkipEvent(key)
+    assert KeyManager(win)._spin_page_key(event, ctx, key)
+    assert event.skipped
+    assert win.master() == (100, 0) and win.titles() == []
+
+
+@pytest.mark.parametrize("modifier", ["ctrl", "shift", "alt"])
+@pytest.mark.parametrize("key", [wx.WXK_PAGEUP, wx.WXK_PAGEDOWN, wx.WXK_HOME, wx.WXK_END])
+def test_with_a_modifier_the_fields_keep_the_navigation(win, modifier, key):
+    ctx = _ctx(key, on_pan=True)
+    setattr(ctx, modifier, True)
+    event = _SkipEvent(key)
+    assert not KeyManager(win)._spin_page_key(event, ctx, key)
+    assert not event.skipped and win.master() == (100, 0)
+
+
+@pytest.mark.parametrize("key", [wx.WXK_PAGEUP, wx.WXK_PAGEDOWN, wx.WXK_HOME, wx.WXK_END])
+def test_outside_the_fields_the_keys_keep_the_navigation(win, key):
+    event = _SkipEvent(key)
+    assert not KeyManager(win)._spin_page_key(event, _ctx(key), key)
+    assert not event.skipped and win.master() == (100, 0)
+
+
+@pytest.mark.parametrize("key", [wx.WXK_UP, wx.WXK_LEFT, ord('A')])
+def test_other_keys_are_not_page_keys(win, key):
+    event = _SkipEvent(key)
+    assert not KeyManager(win)._spin_page_key(event, _ctx(key, on_pan=True), key)
+    assert not event.skipped and win.master() == (100, 0)
 
 
 def test_volume_spin(win):

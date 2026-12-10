@@ -432,24 +432,25 @@ def test_alt_x_opens_explorer():
     teardown(app)
     print("  Alt+X → _open_explorer() : OK")
 
-def test_alt_up_increments_pad_volume():
+def test_alt_down_increments_pad_volume():
+    # Alt+Bas augmente, Alt+Haut diminue (Phase 9 étape 19b1)
     app, win, km = make_km()
     win._cur_row = 3
     win._player.voice_manager.get_voice(3).volume = 50
-    km.handle(FakeEvent(key=wx.WXK_UP, alt=True))
+    km.handle(FakeEvent(key=wx.WXK_DOWN, alt=True))
     assert ('set_volume', 3, 55) in win._player.voice_manager.calls
     assert ('_add_mix_undo', "Volume pad 4: 55", ("pad_volume", 3)) in win.calls
     teardown(app)
-    print("  Alt+↑ → voice_manager.set_volume(row, vol+5) : OK")
+    print("  Alt+↓ → voice_manager.set_volume(row, vol+5) : OK")
 
-def test_alt_down_decrements_pad_volume():
+def test_alt_up_decrements_pad_volume():
     app, win, km = make_km()
     win._cur_row = 0
-    km.handle(FakeEvent(key=wx.WXK_DOWN, alt=True))
+    km.handle(FakeEvent(key=wx.WXK_UP, alt=True))
     assert ('set_volume', 0, 95) in win._player.voice_manager.calls
     assert ('_add_mix_undo', "Volume pad 1: 95", ("pad_volume", 0)) in win.calls
     teardown(app)
-    print("  Alt+↓ → voice_manager.set_volume(row, vol-5) : OK")
+    print("  Alt+↑ → voice_manager.set_volume(row, vol-5) : OK")
 
 def test_alt_left_decrements_pad_pan():
     app, win, km = make_km()

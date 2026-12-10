@@ -21096,3 +21096,27 @@ faisait donc −1 depuis 19b1. Raccourcis échangés : « Volume global +1 »
 était juste ; seul l'affichage était faux). Essai de l'utilisateur
 concluant. Rouge jusqu'à 19c1 : `test_mixer_steps_are_those_of_the_shortcuts`
 (et les 16 de 19b1).
+
+### Avancement 19c1 (tests de 19b1 et 19b2)
+
+- **Nouveau** `tests/test_gtk_spin.py` (gui) : `invert_spin` sur un vrai
+  GtkSpinButton par de vraies touches GDK (Bas, Haut, PageDown, PageUp,
+  Début, Fin, et celles du pavé), champ non inversé inchangé, bornes,
+  feuille de style installée une fois, sans GTK et hors wxGTK sans
+  effet ; vraie fenêtre principale : les 35 champs inversés, Bas dans le
+  champ BPM (+1, annulable), Bas / Haut dans le Vol d'un pad.
+- `test_master_mix.py` : PageDown / PageUp / Début / Fin dans le champ
+  Pan: (bornes, rien à la borne), laissés à GTK dans BPM, Vol: et les
+  champs des pads, navigation gardée avec Ctrl / Maj / Alt et hors des
+  champs, autres touches ignorées.
+- `test_mix_undo.py` : Alt+Haut diminue la piste, Alt+Bas augmente le pad.
+- **Adaptés** au nouveau sens (rouges depuis 19b1 / 19b2) :
+  `test_master_mix.py`, `test_mix_undo.py`, `test_key_manager.py`,
+  `test_master_track.py`, `test_menu_items.py`
+  (`test_mixer_steps_are_those_of_the_shortcuts` compris).
+- **Mutations** : 25 sur 25 tuées, par lots de 2 à 9, un fichier de tests
+  par lot, garde-fou mémoire (minimum ≈ 5,9 Go disponibles) ; deux
+  survivantes au premier passage (Alt+Haut de piste, Alt+Bas de pad non
+  testés dans `test_mix_undo.py`) : tests ajoutés, puis tuées.
+- SPECS (arborescence, table, lignes de `test_master_mix.py` et
+  `test_mix_undo.py`), `check_specs_tests`.
