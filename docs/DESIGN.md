@@ -21120,3 +21120,52 @@ concluant. Rouge jusqu'à 19c1 : `test_mixer_steps_are_those_of_the_shortcuts`
   testés dans `test_mix_undo.py`) : tests ajoutés, puis tuées.
 - SPECS (arborescence, table, lignes de `test_master_mix.py` et
   `test_mix_undo.py`), `check_specs_tests`.
+
+## Phase 9 étape 19d1 — Avenant : tous les SpinCtrl de l'appli dans le sens d'une liste
+
+**Après l'essai** de 19b1 (fenêtre principale, concluant) : S5 du plan
+19a est tranché pour l'**inversion partout**, pas pour des listes. (Le
+plan et l'avancement de 19b1 parlaient d'un « avenant 19a2 » :
+numérotation chronologique retenue, 19d1.)
+
+**Constats** :
+- Prototype sous Xvfb : la même feuille de style avec le sélecteur de
+  nœud CSS **`spinbutton`** (au lieu de `#gbx-spin-inverted`) inverse
+  **tous** les GtkSpinButton de l'écran, sans nommer les widgets ;
+  SpinCtrl et SpinCtrlDouble : depuis 0, Haut / Bas / Début / Fin
+  donnent −1 / +1 / borne inférieure / borne supérieure (−0,5 / +0,5 pour
+  un pas de 0,5).
+- ≈ 50 SpinCtrl dans les dialogues (éditeur MIDI, sélection temporelle,
+  propriétés, tempo, Préférences, SFZ, traitements audio, effets, menu) ;
+  dans les dialogues, PageUp / PageDown et Début / Fin ne servent pas à
+  la navigation : ils iront au champ (±10 par défaut de wx, bornes).
+- Déjà dans ce sens par notre code : le champ du dialogue « Aller à »
+  (`dialogs_temporal._on_spin_key` : Bas augmente) ; Alt+Haut / Bas du
+  dialogue SFZ déplacent une entrée de liste (pas un champ) : inchangés.
+
+**Décisions** (proposées) :
+
+- **S6 — Partout** : `gtk_spin.install()` installe une fois, au démarrage
+  de l'appli (avant la première fenêtre), la feuille de style sur le
+  sélecteur `spinbutton` : tous les SpinCtrl, présents et futurs, dans
+  tous les dialogues et fenêtres. Les appels `invert_spin` de la
+  fenêtre principale (19b1) deviennent inutiles et sont retirés ;
+  `is_inverted` regarde la règle effective (ou est retiré, selon ce que
+  GTK permet de lire).
+- **S7 — Dialogue « Aller à »** : son code (Bas augmente) donne déjà le
+  bon sens ; gardé tel quel, ou retiré au profit de GTK s'il fait
+  doublon (décidé à l'implémentation, sans changement visible).
+- **S8 — Pas d'exception** : aucun champ ne garde le sens GTK ; un champ
+  qui en aurait besoin plus tard serait nommé et exclu par une règle
+  plus précise.
+- **S9 — Listes** : restent pour les valeurs qui ont un nom (mode stéréo /
+  mono, etc.), déjà en ListBox ; pas de conversion de SpinCtrl en liste
+  dans cette étape.
+- **Aide F1** : une ligne générale (« dans tous les champs numériques :
+  Bas augmente, Haut diminue, PageDown / PageUp ±10, Début / Fin aux
+  bornes ; fenêtre principale : PageUp / PageDown et Début / Fin y
+  restent dans le champ sans modificateur »).
+
+**Étapes** : 19d1 (cet avenant), 19e1 (implémentation : `install`,
+démarrage, fenêtre principale, « Aller à », aide F1) → 19f1 (tests), 19g1
+(clôture).
