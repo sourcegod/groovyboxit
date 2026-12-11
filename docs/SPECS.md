@@ -76,6 +76,7 @@ groovyboxit/
 │   │   ├── input_monitor.py  # InputMonitor : entrée rejouée dans le mix (tampon circulaire, gain de piste) (Phase 8 étape 20d1)
 │   │   ├── audio_recorder.py # AudioRecorder : prise audio (flux d'entrée, datation, WAV 24 bits), placement compensé (Phase 8 étape 14f1)
 │   │   ├── audio_export.py   # Export audio WAV : rendu hors temps réel, limiteur, LUFS-I (Phase 8 étape 1) ; song et stems (étape 2)
+│   │   ├── render_job.py     # Rendu en tâche de fond : RenderJob (fil, avancement, annulation), sans wx, portable C/C++ (Phase 9 étape 20d1)
 │   │   ├── audio_sampler.py  # AudioSampler : boucle, crossfade, ADSR, pitch shifting
 │   │   ├── audio_tools.py    # Détection de points de bouclage (AudioTools)
 │   │   ├── pygame_driver.py  # PygameDriver : ancien backend pygame.mixer, gardé pour plus tard, hors des tests (Phase 8 étape 17)

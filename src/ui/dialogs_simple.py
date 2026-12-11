@@ -376,6 +376,75 @@ class AddTracksDialog(wx.Dialog):
         return sel + 1 if sel != wx.NOT_FOUND else 1
 
 
+class RenderProgressDialog(wx.Dialog):
+    """Avancement d'un rendu en tâche de fond (Phase 9 étape 20d1, § 20a1
+    T3) : bloquant (toutes les fenêtres désactivées : ni lecture, ni
+    raccourci, ni édition), « Rendu en cours : 45 % » et une jauge, bouton
+    Annuler (focus) ; Échap et la fermeture annulent aussi. Le travail
+    (audio.render_job.RenderJob) est lancé par ShowModal et sondé par une
+    minuterie ; le dialogue ne se ferme qu'à la fin du fil (annulé ou non) :
+    aucun fil orphelin. Code de retour : wx.ID_OK si le travail a abouti,
+    wx.ID_CANCEL sinon (annulé ou en erreur : job.state le dit)."""
+
+    POLL_MS = 100
+
+    def __init__(self, parent, title, job):
+        super().__init__(parent, title=title)
+        self._job = job
+        self._shown = -1
+        self._text = wx.StaticText(self, label="Rendu en cours : 0 %")
+        self._gauge = wx.Gauge(self, range=100, size=(260, -1))
+        self._cancel_btn = wx.Button(self, wx.ID_CANCEL, "Annuler")
+        self._cancel_btn.Bind(wx.EVT_BUTTON, self._on_cancel)    # Échap compris
+        self.Bind(wx.EVT_CLOSE, self._on_cancel)
+        vbox = wx.BoxSizer(wx.VERTICAL)
+        vbox.Add(self._text,       0, wx.EXPAND | wx.ALL, 8)
+        vbox.Add(self._gauge,      0, wx.EXPAND | wx.LEFT | wx.RIGHT, 8)
+        vbox.Add(self._cancel_btn, 0, wx.ALIGN_RIGHT | wx.ALL, 8)
+        self.SetSizer(vbox)
+        self.Fit()
+        self._timer = wx.Timer(self)
+        self.Bind(wx.EVT_TIMER, self._on_timer, self._timer)
+        self._cancel_btn.SetFocus()
+
+    def ShowModal(self):
+        if self._job.state == "pending":
+            self._job.start()
+        self._timer.Start(self.POLL_MS)
+        try:
+            return super().ShowModal()
+        finally:
+            self._timer.Stop()
+
+    def _percent(self):
+        return int(round(self._job.progress * 100))
+
+    def _on_timer(self, event=None):
+        if self._job.done:
+            self._timer.Stop()
+            if self.IsModal():
+                self.EndModal(wx.ID_OK if self._job.state == "done" else wx.ID_CANCEL)
+            return
+        if self._job.cancel_requested:
+            return
+        pct = self._percent()
+        if pct != self._shown:
+            self._shown = pct
+            self._gauge.SetValue(pct)
+            self._text.SetLabel(f"Rendu en cours : {pct} %")
+
+    def _on_cancel(self, event=None):
+        """Annuler, Échap, fermeture : annulation demandée ; le dialogue se
+        ferme quand le fil a fini (minuterie)."""
+        if self._job.done:
+            self._on_timer()
+            return
+        if not self._job.cancel_requested:
+            self._job.cancel()
+            self._text.SetLabel("Annulation…")
+            self._cancel_btn.Disable()
+
+
 class RenderSingleTrackDialog(wx.Dialog):
     """Rendu en une seule piste (Phase 9 étape 18d1, docs/DESIGN.md § Phase 9
     étape 18a R2-R5, R10, revus à l'essai de 18d1) :

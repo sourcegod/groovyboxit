@@ -21339,3 +21339,31 @@ rouges jusqu'à 20c1 (`test_grid_notes_128`, `test_limiters`,
   616 Ko chargé par chaque vraie fenêtre).
 - **Mutations** : 8 sur 8 tuées (un lot, garde-fou mémoire).
 - SPECS (arborescence, table), `check_specs_tests`.
+
+### Avancement 20d1 (implémentation — rendu en tâche de fond)
+
+- **`src/audio/render_job.py`** (sans wx, **portable C/C++**, demande de
+  l'utilisateur) : `RenderJob(work, discard=None)`, `work(progress,
+  cancelled)` dans un fil ; `start`, `run_here` (tests), `cancel`,
+  `wait`, `progress`, `done`, `state` (pending / running / done /
+  cancelled / failed), `result`, `error` ; `discard(résultat)` si
+  l'annulation arrive après la fin du travail. En C++ : `std::thread`,
+  atomiques pour l'avancement, l'annulation et la fin, résultat publié
+  avant la fin.
+- **`RenderProgressDialog`** (`dialogs_simple`) : bloquant, « Rendu en
+  cours : 45 % » et jauge, Annuler (focus) ; Annuler, Échap (chemin
+  normal de wx), Espace / Entrée (bouton) et la fermeture demandent
+  l'annulation (« Annulation… ») ; fermé seulement à la fin du fil.
+- **`mw_freeze`** : `_run_render_job` (lecture arrêtée d'abord, position
+  gardée ; annulé / erreur : bip, annonce, rien de changé, fichiers
+  commencés supprimés) ; `_render_tracks` (stems, gel) et le rendu en une
+  seule piste : rendu et écriture dans le fil, tout ce qu'il lit pris
+  avant dans le fil de l'UI ; fin inchangée (Undo, pistes, annonce).
+- **Revu à l'essai** : le focus revenait sur la grille depuis la liste des
+  pistes (pris après la fermeture des dialogues) ; retenu dans
+  `_freeze_targets`, au lancement de la commande, et passé à
+  `_reader_refocus(before=…)`.
+- `tests/conftest.py` : faux dialogue synchrone d'office
+  (`SyncRenderProgress`, `cancel_at`) — jamais de boîte modale dans pytest.
+- Aide F1, SPECS (arborescence). Essai de l'utilisateur concluant (deux
+  essais).

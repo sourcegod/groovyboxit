@@ -11,6 +11,10 @@
       dégel, rendu en une seule piste (Phase 9 étape 18d1 : les sources
       mélangées dans une nouvelle piste audio ou une piste audio existante,
       contenu remplacé) ;
+    - rendu en tâche de fond (Phase 9 étape 20d1, § 20a1 T3) : lecture
+      arrêtée, audio.render_job.RenderJob dans un fil, dialogue
+      d'avancement bloquant (Annuler / Échap) ; annulé ou en erreur : rien
+      de changé, fichiers commencés supprimés ;
     - portée : pistes sélectionnées, sinon la courante, du pattern courant ;
       ligne Master sans objet ; refus pendant l'enregistrement ; pistes
       laissées : sortie MIDI externe, rendu silencieux, déjà gelée ;
@@ -21,14 +25,17 @@
     Date: Mon, 07/12/2026
     Author: Coolbrother
 """
+import os
+
 import wx
 
 from audio import audio_export
 from audio import audio_takes
+from audio.render_job import RenderJob, DONE, FAILED
 from pattern import TapeEvent, ETYPE_AUDIO, clip_payload
 import track_freeze
 from ui.mw_effects import tracks_text
-from ui.dialogs import RenderSingleTrackDialog
+from ui.dialogs import RenderSingleTrackDialog, RenderProgressDialog
 
 
 def _mode(mono):
@@ -39,6 +46,15 @@ def _of_tracks(tracks):
     """« de la piste 3 » / « des pistes 2, 5 »."""
     nums = ", ".join(str(t + 1) for t in tracks)
     return f"de la piste {nums}" if len(tracks) == 1 else f"des pistes {nums}"
+
+
+def _remove_files(paths):
+    """Fichiers d'un rendu annulé ou en erreur, supprimés (absents : rien)."""
+    for path in paths:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
 
 
 def _left_text(left):
@@ -91,7 +107,10 @@ class TrackFreezeMixin:
 
     def _freeze_targets(self, action):
         """Pistes visées (G3), ou None (refus annoncé) : ligne Master, ou
-        enregistrement en cours."""
+        enregistrement en cours. Retient le widget qui a le focus (liste des
+        pistes, grille…), rendu après le rendu (essai de 20d1 : sans lui, le
+        focus revenait sur la grille, les dialogues fermés)."""
+        self._render_focus_before = wx.Window.FindFocus()
         on_master = getattr(self, "_on_master_line", None)
         if on_master is not None and on_master():
             self._master_no_object()
@@ -102,33 +121,98 @@ class TrackFreezeMixin:
         tracks = self._track_editor.get_effective_tracks(self._player._cur_track)
         return [t for t in tracks if 0 <= t < n]
 
-    def _render_tracks(self, tracks, pre_fader, mono, what):
-        """Rend chaque piste dans un nouveau fichier (G5-G8) : ({piste:
-        (chemin relatif, longueur)}, {piste: raison}) ; laissées : sortie
-        MIDI externe (G4), rendu silencieux, écriture impossible."""
+    # ------------------------------------------------------------------
+    # Tâche de fond (Phase 9 étape 20d1, § 20a1 T3)
+    # ------------------------------------------------------------------
+
+    _render_progress_factory = RenderProgressDialog            # remplacé en test
+
+    def _stop_playback_for_render(self):
+        """Lecture en cours arrêtée avant le rendu, position gardée (comme
+        Espace) : le dialogue bloquant ne laisse pas l'arrêter."""
+        if self._player.playing:
+            self._player.pause_pattern()
+            self._router.stop_all_synth_voices()
+
+    def _run_render_job(self, action, work, discard=None):
+        """Travail work(progress, cancelled) dans un fil, sous le dialogue
+        d'avancement bloquant. Retourne son résultat, ou None : annulé
+        (« action annulé ») ou en erreur (« action : erreur de rendu »),
+        avec bip ; le focus est rendu ensuite (lecteur d'écran)."""
+        self._stop_playback_for_render()
+        job = RenderJob(work, discard=discard)
+        dlg = self._render_progress_factory(self, action, job)
+        try:
+            dlg.ShowModal()
+        finally:
+            dlg.Destroy()
+        job.wait()                                 # le dialogue attend déjà la fin
+        reader_refocus = getattr(self, "_reader_refocus", None)
+
+        def refocus():
+            if reader_refocus:
+                reader_refocus(self, getattr(self, "_render_focus_before", None))
+        if job.state == DONE:
+            refocus()
+            return job.result
+        self._alert_beep()
+        if job.state == FAILED:
+            self._show_status(f"{action} : erreur de rendu ({job.error})")
+        else:
+            self._show_status(f"{action} annulé")
+        refocus()
+        return None
+
+    def _render_tracks(self, tracks, pre_fader, mono, what, action):
+        """Rend chaque piste dans un nouveau fichier (G5-G8), en tâche de
+        fond : ({piste: (chemin relatif, longueur)}, {piste: raison}), ou
+        None si annulé ou en erreur (annoncé, fichiers supprimés) ;
+        laissées : sortie MIDI externe (G4), rendu silencieux, écriture
+        impossible."""
         p = self._player
         sr = self._audio_driver.samplerate
-        done, left = {}, {}
-        with wx.BusyCursor():
-            for t in tracks:
-                if self._router._track_midi_outs[t]:
-                    left[t] = "sortie MIDI externe"
-                    continue
-                res = audio_export.render_track(p._pattern, p.tempo_map(), self._router,
-                                                p.voice_manager, t, pre_fader=pre_fader,
-                                                mono=mono, samplerate=sr)
-                if audio_export.is_silent(res):
-                    left[t] = "vide"
-                    continue
-                path, rel = audio_takes.next_take(self._project_path, self._cur_pattern_idx,
-                                                  t, self._audio_dir, what=what)
-                try:
-                    audio_takes.write_take(path, res.data, sr,
-                                           subtype=audio_takes.FLOAT_SUBTYPE)
-                except (OSError, RuntimeError):
-                    left[t] = "écriture impossible"
-                    continue
-                done[t] = (rel, len(res.data))
+        left = {t: "sortie MIDI externe" for t in tracks if self._router._track_midi_outs[t]}
+        todo = [t for t in tracks if t not in left]
+        if not todo:
+            return {}, left
+        # tout ce que lit le fil est pris ici, dans le fil de l'UI
+        pattern, tempo_map, router, vm = p._pattern, p.tempo_map(), self._router, p.voice_manager
+        project, pat_idx, audio_dir = self._project_path, self._cur_pattern_idx, self._audio_dir
+
+        def work(progress, cancelled):
+            done, more, written = {}, {}, []
+            n = len(todo)
+            try:
+                for k, t in enumerate(todo):
+                    res = audio_export.render_track(
+                        pattern, tempo_map, router, vm, t, pre_fader=pre_fader, mono=mono,
+                        samplerate=sr, progress=lambda f, k=k: progress((k + f) / n),
+                        cancelled=cancelled)
+                    if cancelled():
+                        raise audio_export.RenderCancelled()
+                    if audio_export.is_silent(res):
+                        more[t] = "vide"
+                        continue
+                    path, rel = audio_takes.next_take(project, pat_idx, t, audio_dir, what=what)
+                    try:
+                        audio_takes.write_take(path, res.data, sr,
+                                               subtype=audio_takes.FLOAT_SUBTYPE)
+                    except (OSError, RuntimeError):
+                        more[t] = "écriture impossible"
+                        continue
+                    written.append(path)
+                    done[t] = (rel, len(res.data))
+                    progress((k + 1) / n)
+            except BaseException:
+                _remove_files(written)
+                raise
+            return done, more, written
+
+        result = self._run_render_job(action, work, discard=lambda r: _remove_files(r[2]))
+        if result is None:
+            return None
+        done, more, _written = result
+        left.update(more)
         return done, left
 
     def _refuse_none_done(self, action, left):
@@ -170,7 +254,10 @@ class TrackFreezeMixin:
                 + (f"{room} piste{'s' if room > 1 else ''} possible{'s' if room > 1 else ''}"
                    if room else "aucune piste possible"))
             return []
-        done, left = self._render_tracks(targets, False, mono, audio_takes.RENDER)
+        rendered = self._render_tracks(targets, False, mono, audio_takes.RENDER, action)
+        if rendered is None:                           # annulé ou en erreur (20d1)
+            return []
+        done, left = rendered
         if not done:
             self._refuse_none_done(action, left)
             return []
@@ -222,7 +309,10 @@ class TrackFreezeMixin:
             return []
         left = {t: "déjà gelée" for t in self._frozen_tracks(targets)}
         todo = [t for t in targets if t not in left]
-        done, more = self._render_tracks(todo, True, mono, audio_takes.FREEZE)
+        rendered = self._render_tracks(todo, True, mono, audio_takes.FREEZE, action)
+        if rendered is None:                           # annulé ou en erreur (20d1)
+            return []
+        done, more = rendered
         left.update(more)
         if not done:
             self._refuse_none_done(action, left)
@@ -337,27 +427,48 @@ class TrackFreezeMixin:
         live = self._player._pattern
         p = self._player
         sr = self._audio_driver.samplerate
-        with wx.BusyCursor():
-            res = audio_export.render_tracks(p._pattern, p.tempo_map(), self._router,
-                                             p.voice_manager, sources, mono=mono,
-                                             samplerate=sr)
-        if audio_export.is_silent(res):
+        # tout ce que lit le fil est pris ici, dans le fil de l'UI (20d1)
+        tempo_map, router, vm = p.tempo_map(), self._router, p.voice_manager
+        project, pat_idx, audio_dir = self._project_path, self._cur_pattern_idx, self._audio_dir
+
+        def work(progress, cancelled):
+            res = audio_export.render_tracks(live, tempo_map, router, vm, sources, mono=mono,
+                                             samplerate=sr, progress=progress,
+                                             cancelled=cancelled)
+            if cancelled():
+                raise audio_export.RenderCancelled()
+            if audio_export.is_silent(res):
+                return ("silent",)
+            path, rel = audio_takes.next_take(project, pat_idx, dest, audio_dir,
+                                              what=audio_takes.RENDER)
+            try:
+                audio_takes.write_take(path, res.data, sr, subtype=audio_takes.FLOAT_SUBTYPE)
+            except (OSError, RuntimeError):
+                _remove_files([path])
+                return ("write",)
+            return ("ok", rel, len(res.data), path)
+
+        def discard(result):
+            if result[0] == "ok":
+                _remove_files([result[3]])
+
+        result = self._run_render_job(action, work, discard=discard)
+        if result is None:                             # annulé ou en erreur (20d1)
+            return None
+        if result[0] == "silent":
             self._alert_beep()
             self._show_status(f"{action} : rendu silencieux, rien de fait")
             return None
-        path, rel = audio_takes.next_take(self._project_path, self._cur_pattern_idx,
-                                          dest, self._audio_dir, what=audio_takes.RENDER)
-        try:
-            audio_takes.write_take(path, res.data, sr, subtype=audio_takes.FLOAT_SUBTYPE)
-        except (OSError, RuntimeError):
+        if result[0] == "write":
             self._alert_beep()
             self._show_status(f"{action} : écriture du fichier impossible")
             return None
+        _ok, rel, length, _path = result
         where = "une nouvelle piste" if new else f"la piste {dest + 1}"
         title = f"Rendu {_of_tracks(sources)} dans {where}"
         self._add_undo(title)                          # store = état joué (flush)
         store = self._pattern_list[self._cur_pattern_idx]
-        clip = self._clip_event(rel, len(res.data))
+        clip = self._clip_event(rel, length)
         if new:
             store.insert_tracks(dest, 1, "audio")
             self._router.insert_tracks(dest, 1, "audio")

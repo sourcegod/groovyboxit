@@ -103,6 +103,55 @@ def isolated_projects(tmp_path_factory):
         os.environ["GROOVYBOXIT_PROJECTS"] = old
 
 
+class SyncRenderProgress:
+    """Faux dialogue d'avancement du rendu en tâche de fond (Phase 9 étape
+    20d1) : le travail tourne dans le fil du test, sans boîte modale (une
+    vraie boîte bloquait pytest, 9/14g1). cancel_at : fraction d'avancement
+    à laquelle le faux appuie sur Annuler (None : jamais)."""
+    cancel_at = None
+    opened = []
+
+    def __init__(self, parent, title, job):
+        self.title, self.job = title, job
+        SyncRenderProgress.opened.append(title)
+
+    def ShowModal(self):
+        import wx
+        job, at = self.job, SyncRenderProgress.cancel_at
+        if at is not None:
+            work = job._work
+
+            def watched(progress, cancelled):
+                def prog(f):
+                    progress(f)
+                    if f >= at:
+                        job.cancel()
+                return work(prog, cancelled)
+            job._work = watched
+        job.run_here()
+        return wx.ID_OK if job.state == "done" else wx.ID_CANCEL
+
+    def Destroy(self):
+        pass
+
+
+@pytest.fixture(autouse=True)
+def sync_render_progress(monkeypatch):
+    """Jamais de vrai dialogue d'avancement modal dans les tests (20d1)."""
+    SyncRenderProgress.cancel_at = None
+    SyncRenderProgress.opened = []
+    mod = sys.modules.get("ui.mw_freeze")
+    if mod is None:
+        try:
+            import ui.mw_freeze as mod
+        except Exception:
+            mod = None
+    if mod is not None:
+        monkeypatch.setattr(mod.TrackFreezeMixin, "_render_progress_factory",
+                            SyncRenderProgress)
+    yield SyncRenderProgress
+
+
 @pytest.fixture
 def default_projects_dir(monkeypatch):
     """Sans GROOVYBOXIT_PROJECTS, pour un test qui vérifie les dossiers par

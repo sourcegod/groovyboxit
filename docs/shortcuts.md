@@ -394,7 +394,12 @@ Piste > Rendu / Gel des pistes (sans raccourci, comme Reaper) :
                  des prises ; Mutes, Solos, Master, volume et pan globaux
                  ignorés ; pistes laissées : vides, ou vers une sortie MIDI
                  externe ; un point d'Undo ; impossible pendant
-                 l'enregistrement ; ligne Master : sans objet
+                 l'enregistrement ; ligne Master : sans objet.
+                 Pendant le rendu (stems, gel, une seule piste) : la lecture
+                 est arrêtée d'abord ; un dialogue « Rendu en cours : 45 % »
+                 bloque l'appli jusqu'à la fin ; Annuler (focus), Échap,
+                 Espace ou Entrée : rien n'est changé, les fichiers
+                 commencés sont supprimés ; le focus revient où il était
   Rendu en pistes stems Mono / Stéréo (muter les originaux)
                  rendu post-fader (avec le volume et le pan de la piste) dans
                  une nouvelle piste audio juste après chacune, « nom (rendu) »,
