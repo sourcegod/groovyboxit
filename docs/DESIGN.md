@@ -21402,3 +21402,20 @@ rouges jusqu'à 20c1 (`test_grid_notes_128`, `test_limiters`,
   inchangé (tout le pattern).
 - Aide F1. Essai de l'utilisateur concluant (stems, une seule piste, gel,
   sans limiteur, un seul limiteur, Ctrl+Z).
+
+### Avancement 20g1 (tests de 20f1)
+
+- `tests/test_render_single_track.py` : 7 tests de la zone (données) —
+  notes de la zone seules, résonance gardée et bornée par TAIL_MAX_S,
+  sans repli au début, sans zone inchangé (régime établi), render_track
+  transmet la zone, mono et pré-fader.
+- **Nouveau** `tests/test_render_zone.py` (18 tests, gui, vraie fenêtre,
+  pattern de 4 mesures) : zone prise des limiteurs (8 cas), texte de la
+  zone, stems de la zone (clip, fichier = rendu de la zone, note d'avant
+  absente, annonce, Undo, Ctrl+Z, zone sans note refusée, limiteurs
+  couvrant tout le pattern), rendu en une seule piste avec et sans zone,
+  gel qui ignore les limiteurs.
+- **Mutations** : 19, toutes tuées (audio_export : fin de rendu, zone
+  transmise ; mw_freeze : bornes de la zone, texte, clip, fenêtre,
+  annonces, Undo, gel).
+- SPECS (arborescence, table), `check_specs_tests`.

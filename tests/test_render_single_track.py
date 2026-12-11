@@ -9,6 +9,9 @@
       absentes ; doublons et ordre sans effet ; liste vide ou piste hors du
       pattern refusées ; mono ; longueur du pattern, régime établi ; routeur
       de l'écoute inchangé ; render_track passe par lui (pré-fader du gel).
+    - zone de temps (Phase 9 étape 20g1, tests de 20f1) : window = notes de
+      la zone seules, suivies de la résonance (bornée), sans repli ; sans
+      zone, régime établi inchangé ; render_track transmet la zone.
     Date: Wed, 09/12/2026
     Author: Coolbrother
 """
@@ -219,3 +222,76 @@ def test_render_track_stays_pre_fader_by_default(live):
     assert np.allclose(_one(pat, live, 0).data, ref.data)
     assert np.allclose(_tracks(pat, live, [0], pre_fader=True).data, ref.data)
     assert not np.allclose(_tracks(pat, live, [0]).data, ref.data)
+
+
+# ---------------------------------------------------------------------------
+# Zone de temps (Phase 9 étape 20g1, tests de 20f1, § 20a1 T4)
+# ---------------------------------------------------------------------------
+
+def _zoned(live):
+    """Deux mesures (32 pas, 4 s) ; piste 0 : frappe au pas 4 (avant la
+    zone) et au pas 30 (à 1,75 s dans la zone : son écho de 600 ms la
+    dépasse) ; zone [16, 32)."""
+    pat = _pattern(bars=2)
+    _grid(pat, 0, 1, 4)
+    _grid(pat, 0, 1, 30)
+    live.router._track_effects[0] = _delay(600)
+    return pat, ax.selection_window(16, 31)
+
+
+def _first(data):
+    idx = np.flatnonzero(np.abs(data[:, 0]) > 1e-5)
+    return int(idx[0]) if len(idx) else None
+
+
+def test_zone_renders_only_its_notes(live):
+    pat, window = _zoned(live)
+    res = _tracks(pat, live, [0], window=window)
+    assert _first(res.data) == round(14 * 0.125 * SR)        # pas 30 = 1,75 s dans la zone
+
+
+def test_zone_keeps_the_tail_of_the_effects(live):
+    pat, window = _zoned(live)
+    res = _tracks(pat, live, [0], window=window)
+    zone = 2 * SR                                              # 16 pas à 120 BPM
+    assert res.pattern_samples == zone and len(res.data) > zone
+    assert res.tail_samples == len(res.data) - zone and res.tail_samples > 0
+    assert np.abs(res.data[zone:, 0]).max() > 1e-3            # l'écho après la zone
+    assert not res.looped and res.passes == 1
+
+
+def test_zone_tail_is_not_folded_to_the_start(live):
+    pat, window = _zoned(live)
+    res = _tracks(pat, live, [0], window=window)
+    assert not np.abs(res.data[:round(14 * 0.125 * SR) - 1]).any()
+
+
+def test_zone_tail_is_bounded(live, monkeypatch):
+    monkeypatch.setattr(ax, "TAIL_MAX_S", 0.25)
+    pat, window = _zoned(live)
+    live.router._track_effects[0] = _delay(500, feedback=95)
+    res = _tracks(pat, live, [0], window=window)
+    assert res.tail_cut and res.tail_samples == SR // 4
+
+
+def test_without_zone_nothing_changes(live):
+    pat, _window = _zoned(live)
+    ref = _tracks(pat, live, [0])
+    res = _tracks(pat, live, [0], window=None)
+    assert np.array_equal(res.data, ref.data) and res.looped
+    assert len(res.data) == 4 * SR
+
+
+def test_render_track_passes_the_zone(live):
+    pat, window = _zoned(live)
+    one = _one(pat, live, 0, window=window, pre_fader=False)
+    assert np.array_equal(one.data, _tracks(pat, live, [0], window=window).data)
+
+
+def test_zone_mono_and_pre_fader(live):
+    pat, window = _zoned(live)
+    live.router._track_volumes[0] = 50
+    post = _tracks(pat, live, [0], window=window)
+    pre = _tracks(pat, live, [0], window=window, pre_fader=True, mono=True)
+    assert pre.data.shape[1] == 1 and len(pre.data) == len(post.data)
+    assert np.abs(pre.data).max() > np.abs(post.data).max()
