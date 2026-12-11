@@ -21367,3 +21367,22 @@ rouges jusqu'à 20c1 (`test_grid_notes_128`, `test_limiters`,
   (`SyncRenderProgress`, `cancel_at`) — jamais de boîte modale dans pytest.
 - Aide F1, SPECS (arborescence). Essai de l'utilisateur concluant (deux
   essais).
+
+### Avancement 20e1 (tests de 20d1)
+
+- **Nouveau** `tests/test_render_job.py` (18 tests, sans interface) :
+  `RenderJob` — fin normale (fil appelant, vrai fil daemon), avancement,
+  annulation (dont arrivée après la fin : `discard`), erreur, double
+  lancement, `wait`, module sans wx.
+- **Nouveau** `tests/test_render_background.py` (22 tests, gui) : vrai
+  dialogue d'avancement sous Xvfb (fin, pourcentage, Annuler, Échap par
+  une vraie touche GDK, fermeture, attente du fil, erreur, aucun fil
+  restant ; garde-fou de 10 s contre un blocage) ; commandes avec le faux
+  synchrone de conftest (`cancel_at`) : annulation à mi-rendu, erreur,
+  annulation trop tard, avancement cumulé, rendu en une seule piste,
+  lecture arrêtée, focus rendu.
+- **Mutations** : 25, dont 24 tuées et 1 équivalente (sans la liaison
+  EVT_CLOSE, wx change déjà la fermeture en clic sur Annuler) ; trois
+  survivantes au premier passage (pourcentage, annulation trop tard du
+  rendu en une seule piste, avancement cumulé) : tests ajoutés, tuées.
+- SPECS (arborescence, table), `check_specs_tests`.
