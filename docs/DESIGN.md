@@ -21419,3 +21419,41 @@ rouges jusqu'à 20c1 (`test_grid_notes_128`, `test_limiters`,
   transmise ; mw_freeze : bornes de la zone, texte, clip, fenêtre,
   annonces, Undo, gel).
 - SPECS (arborescence, table), `check_specs_tests`.
+
+### Clôture de l'étape 20 (20h1)
+
+**Bilan** (2026-12-11, 6401 + 275 + 28 tests verts) : T1 — dossier des
+projets isolé dans les tests (`GROOVYBOXIT_PROJECTS`, PRESETS à côté) ;
+T2 — deux tests lents accélérés ou marqués ; T3 — stems, gel et rendu en
+une seule piste en tâche de fond (`RenderJob` sans wx, portable C/C++),
+dialogue d'avancement bloquant, annulation sans trace, lecture arrêtée
+avant, focus rendu au widget du lancement ; T4 — stems et rendu en une
+seule piste de la zone entre les limiteurs, résonance gardée (choix de
+l'utilisateur), clip au début de la zone ; gel : tout le pattern. Gel du
+Master écarté.
+
+**Commits** : 20a1 (plan), 20b1 (T1, T2), 20b2 (PRESETS isolé aussi),
+20c1 (tests), 20d1 (T3), 20e1 (tests), 20f1 (T4), 20g1 (tests), 20h1
+(clôture).
+
+**Leçons** :
+- Isoler le dossier des projets ne suffit pas : l'ancien dossier PRESETS
+  servait de repli à l'ouverture ; les tests qui reposaient en silence
+  sur le vrai projet de l'utilisateur n'apparaissent qu'une fois
+  l'isolement complet (20b2).
+- Une tâche de fond se teste sans fil (`run_here`, faux dialogue
+  synchrone de conftest) pour les commandes, et avec le vrai fil
+  seulement pour le dialogue, sous un garde-fou de temps.
+- L'annulation qui arrive juste après la fin du travail doit défaire le
+  résultat (`discard`) : sans cela, des fichiers orphelins restent.
+- Le focus à rendre se capture au lancement, avant les dialogues
+  (20d1, revu à l'essai).
+
+**Essais de l'utilisateur** : 20b1, 20b2, 20d1 (deux essais), 20f1 :
+concluants.
+
+**Suites** :
+- Vol / Pan des pads hors de l'ordre de Tab ;
+- annonces de la barre d'état non lues par Orca : SpeechAccess ;
+- Orca et « * » après Espace dans le dialogue du rendu en une seule
+  piste.

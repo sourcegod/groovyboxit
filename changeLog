@@ -17,6 +17,38 @@ Rubriques :
 
 # Phase 9 — Interface
 
+## Phase 9 étape 20 — Rendu en tâche de fond, zone de temps, tests isolés
+
+2026-12-11 · tag `Phase_9_Etape_20_Rendu_Tache_De_Fond_Zone_Complet`
+
+### Ajouté
+- Rendu en stems, gel et rendu en une seule piste : un dialogue
+  d'avancement « Rendu en cours : 45 % » (jauge) s'ouvre pendant le
+  rendu ; il bloque l'appli (ni Lecture, ni menu, ni raccourci) jusqu'à
+  la fin. Annuler, Échap, Espace ou Entrée sur le bouton, ou la fermeture
+  du dialogue : rendu annulé, rien n'est changé (ni piste, ni Undo), les
+  fichiers commencés sont supprimés ; erreur de rendu annoncée, rien de
+  changé. Le focus revient au widget d'où le rendu est parti.
+- Limiteurs posés (i / o) : les stems et le rendu en une seule piste ne
+  rendent que la zone entre eux (limiteur droit exclu ; limiteur absent :
+  début ou fin du pattern), suivie de la résonance des effets ; le clip
+  est placé au début de la zone ; annonce et Undo « … de 2:1:1 à
+  4:1:1 ». Le gel rend toujours tout le pattern.
+
+### Modifié
+- La lecture en cours est arrêtée avant un rendu (position gardée).
+
+### Technique
+- Nouveau `src/audio/render_job.py` : `RenderJob`, fil de rendu avec
+  avancement et annulation, sans wx (portable C/C++) ; dialogue
+  `RenderProgressDialog` ; `render_track` / `render_tracks` avec une
+  fenêtre de temps.
+- Variable d'environnement `GROOVYBOXIT_PROJECTS` (dossier des projets,
+  PRESETS à côté) : les tests ne lisent ni n'écrivent plus les vrais
+  dossiers PROJECTS et PRESETS ; deux tests lents accélérés ou marqués.
+- Tests : `test_isolated_projects.py`, `test_render_job.py`,
+  `test_render_background.py`, `test_render_zone.py`.
+
 ## Phase 9 étape 19 — Champs numériques dans le sens d'une liste
 
 2026-12-10 · tag `Phase_9_Etape_19_SpinCtrl_Sens_Liste_Complet`
