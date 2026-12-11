@@ -21457,3 +21457,181 @@ concluants.
 - annonces de la barre d'état non lues par Orca : SpeechAccess ;
 - Orca et « * » après Espace dans le dialogue du rendu en une seule
   piste.
+
+## Phase 9 étape 21a1 — Insérer un media (plan)
+
+**Demande** de l'utilisateur (2026-12-11) : Insertion > « Insérer un
+media… » ; un fichier audio ou MIDI inséré sur la piste courante, à la
+position courante, choisi dans un Explorateur ; Ctrl+Z l'annule. Plus
+tard, autre chantier : la pré-écoute dans l'Explorateur. Ajouts de
+l'utilisateur au plan : le dialogue de pré-écoute et ses fonctions forment
+un **paquet autonome** (comme `menukeys`), orienté C/C++ ; à l'insertion
+d'un fichier MIDI, un dialogue propose d'**insérer aussi le tempo** (case
+à cocher, comme Reaper) ; on peut **choisir plusieurs medias** et, par
+une case à cocher, insérer chacun sur une piste distincte ou tous bout à
+bout sur une même piste (à vérifier chez Reaper : fait, M12).
+
+**État des lieux** (2026-12-11, 6401 + 275 + 28 tests verts) :
+
+- **Explorateur** (`ExplorerDialog`, `ui/dialogs_simple.py`, Alt+X) :
+  une liste de types (Projects, Preset, Kit…), puis la boîte de fichiers
+  GTK (`wx.FileDialog`, `mw_pads._open_explorer`). La boîte GTK ne permet
+  ni deux validations différentes (Entrée / bouton Insérer) ni, plus
+  tard, des touches de pré-écoute.
+- **Import MIDI** (Alt+Shift+I, `mw_project._import_midi`,
+  `midi/midi_import.build_pattern_from_midi`) : le fichier **remplace**
+  tout le pattern (pistes par canal, tempo, signature, résolution choisie
+  d'après le fichier). Rien pour ajouter des notes à une position.
+- **Clips audio** (`ETYPE_AUDIO`, `clip_payload`, `track_audio_clips`) :
+  chemin relatif au projet, fichiers dans `Audios` (`audio_takes`) ; créés
+  par l'enregistrement, le gel, les stems et le rendu en une seule piste
+  (`mw_freeze._render_single_track` : nouvelle piste audio, clip, un
+  point d'Undo — le modèle à suivre). Lecture par soundfile (libsndfile
+  1.2.2 : WAV, AIFF, FLAC, OGG, MP3…), rééchantillonnage au chargement.
+- **Ajout de pistes** (`mw_add_tracks._add_tracks`) : après la piste
+  courante, refus au-delà de `max_tracks` et pendant l'enregistrement.
+- **Carte de tempo** (`tempo_map.TempoMap`, Phase 7 étape 19) : tempo de
+  départ et changements, en pas.
+- **Paquets autonomes** existants : `menukeys` (barre de menus GTK),
+  `devices` (périphériques) : n'importent rien de l'appli.
+
+**Décisions** (proposées ; M2, M4, M6 choisis par l'utilisateur, M3 et
+M8 demandés par lui) :
+
+- **M1 — Menu** : Insertion > **« Insérer un &media… »** en premier du
+  menu (fenêtre principale), sans raccourci pour l'instant ; l'Explorateur
+  (Alt+X) gagne l'élément **« Media »**, qui ouvre le même navigateur.
+- **M2 — Navigateur de medias maison** (choix de l'utilisateur, plutôt
+  que la boîte GTK) : `MediaBrowserDialog` :
+  - en haut, le dossier courant (texte lu par Orca) ; une liste : dossiers
+    d'abord (« Dossier : Drums »), puis les medias (audio lisible, `.mid`
+    / `.midi`), triés, la lettre tapée va au nom ;
+  - **Entrée** sur un dossier : l'ouvre ; **Retour arrière** : dossier
+    parent (focus sur le dossier quitté) ; **Entrée** sur un media :
+    insertion sur la **piste courante** (M5) ;
+  - bouton **« Insérer »** : insertion sur de **nouvelles pistes après la
+    piste courante** (M6) ; bouton **Annuler**, Échap ;
+  - Entrée sur la ListBox GTK : `EVT_LISTBOX_DCLICK` + `wx.GetKeyState`
+    (piège connu), curseur posé par `select_with_cursor` ;
+  - sélection des medias, **comme celle des pistes de la fenêtre
+    principale** (correction de l'utilisateur) : **Shift+Espace**
+    sélectionne / désélectionne le media du curseur (« * » devant le
+    nom, comme les sources du rendu en une seule piste ; bip à l'ajout),
+    **Ctrl+A** sélectionne tous les medias (pas les dossiers),
+    **Ctrl+Shift+A** désélectionne tout ; changer de dossier vide la
+    sélection ; case **« Chaque media sur sa propre piste »** (M12) ;
+  - dossier de départ : le dernier validé de la session, sinon le
+    dossier du projet, sinon le dossier personnel ;
+  - le dialogue rend le choix (chemins, « courante » ou « nouvelles
+    pistes », pistes distinctes ou bout à bout) : il n'insère rien
+    lui-même.
+- **M3 — Paquet autonome `mediabrowser`** (demande de l'utilisateur),
+  `src/mediabrowser/`, sur le modèle de `menukeys` : n'importe rien de
+  GroovyboxIt, copiable tel quel dans une autre application wxPython,
+  `python3 -m mediabrowser` pour l'essayer seul :
+  - `listing.py` — sans wx : contenu d'un dossier (dossiers, medias
+    filtrés par extensions données par l'appelant), tri, parent ;
+  - `dialog.py` — le dialogue wx (M2), boutons d'action fournis par
+    l'appelant (ici « Insérer ») ;
+  - **pré-écoute** (autre chantier, place réservée) : `preview.py`, cœur
+    **orienté C/C++** — sans wx ni Python spécifique dans son interface
+    (décodage en tampon float32, lecture / arrêt / avance / recul par
+    commandes simples, état interrogeable), pour être réécrit en C/C++
+    (performance, portabilité) comme le moteur audio (prototype Python,
+    cible C/C++) ; ffmpeg optionnel pour tous les
+    formats ; le dialogue n'en dépend que par cette interface.
+  Ce chantier crée `listing` et `dialog` ; la pré-écoute viendra ensuite
+  sans changer l'interface du dialogue.
+- **M4 — Position** : la position courante du pattern (pas courant) ;
+  lecture en cours arrêtée avant (position gardée), comme le rendu ;
+  refus pendant l'enregistrement, sur une piste gelée, sur la ligne
+  Master ; le contenu existant de la piste est **gardé** (le media
+  s'ajoute, rien n'est remplacé).
+- **M5 — Entrée = piste courante** :
+  - audio sur piste audio : un clip à la position ;
+  - MIDI sur piste MIDI : toutes les pistes du fichier **fusionnées** sur
+    la piste courante (son canal et son instrument) ; notes, CC, Pitch
+    Bend, Program Change gardés ;
+  - **type différent** (MIDI sur piste audio, audio sur piste MIDI) :
+    comme M6, nouvelles pistes après la courante (choix de
+    l'utilisateur).
+- **M6 — Bouton Insérer = nouvelles pistes après la courante** : audio →
+  une piste audio (nom = nom du fichier) ; MIDI → une piste MIDI par
+  piste du fichier (regroupement et noms de l'import MIDI, canal du
+  fichier), la première devient courante ; refus au-delà de
+  `max_tracks` (alerte, rien d'inséré).
+- **M7 — Fichier audio copié en WAV** (choix de l'utilisateur) dans
+  `Audios` du projet : `Audios/<nom du fichier>.wav`, numéroté s'il
+  existe déjà ; fréquence d'origine ; sous-type de la source s'il existe
+  en WAV (PCM_16, PCM_24, FLOAT), sinon PCM_24 (MP3, OGG…) ; Enregistrer
+  sous le suit déjà (`audio_takes.copy_takes`). Fichier illisible :
+  annoncé, rien de changé. Insertion défaite : la copie reste dans
+  `Audios`, comme les prises défaites.
+- **M8 — Dialogue d'insertion MIDI, tempo au choix** (demande de
+  l'utilisateur, d'après « Merge MIDI tempo map to project tempo map at
+  insertion point » de Reaper) : après le choix d'un fichier MIDI, un
+  petit dialogue « Insérer 'morceau.mid' » : résumé (pistes, mesures,
+  tempo du fichier), case **« Insérer aussi le tempo du fichier »**
+  (décochée la première fois, puis dernier choix de la session), OK /
+  Annuler (Échap : rien d'inséré) :
+  - **décochée** : tempo et signature du fichier ignorés ; ticks →
+    noires → pas de la résolution du pattern ; la carte de tempo du
+    pattern s'applique (l'insertion ne change pas le reste du morceau) ;
+  - **cochée** : les tempos du fichier entrent dans la carte du pattern
+    **à partir de la position d'insertion**, sur la durée du media (ceux
+    du pattern dans cette plage sont remplacés) ; le tempo d'avant
+    l'insertion est remis après la fin du media ;
+  - la signature du fichier est toujours ignorée (une signature par
+    pattern) : différente, elle est annoncée.
+  Notes au pas, CC / Bend en temps flottant, comme l'import
+  (`build_pattern_from_midi` reçoit la signature et la résolution du
+  pattern visé).
+- **M9 — Longueur du pattern** : un media qui dépasse la fin allonge le
+  pattern (mesures entières, au plus 999) ; annoncé (« pattern allongé à
+  12 mesures »). Au-delà de 999 : la fin est coupée, annoncé.
+- **M10 — Un point d'Undo** : « Insertion de 'basse.wav' : piste 3 » (ou
+  « pistes 4 à 6 », « Insertion de 3 medias ») ; un seul pour plusieurs
+  medias ; Ctrl+Z rend pistes, notes, clips, tempo et
+  longueur. Annonce : media, piste(s), position (« à 3:1:1 »), tempo
+  inséré, allongement.
+- **M11 — Rangement** : construction des événements (MIDI à une
+  position, clip, tempos, longueur) dans un module sans wx
+  (`src/media_insert.py`, portable C/C++) ; copie WAV dans `audio_takes` ;
+  dialogue M8 dans `ui/dialogs_media.py` ; application au pattern dans
+  `ui/mw_media.py` (mixin de la fenêtre principale).
+- **M12 — Plusieurs medias** (demande de l'utilisateur, d'après Reaper :
+  à l'insertion de plusieurs fichiers, Reaper demande « une piste par
+  fichier » ou « tous bout à bout sur la même piste », réglage par défaut
+  dans Préférences > Media, « When importing multiple media items ») :
+  - medias sélectionnés (Shift+Espace, Ctrl+A, M2) ; aucun : celui du curseur ;
+    ordre d'insertion : celui de la liste ;
+  - case **« Chaque media sur sa propre piste »** dans le navigateur
+    (dernier choix de la session ; cochée la première fois, comme le
+    « Oui » de Reaper) :
+    - **cochée** : chaque media sur sa piste, tous à la position
+      courante (enregistrements simultanés : micros d'une batterie) ;
+      Entrée : le premier sur la piste courante (M5), les suivants sur
+      de nouvelles pistes après elle ; bouton Insérer : tous sur de
+      nouvelles pistes (M6) ;
+    - **décochée** : **bout à bout** sur une même piste, chacun commence
+      à la fin du précédent (parties d'une même source enregistrées
+      séparément) ; Entrée : sur la piste courante (M5), bouton
+      Insérer : sur une nouvelle piste (M6) ; fin d'un fichier MIDI =
+      fin de sa dernière note ou de son End of Track, comme l'import ;
+  - medias de types mêlés, bout à bout : une chaîne par type (les audio
+    sur une piste audio, les MIDI sur la ou les pistes MIDI), chacune
+    depuis la position courante ;
+  - plusieurs MIDI : le dialogue M8 posé une fois pour tous (case du
+    tempo commune ; bout à bout : tempos enchaînés) ;
+  - limite `max_tracks` vérifiée pour l'ensemble (M6) : rien d'inséré
+    si elle est dépassée.
+- **Écarté** : référence externe au fichier (projet cassé s'il bouge) ;
+  boîte GTK avec une case (ni Entrée distincte, ni pré-écoute) ; formats
+  non lus par libsndfile (M4A, AAC…) : avec ffmpeg, au chantier de la
+  pré-écoute.
+
+**Étapes** : 21a1 (ce plan) ; 21b1 (paquet `mediabrowser` : `listing`,
+`dialog` avec marquage et case M12, `__main__`) → 21c1 (tests) ; 21d1 (données : `media_insert`,
+tempos, copie WAV, `build_pattern_from_midi` à résolution imposée) →
+21e1 (tests) ; 21f1 (appli : menu, Explorateur, dialogue M8,
+application, Undo, aide F1, SPECS) → 21g1 (tests) ; 21h1 (clôture).
