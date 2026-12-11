@@ -15,6 +15,10 @@
       arrêtée, audio.render_job.RenderJob dans un fil, dialogue
       d'avancement bloquant (Annuler / Échap) ; annulé ou en erreur : rien
       de changé, fichiers commencés supprimés ;
+    - zone de temps (Phase 9 étape 20f1, § 20a1 T4) : limiteurs posés →
+      stems et rendu en une seule piste de la zone seule (droit exclu),
+      résonance gardée, clip au début de la zone ; le gel rend toujours
+      tout le pattern ;
     - portée : pistes sélectionnées, sinon la courante, du pattern courant ;
       ligne Master sans objet ; refus pendant l'enregistrement ; pistes
       laissées : sortie MIDI externe, rendu silencieux, déjà gelée ;
@@ -163,9 +167,37 @@ class TrackFreezeMixin:
         refocus()
         return None
 
-    def _render_tracks(self, tracks, pre_fader, mono, what, action):
+    # ------------------------------------------------------------------
+    # Zone de temps (Phase 9 étape 20f1, § 20a1 T4)
+    # ------------------------------------------------------------------
+
+    def _render_zone(self):
+        """Zone entre les limiteurs, (gauche, droit) en pas (droit compris
+        en interne, exclu pour l'utilisateur : 4d1), ou None : aucun
+        limiteur, zone vide, ou tout le pattern. Limiteur absent : début /
+        fin du pattern, comme Alt+Fin."""
+        te = self._track_editor
+        if te._lim_left is None and te._lim_right is None:
+            return None
+        pat = self._player._pattern
+        total = pat._num_bars * pat._num_steps
+        left = te._lim_left if te._lim_left is not None else 0
+        right = te._lim_right if te._lim_right is not None else total - 1
+        if left > right or (left <= 0 and right >= total - 1):
+            return None
+        return (left, right)
+
+    def _zone_text(self, zone):
+        """« de 2:1:1 à 4:1:1 » (droit exclu), précédé d'une espace ; vide
+        sans zone."""
+        if zone is None:
+            return ""
+        return f" de {self._lim_bbt(zone[0])} à {self._lim_end_bbt(zone[1])}"
+
+    def _render_tracks(self, tracks, pre_fader, mono, what, action, zone=None):
         """Rend chaque piste dans un nouveau fichier (G5-G8), en tâche de
-        fond : ({piste: (chemin relatif, longueur)}, {piste: raison}), ou
+        fond, de la zone seule si zone (20f1) : ({piste: (chemin relatif,
+        longueur)}, {piste: raison}), ou
         None si annulé ou en erreur (annoncé, fichiers supprimés) ;
         laissées : sortie MIDI externe (G4), rendu silencieux, écriture
         impossible."""
@@ -178,6 +210,7 @@ class TrackFreezeMixin:
         # tout ce que lit le fil est pris ici, dans le fil de l'UI
         pattern, tempo_map, router, vm = p._pattern, p.tempo_map(), self._router, p.voice_manager
         project, pat_idx, audio_dir = self._project_path, self._cur_pattern_idx, self._audio_dir
+        window = None if zone is None else audio_export.selection_window(*zone)
 
         def work(progress, cancelled):
             done, more, written = {}, {}, []
@@ -187,7 +220,7 @@ class TrackFreezeMixin:
                     res = audio_export.render_track(
                         pattern, tempo_map, router, vm, t, pre_fader=pre_fader, mono=mono,
                         samplerate=sr, progress=lambda f, k=k: progress((k + f) / n),
-                        cancelled=cancelled)
+                        cancelled=cancelled, window=window)
                     if cancelled():
                         raise audio_export.RenderCancelled()
                     if audio_export.is_silent(res):
@@ -230,8 +263,9 @@ class TrackFreezeMixin:
         self._router.set_track_values(t, store.track_values(t))
 
     @staticmethod
-    def _clip_event(rel, length):
-        return TapeEvent(ETYPE_AUDIO, payload=clip_payload(rel, 1.0, 0, length), time=0)
+    def _clip_event(rel, length, at=0):
+        """Clip du fichier rendu, au pas at (début de la zone, 20f1)."""
+        return TapeEvent(ETYPE_AUDIO, payload=clip_payload(rel, 1.0, 0, length), time=at)
 
     # ------------------------------------------------------------------
     # Rendu en stems (G9)
@@ -254,7 +288,9 @@ class TrackFreezeMixin:
                 + (f"{room} piste{'s' if room > 1 else ''} possible{'s' if room > 1 else ''}"
                    if room else "aucune piste possible"))
             return []
-        rendered = self._render_tracks(targets, False, mono, audio_takes.RENDER, action)
+        zone = self._render_zone()                     # 20f1
+        at_step, zone_txt = (zone[0] if zone else 0), self._zone_text(zone)
+        rendered = self._render_tracks(targets, False, mono, audio_takes.RENDER, action, zone)
         if rendered is None:                           # annulé ou en erreur (20d1)
             return []
         done, left = rendered
@@ -262,7 +298,7 @@ class TrackFreezeMixin:
             self._refuse_none_done(action, left)
             return []
         tracks = sorted(done)
-        title = f"{action} {_of_tracks(tracks)}"
+        title = f"{action} {_of_tracks(tracks)}{zone_txt}"
         self._add_undo(title)                          # store = état joué (flush)
         store = self._pattern_list[self._cur_pattern_idx]
         names = {t: store._track_names[t] or f"Track_{t + 1:02d}" for t in tracks}
@@ -271,7 +307,7 @@ class TrackFreezeMixin:
             store.insert_tracks(at, 1, "audio")
             self._router.insert_tracks(at, 1, "audio")
             self._player._pattern.insert_tracks(at, 1, "audio")
-            clip = self._clip_event(*done[t])
+            clip = self._clip_event(*done[t], at=at_step)
             store._tape[at] = [clip]
             live = self._player._pattern
             with live._lock:
@@ -291,7 +327,8 @@ class TrackFreezeMixin:
         moved = lambda u: u + sum(1 for t in tracks if t < u)
         muted = [t + i for i, t in enumerate(tracks)]
         left = {moved(u): why for u, why in left.items()}
-        msg = f"{action} : {tracks_text(new)} ; originales mutées : {tracks_text(muted)}"
+        msg = (f"{action}{zone_txt} : {tracks_text(new)} ; "
+               f"originales mutées : {tracks_text(muted)}")
         self._show_status(msg + (f" ; laissées : {_left_text(left)}" if left else ""))
         return new
 
@@ -427,6 +464,9 @@ class TrackFreezeMixin:
         live = self._player._pattern
         p = self._player
         sr = self._audio_driver.samplerate
+        zone = self._render_zone()                     # 20f1
+        window = None if zone is None else audio_export.selection_window(*zone)
+        zone_txt = self._zone_text(zone)
         # tout ce que lit le fil est pris ici, dans le fil de l'UI (20d1)
         tempo_map, router, vm = p.tempo_map(), self._router, p.voice_manager
         project, pat_idx, audio_dir = self._project_path, self._cur_pattern_idx, self._audio_dir
@@ -434,7 +474,7 @@ class TrackFreezeMixin:
         def work(progress, cancelled):
             res = audio_export.render_tracks(live, tempo_map, router, vm, sources, mono=mono,
                                              samplerate=sr, progress=progress,
-                                             cancelled=cancelled)
+                                             cancelled=cancelled, window=window)
             if cancelled():
                 raise audio_export.RenderCancelled()
             if audio_export.is_silent(res):
@@ -465,10 +505,10 @@ class TrackFreezeMixin:
             return None
         _ok, rel, length, _path = result
         where = "une nouvelle piste" if new else f"la piste {dest + 1}"
-        title = f"Rendu {_of_tracks(sources)} dans {where}"
+        title = f"Rendu {_of_tracks(sources)}{zone_txt} dans {where}"
         self._add_undo(title)                          # store = état joué (flush)
         store = self._pattern_list[self._cur_pattern_idx]
-        clip = self._clip_event(rel, length)
+        clip = self._clip_event(rel, length, at=zone[0] if zone else 0)
         if new:
             store.insert_tracks(dest, 1, "audio")
             self._router.insert_tracks(dest, 1, "audio")
@@ -497,7 +537,7 @@ class TrackFreezeMixin:
         self._after_track_count_change(dest)
         if new:                                        # numéros d'après l'insertion
             left = {u + 1 if u >= dest else u: why for u, why in left.items()}
-        msg = f"Rendu {_of_tracks(sources)} dans la piste {dest + 1}"
+        msg = f"Rendu {_of_tracks(sources)}{zone_txt} dans la piste {dest + 1}"
         if mute:
             msg += " ; originales mutées"
         self._show_status(msg + (f" ; laissées : {_left_text(left)}" if left else ""))

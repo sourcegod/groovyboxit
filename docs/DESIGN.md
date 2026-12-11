@@ -21386,3 +21386,19 @@ rouges jusqu'à 20c1 (`test_grid_notes_128`, `test_limiters`,
   survivantes au premier passage (pourcentage, annulation trop tard du
   rendu en une seule piste, avancement cumulé) : tests ajoutés, tuées.
 - SPECS (arborescence, table), `check_specs_tests`.
+
+### Avancement 20f1 (implémentation — zone de temps)
+
+- **`audio_export.render_track` / `render_tracks`** : `window=(début, fin)`
+  en pas ; sans fenêtre, régime établi (END_LOOP) inchangé ; avec, la
+  zone seule (notes commencées avant ignorées) suivie de la **résonance
+  des effets** (END_TAIL, bornée par TAIL_MAX_S) — choix de l'utilisateur
+  (question posée : gardée / coupée / repliée au début).
+- **`mw_freeze`** : `_render_zone()` (limiteurs ; absent = début / fin du
+  pattern, comme Alt+Fin ; None sans limiteur, zone vide ou tout le
+  pattern), `_zone_text()` (« de 2:1:1 à 4:1:1 », droit exclu) ; stems et
+  rendu en une seule piste de la zone, clip au début de la zone
+  (`_clip_event(…, at=…)`), zone dans l'annonce et le titre d'Undo ; gel
+  inchangé (tout le pattern).
+- Aide F1. Essai de l'utilisateur concluant (stems, une seule piste, gel,
+  sans limiteur, un seul limiteur, Ctrl+Z).

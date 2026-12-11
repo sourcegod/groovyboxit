@@ -616,7 +616,7 @@ def render_pattern(pattern, tempo_map, router, voice_manager, *, end=END_LOOP,
 
 def render_track(pattern, tempo_map, router, voice_manager, track, *, pre_fader=True,
                  mono=False, samplerate=Mixer.SAMPLERATE, progress=None, cancelled=None,
-                 status_cb=None):
+                 status_cb=None, window=None):
     """Rendu d'une piste seule (Phase 9 étape 16d1, § 16a G5-G7) : le
     pattern en régime établi (END_LOOP : la longueur exacte du pattern,
     queues d'effets repliées au début, le clip boucle sans coupure) ;
@@ -624,22 +624,28 @@ def render_track(pattern, tempo_map, router, voice_manager, track, *, pre_fader=
     globaux, non écrêté. pre_fader (gel) : la piste à volume 100 et pan 0,
     sa chaîne d'effets comprise ; sinon (stems) : avec son volume et son
     pan. mono : moyenne des deux canaux, données (n, 1). Le routeur de
-    l'écoute n'est pas modifié. Retourne un RenderResult."""
+    l'écoute n'est pas modifié. window : voir render_tracks. Retourne un
+    RenderResult."""
     return render_tracks(pattern, tempo_map, router, voice_manager, [track],
                          pre_fader=pre_fader, mono=mono, samplerate=samplerate,
-                         progress=progress, cancelled=cancelled, status_cb=status_cb)
+                         progress=progress, cancelled=cancelled, status_cb=status_cb,
+                         window=window)
 
 
 def render_tracks(pattern, tempo_map, router, voice_manager, tracks, *, pre_fader=False,
                   mono=False, samplerate=Mixer.SAMPLERATE, progress=None, cancelled=None,
-                  status_cb=None):
+                  status_cb=None, window=None):
     """Rendu de plusieurs pistes mélangées dans un seul fichier (Phase 9
     étape 18b1, § 18a R6) : comme render_track (régime établi, Mutes et
     Solos ignorés, sans chaîne Master ni volume / pan globaux, non écrêté),
     les pistes de tracks seules. Post-fader par défaut (rendu en une seule
     piste : effets, volume et pan de chaque piste) ; pre_fader : chacune à
     volume 100 et pan 0. Doublons ignorés ; ValueError si tracks est vide ou
-    si une piste est hors du pattern. Retourne un RenderResult."""
+    si une piste est hors du pattern. window = (début, fin) en pas (Phase 9
+    étape 20f1, § 20a1 T4, zone entre les limiteurs : selection_window) :
+    seulement cette zone, notes commencées avant ignorées, suivie de la
+    résonance des effets (END_TAIL, bornée par TAIL_MAX_S : choix de
+    l'utilisateur), sans repli au début. Retourne un RenderResult."""
     tracks = sorted(set(tracks))
     if not tracks:
         raise ValueError("aucune piste à rendre")
@@ -647,10 +653,11 @@ def render_tracks(pattern, tempo_map, router, voice_manager, tracks, *, pre_fade
     for t in tracks:
         if not 0 <= t < count:
             raise ValueError(f"piste {t + 1} hors du pattern ({count} pistes)")
-    result = render_pattern(pattern, tempo_map, router, voice_manager, end=END_LOOP,
+    result = render_pattern(pattern, tempo_map, router, voice_manager,
+                            end=END_LOOP if window is None else END_TAIL,
                             master_pan=0, master_volume=1.0, samplerate=samplerate,
                             progress=progress, cancelled=cancelled, status_cb=status_cb,
-                            tracks=tracks, use_mutes=False, use_solos=False,
+                            window=window, tracks=tracks, use_mutes=False, use_solos=False,
                             master_fx=None, neutral=tuple(tracks) if pre_fader else ())
     if mono:
         result = replace(result, data=mono_data(result.data))

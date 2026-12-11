@@ -400,6 +400,12 @@ Piste > Rendu / Gel des pistes (sans raccourci, comme Reaper) :
                  bloque l'appli jusqu'à la fin ; Annuler (focus), Échap,
                  Espace ou Entrée : rien n'est changé, les fichiers
                  commencés sont supprimés ; le focus revient où il était
+                 Limiteurs posés (i / o) : les stems et le rendu en une
+                 seule piste ne rendent que la zone entre eux (limiteur droit
+                 exclu ; limiteur absent : début ou fin du pattern), suivie
+                 de la résonance des effets ; le clip est placé au début de
+                 la zone ; annonce « … de 2:1:1 à 4:1:1 ». Le gel rend
+                 toujours tout le pattern
   Rendu en pistes stems Mono / Stéréo (muter les originaux)
                  rendu post-fader (avec le volume et le pan de la piste) dans
                  une nouvelle piste audio juste après chacune, « nom (rendu) »,
