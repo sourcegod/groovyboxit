@@ -21635,3 +21635,34 @@ M8 demandés par lui) :
 tempos, copie WAV, `build_pattern_from_midi` à résolution imposée) →
 21e1 (tests) ; 21f1 (appli : menu, Explorateur, dialogue M8,
 application, Undo, aide F1, SPECS) → 21g1 (tests) ; 21h1 (clôture).
+
+### Avancement 21b1 (implémentation — paquet mediabrowser)
+
+- Nouveau paquet autonome **`src/mediabrowser/`** (n'importe rien de
+  GroovyboxIt) : `listing.py` sans wx (`list_dir` : dossiers puis medias,
+  cachés laissés de côté, tri naturel sans casse ; `all_files` : aussi
+  les autres fichiers, type `FILE` ; `is_empty`, `parent_dir`,
+  `start_dir`) ; `dialog.py` (`MediaBrowserDialog`) ; `gtk_cursor.py`
+  (copie autonome de `ui/gtk_listbox.select_with_cursor`) ;
+  `python3 -m mediabrowser [dossier]` : démonstration (écrit le mode, la
+  case et les medias choisis, rouvre le navigateur).
+- Le dialogue rend le choix (`get_mode` ENTER / ACTION, `get_paths`,
+  `get_option`, `get_filter`, `get_dir`) ; `bell` et `select_beep`
+  fournis par l'appelant (wx.Bell par défaut).
+- **Écarts au plan, après l'essai de l'utilisateur** (M2, M12) :
+  - les **dossiers se sélectionnent aussi** (Shift+Espace, Ctrl+A), comme
+    dans un navigateur de fichiers ; seuls les medias sélectionnés sont
+    rendus ; Entrée sur un dossier l'ouvre toujours ; `get_selected` rend
+    toute la sélection, pour les futures commandes de fichiers ;
+  - case renommée **« Un media par piste »** (Alt+U) ;
+  - dossier sans rien de visible : **« Dossier vide »** ; dossier sans
+    fichier du type choisi : « Aucun fichier de ce type » ;
+  - liste **« Type de fichiers »** (Alt+T) sous la liste : Medias (Audio,
+    MIDI), Audio, MIDI, **Tous les fichiers (*.*)** ; changer de type
+    relit le dossier, sélection et curseur gardés sur les lignes encore
+    montrées ; Entrée sur un fichier qui n'est pas un media : bip.
+- **Hors de ce chantier** (demande de l'utilisateur, autre plan) :
+  Copier / Couper / Coller / Supprimer / Renommer des fichiers et des
+  dossiers dans le navigateur.
+- Essai de l'utilisateur (démonstration) : concluant, après les écarts
+  ci-dessus.

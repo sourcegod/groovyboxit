@@ -1,0 +1,44 @@
+#python3
+"""
+    Paquet mediabrowser — navigateur de medias (audio, MIDI) accessible au
+    clavier pour wxPython (GroovyboxIt, Phase 9 étape 21b1, docs/DESIGN.md
+    § Phase 9 étape 21a1 M2, M3, M12).
+
+    Paquet AUTONOME : il n'importe rien de GroovyboxIt et peut être copié
+    tel quel dans une autre application wxPython. Dépendances : wxPython ;
+    ctypes et GTK 3 pour le curseur de la liste (sans GTK : sans effet).
+
+    Usage :
+
+        from mediabrowser import MediaBrowserDialog
+        dlg = MediaBrowserDialog(parent, start="~/Musique", title="Insérer un media",
+                                 action_label="&Insérer",
+                                 option_label="&Un media par piste",
+                                 option=True)
+        if dlg.ShowModal() == wx.ID_OK:
+            dlg.get_mode()      # MediaBrowserDialog.ENTER ou .ACTION
+            dlg.get_paths()     # medias choisis, dans l'ordre de la liste
+            dlg.get_filter()    # ligne de Type de fichiers, à retenir
+            dlg.get_option()    # case à cocher
+        last_dir = dlg.get_dir()
+        dlg.Destroy()
+
+    Clavier de la liste : Entrée ouvre un dossier ou valide un media,
+    Retour arrière remonte, Shift+Espace sélectionne / désélectionne une
+    ligne (dossier ou fichier), Ctrl+A toutes, Ctrl+Shift+A aucune ; seuls
+    les medias sélectionnés sont rendus ; liste Type de fichiers (medias,
+    chaque type, Tous les fichiers (*.*)) ; Échap annule.
+
+    - mediabrowser.listing : contenu d'un dossier, sans wx (portable C/C++) ;
+    - mediabrowser.dialog : le dialogue ;
+    - pré-écoute (à venir, autre chantier) : cœur orienté C/C++, sans wx ;
+    - python3 -m mediabrowser [dossier] : démonstration.
+
+    Date: Sat, 12/12/2026
+    Author: Coolbrother
+"""
+from .dialog import MediaBrowserDialog
+from .listing import AUDIO, DEFAULT_KINDS, DIR, MIDI, Entry, list_dir, parent_dir, start_dir
+
+__all__ = ["MediaBrowserDialog", "Entry", "list_dir", "parent_dir", "start_dir",
+           "DEFAULT_KINDS", "AUDIO", "MIDI", "DIR"]
