@@ -21666,3 +21666,21 @@ application, Undo, aide F1, SPECS) → 21g1 (tests) ; 21h1 (clôture).
   dossiers dans le navigateur.
 - Essai de l'utilisateur (démonstration) : concluant, après les écarts
   ci-dessus.
+
+### Avancement 21c1 (tests de 21b1)
+
+- Nouveau `tests/test_mediabrowser.py` (58 tests) : autonomie (aucun
+  import de l'appli, `listing` sans wx) ; `listing` sur de vrais dossiers
+  temporaires ; `MediaBrowserDialog` non affiché, bips fournis par le
+  test ; dialogue affiché (`gui`, Xvfb) avec de **vraies touches GTK**
+  envoyées au GtkTreeView de la liste (`gtk_keys.send_real_key`) :
+  Entrée arrive bien par `EVT_LISTBOX_DCLICK`, Shift+Espace, Ctrl+A,
+  Ctrl+Shift+A et Retour arrière par l'`EVT_CHAR_HOOK` de la liste ;
+  `ShowModal` borné par un garde-fou ; démonstration avec un faux
+  dialogue et une fausse `wx.App` (jamais de vraie `App.Destroy()`).
+- Mutations : 26 (listing et dialogue), toutes tuées après un test
+  ajouté : la sélection vidée au changement de dossier survivait (le test
+  réassignait la sélection par Ctrl+A) ; désormais une ligne
+  sélectionnée laissée derrière ne revient pas au retour.
+- SPECS : arborescence (paquet et test), table des tests ;
+  `check_specs_tests` à jour.
