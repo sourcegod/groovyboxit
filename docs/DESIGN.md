@@ -21741,3 +21741,14 @@ application, Undo, aide F1, SPECS) → 21g1 (tests) ; 21h1 (clôture).
   piste courante comprise).
 - Rien de visible dans l'appli avant 21f1.
 
+### Avancement 21e1 (tests de 21d1 et 21d2)
+
+- Nouveau `tests/test_media_insert.py` : `read_midi_media` sur des
+  fichiers construits avec mido ; `import_media` sur de vrais fichiers
+  (WAV, FLAC, OGG, MP3) ; `merge_tempos`, `plan_insert`, `apply_plan`.
+- Mutations : 38 (media_insert, audio_takes, midi_import), 35 tuées,
+  3 équivalentes (chaîne audio non lue quand séparés ; `zip` qui tronque
+  déjà ; tempo remis égal au changement déjà présent à la fin). Deux
+  tests ajoutés pendant la passe : bout à bout sur une piste courante de
+  l'autre type.
+- SPECS : arborescence, table des tests ; `check_specs_tests` à jour.
