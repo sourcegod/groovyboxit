@@ -21729,3 +21729,15 @@ application, Undo, aide F1, SPECS) → 21g1 (tests) ; 21h1 (clôture).
 - Rien de visible dans l'appli avant 21f1.
 - Essai de l'utilisateur (import MIDI Alt+Shift+I, prise audio, Enregistrer
   sous) : concluant.
+
+### Avenant 21d2 (correctif — entête du premier media seul)
+
+- Trouvé par les tests de 21e1 : en bout à bout, quand la première piste
+  du premier fichier n'avait pas d'entête, celle d'un fichier **suivant**
+  était reprise sur la même piste (un Program Change au début de ce
+  fichier), contrairement à 21d1 (« l'instrument est celui du premier »).
+- `Lane.header_media` : seul le **premier media** posé sur une piste lui
+  donne son entête (la première de ses pistes qui en a une, fusion sur la
+  piste courante comprise).
+- Rien de visible dans l'appli avant 21f1.
+

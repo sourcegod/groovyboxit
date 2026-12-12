@@ -62,6 +62,7 @@ class Lane:
         self.volume = self.pan = None
         self.events = []
         self.header_done = False
+        self.header_media = None      # seul le premier media posé donne l'entête
 
 
 class InsertPlan:
@@ -210,7 +211,9 @@ def plan_insert(pattern, media, pos, *, on_current, current_kind, current_channe
         ends.append(at + float(m.end) * spq)
         for t, lane in zip(m.tracks, lanes):
             channel = lane.channel
-            if not lane.header_done:
+            if lane.header_media is None:
+                lane.header_media = m
+            if lane.header_media is m and not lane.header_done:
                 for kind, msg in sorted(t.header.items(), key=lambda kv: _HEADER_RANK[kv[0]]):
                     if kind == ("cc", 7) or kind == ("cc", 10):
                         if lane.current:
