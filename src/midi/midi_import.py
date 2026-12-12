@@ -372,3 +372,97 @@ def import_pattern(path):
     mid  = mido.MidiFile(path, clip=True)
     name = os.path.splitext(os.path.basename(path))[0]
     return build_pattern_from_midi(mid, name=name)
+
+
+# ----------------------------------------------------------------------
+# Lecture pour l'insertion d'un media (Phase 9 étape 21d1, docs/DESIGN.md
+# § Phase 9 étape 21a1 M5, M6, M8, M12) : le fichier en noires (fractions
+# exactes), indépendant de la résolution du pattern visé ; le placement
+# appartient à media_insert. build_pattern_from_midi reste l'import
+# Alt+Shift+I (pattern remplacé).
+# ----------------------------------------------------------------------
+
+class MidiTrack:
+    """Une piste du fichier lu pour l'insertion (un canal d'une piste SMF,
+    comme l'import, I6) ; temps en noires (Fraction) depuis le début.
+
+    header : {clé d'entête: message} (CC0, CC32, Program Change, CC7,
+             CC10 avant la première note, le dernier l'emporte, I7, I8)
+    notes  : [(début, fin, note, vélocité)]
+    others : [(temps, message)] CC, Program Change, Pitch Bend hors entête
+    """
+
+    def __init__(self, channel, name):
+        self.channel = channel
+        self.name    = name
+        self.header  = {}
+        self.notes   = []
+        self.others  = []
+
+
+class MidiMedia:
+    """Fichier MIDI lu pour l'insertion : tracks ([MidiTrack]), tempos
+    ([(noire, bpm)] : le tempo du départ en 0, puis les changements),
+    end (fin du fichier en noires : dernière note, End of Track), signature
+    (première du fichier, (num, dén)) et report (ImportReport : ignorés,
+    fusion, changements de signature)."""
+
+    kind = "midi"
+
+    def __init__(self, name, tracks, tempos, end, signature, report):
+        self.name, self.tracks, self.tempos = name, tracks, tempos
+        self.end, self.signature, self.report = end, signature, report
+
+
+def read_midi_media(mid, *, name=""):
+    """MidiMedia du mido.MidiFile mid ; ValueError pour un SMF de type 2."""
+    if mid.type == 2:
+        raise ValueError("fichier MIDI de type 2 non pris en charge")
+    report = ImportReport()
+    ppq = mid.ticks_per_beat
+    groups, tempos, sigs, end, _conductor = _read_tracks(mid, report)
+    if len(groups) > Pattern.DEFAULT_NUM_TRACKS:
+        groups = _merge_by_channel(groups)
+        report.merged = True
+    q = lambda tick: Fraction(tick, ppq)
+
+    tempos.sort(key=lambda x: x[0])
+    start = [tp for tick, tp in tempos if tick == 0]
+    out_tempos = [(Fraction(0), clamp_bpm(mido.tempo2bpm(
+        start[-1] if start else mido.bpm2tempo(DEFAULT_BPM))))]
+    out_tempos += [(q(tick), clamp_bpm(mido.tempo2bpm(tp))) for tick, tp in tempos if tick > 0]
+
+    signature = (4, 4)
+    if sigs:
+        sigs.sort(key=lambda s: s[0])
+        signature = (sigs[0][1], sigs[0][2])
+        cur = signature
+        for _tick, num, den in sigs[1:]:
+            if (num, den) != cur:
+                report.signature_changes += 1
+                cur = (num, den)
+    report.time_signature = signature
+
+    tracks = []
+    for g in groups:
+        t = MidiTrack(g.channel, g.name)
+        first_note = min((n[0] for n in g.notes), default=None)
+        for tick, _rank, msg in sorted(g.others, key=lambda o: (o[0], o[1])):
+            kind = _header_kind(msg)
+            if kind is not None and (first_note is None or tick <= first_note):
+                t.header[kind] = msg
+            else:
+                t.others.append((q(tick), msg))
+        t.notes = [(q(s), q(e), note, vel)
+                   for s, e, note, vel, _r in sorted(g.notes, key=lambda n: (n[0], n[4]))]
+        tracks.append(t)
+    report.num_tracks = len(tracks)
+    report.track_names = [t.name for t in tracks]
+    return MidiMedia(name, tracks, out_tempos, q(end), signature, report)
+
+
+def read_midi_file(path):
+    """MidiMedia du fichier .mid path (lecture tolérante comme
+    import_pattern) ; nom = nom du fichier sans extension."""
+    mid = mido.MidiFile(path, clip=True)
+    return read_midi_media(mid, name=os.path.splitext(os.path.basename(path))[0])

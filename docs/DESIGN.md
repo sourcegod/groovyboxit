@@ -21684,3 +21684,48 @@ application, Undo, aide F1, SPECS) → 21g1 (tests) ; 21h1 (clôture).
   sélectionnée laissée derrière ne revient pas au retour.
 - SPECS : arborescence (paquet et test), table des tests ;
   `check_specs_tests` à jour.
+
+### Avancement 21d1 (implémentation — données)
+
+- **`midi_import.read_midi_media` / `read_midi_file`** → `MidiMedia` :
+  le fichier en **noires** (fractions exactes), indépendant de la
+  résolution du pattern visé ; mêmes règles que l'import (piste par
+  couple piste SMF / canal, fusion au-delà de 16, entête CC0 / CC32 /
+  Program Change / CC7 / CC10 avant la première note, notes jamais
+  fermées) ; tempos [(noire, bpm)] avec le tempo du départ en 0 ; fin du
+  fichier ; première signature. **Écart au plan** : plutôt qu'un
+  `build_pattern_from_midi` à résolution imposée, un lecteur à part qui
+  partage `_read_tracks` : l'import Alt+Shift+I n'est pas touché, et les
+  durées des notes se calculent au tempo **final** du pattern.
+- **`audio_takes.import_media`** (M7) : copie en WAV dans `Audios`
+  (`media_wav_name` : `<nom>.wav`, puis `<nom>_2.wav`…), par blocs
+  (fichier jamais lu en entier), fréquence et canaux d'origine, sous-type
+  gardé s'il existe en WAV (`WAV_SUBTYPES`), sinon PCM_24 ; erreur :
+  fichier commencé supprimé.
+- **Nouveau `src/media_insert.py`** (sans wx ni player, portable C/C++) :
+  `AudioMedia` ; `plan_insert(pattern, media, pos, on_current,
+  current_kind, current_channel, separate, with_tempo)` → `InsertPlan`
+  (piste courante, nouvelles pistes dans l'ordre, tempos, mesures,
+  compte rendu) sans rien changer ; `apply_plan(pattern, plan, cur)` :
+  événements ajoutés à la piste courante (rien de retiré), nouvelles
+  pistes insérées après elle (nom, canal, volume, pan), tempos,
+  longueur ; `merge_tempos`.
+- **Précisions prises à l'implémentation** (à confirmer à l'essai de
+  21f1) :
+  - Entrée : seul le **premier** media peut aller sur la piste courante
+    (s'il est de son type) ; les suivants sur de nouvelles pistes ;
+  - MIDI sur la piste courante : canal de la piste ; CC7 / CC10 d'entête
+    **ignorés** (le mixage de la piste est gardé, compté dans
+    `mix_ignored`) ; entête CC0 / CC32 / Program Change à la position ;
+  - bout à bout, MIDI sur nouvelles pistes : la piste k de chaque fichier
+    sur la même nouvelle piste ; l'entête des fichiers suivants n'est pas
+    reprise (l'instrument est celui du premier) ;
+  - tempo inséré avec des medias séparés : celui du **premier** fichier
+    MIDI seul (tous commencent à la même position) ;
+  - les notes déjà dans le pattern gardent leur durée en ms quand des
+    tempos sont insérés ;
+  - le slot des nouvelles pistes MIDI se décide dans l'UI (21f1), comme
+    pour l'import.
+- Rien de visible dans l'appli avant 21f1.
+- Essai de l'utilisateur (import MIDI Alt+Shift+I, prise audio, Enregistrer
+  sous) : concluant.

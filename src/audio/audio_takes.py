@@ -133,3 +133,54 @@ def project_folder_path(path):
     if os.path.basename(folder) == stem:
         return path
     return os.path.join(folder, stem, stem + ".gvp")
+
+
+# ----------------------------------------------------------------------
+# Media inséré (Phase 9 étape 21d1, docs/DESIGN.md § Phase 9 étape 21a1
+# M7) : copie en WAV dans le dossier des fichiers audios du projet
+# ----------------------------------------------------------------------
+
+# Sous-types gardés tels quels en WAV ; les autres (MP3, Vorbis, FLAC…)
+# deviennent PCM_24 (M7)
+WAV_SUBTYPES = ("PCM_U8", "PCM_16", "PCM_24", "PCM_32", "FLOAT", "DOUBLE")
+COPY_BLOCK = 65536             # trames par bloc : fichier jamais lu en entier
+
+
+def media_wav_name(folder, source_path):
+    """« <nom du fichier>.wav » dans folder, « <nom>_2.wav », « _3 »… s'il
+    existe déjà."""
+    stem = os.path.splitext(os.path.basename(source_path))[0] or "media"
+    name, n = f"{stem}.wav", 1
+    while os.path.exists(os.path.join(folder, name)):
+        n += 1
+        name = f"{stem}_{n}.wav"
+    return os.path.join(folder, name)
+
+
+def import_media(source_path, project_path, audio_dir=""):
+    """Copie le fichier audio source_path en WAV dans le dossier des
+    fichiers audios du projet (Audios par défaut) : fréquence et canaux
+    d'origine, sous-type de la source s'il existe en WAV, sinon PCM_24.
+    Retourne (chemin absolu, chemin relatif au dossier du .gvp, trames,
+    fréquence). Fichier illisible ou écriture impossible : lève
+    (RuntimeError, OSError, soundfile.LibsndfileError), rien ne reste."""
+    folder = audios_dir(project_path, audio_dir)
+    with sf.SoundFile(source_path) as src:
+        subtype = src.subtype if src.subtype in WAV_SUBTYPES else SUBTYPE
+        os.makedirs(folder, exist_ok=True)
+        path = media_wav_name(folder, source_path)
+        frames = 0
+        try:
+            with sf.SoundFile(path, "w", samplerate=src.samplerate, channels=src.channels,
+                              format="WAV", subtype=subtype) as dst:
+                dtype = "float64" if subtype == "DOUBLE" else \
+                        "int32" if subtype.startswith("PCM") else "float32"
+                for block in src.blocks(COPY_BLOCK, dtype=dtype, always_2d=True):
+                    dst.write(block)
+                    frames += len(block)
+        except BaseException:
+            if os.path.exists(path):
+                os.remove(path)
+            raise
+        samplerate = src.samplerate
+    return path, relative_to_project(project_path, path), frames, samplerate
