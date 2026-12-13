@@ -21849,3 +21849,52 @@ Trouvés par les tests de 21g1 :
   des tests ajoutés : Entrée par le navigateur, volume d'entête différent
   du défaut, un seul changement de tempo, Ok par défaut) ; 1 équivalente
   (tempo recopié dans le store : apply_plan l'y a déjà posé).
+
+### Clôture de l'étape 21 (21h1)
+
+**Bilan** (2026-12-13, 6592 + 275 + 28 tests verts) : M1 — Insertion >
+« Insérer un media… » (premier élément, fenêtre principale) et élément
+Media de l'Explorateur ; M2, M3, M12 — paquet autonome
+`src/mediabrowser/` (listing sans wx portable C/C++, MediaBrowserDialog :
+Entrée / Retour arrière, Shift+Espace / Ctrl+A / Ctrl+Shift+A sur dossiers
+et fichiers, « Dossier vide », Type de fichiers avec un filtre par format
+audio, case « Un media par piste », démonstration `python3 -m
+mediabrowser`) ; M4-M10 — insertion à la position (lecture arrêtée),
+Entrée sur la piste courante, bouton Insérer sur de nouvelles pistes
+après elle, audio copié en WAV dans Audios (MP3 compris, libsndfile ≥
+1.1.0), MIDI avec dialogue « Insérer aussi le tempo du fichier », pattern
+allongé, un seul Undo, annonce ; M11 — calcul sans wx (`media_insert.py`,
+`read_midi_media`, `import_media`).
+
+Tag **Partiel** (demande de l'utilisateur) : le paquet mediabrowser sera
+complété par d'autres chantiers (voir Suites).
+
+**Commits** : 21a1 (plan), 21b1 (paquet mediabrowser), 21c1 (tests),
+21d1 (données), 21d2 (correctif entête), 21e1 (tests), 21f1 (appli),
+21f2 (avenant MP3 et formats), 21f3 (correctif canal), 21g1 (tests), 21h1
+(clôture).
+
+**Leçons** :
+- Les listes par piste du pattern joué sont périmées : canal, slot, type,
+  volume et pan se lisent au routeur (21f3, trouvé par les tests et pas à
+  l'essai : la piste essayée gardait son canal par défaut). Un test doit
+  donner à la piste un réglage différent du défaut.
+- Le focus à rendre se relève avant le premier dialogue, Explorateur
+  compris (écart de l'essai de 21f1).
+- Un paquet autonome reste sans dépendance : ce que seule l'appli sait
+  (libsndfile lit-elle le MP3 ?) se décide dans l'appli et se passe au
+  paquet (21f2, rappelé par le test d'autonomie).
+- Un fichier de préférences commun à la session laisse fuir un « dernier
+  projet » d'un test à l'autre ; la fuite n'apparaît que si la
+  répartition des tests change (21f2).
+
+**Essais de l'utilisateur** : 21b1 (deux essais), 21d1, 21f1 (deux
+essais), 21f2 (deux essais), 21f3 : concluants.
+
+**Suites** :
+- commandes de fichiers du navigateur : Copier, Couper, Coller,
+  Supprimer, Renommer (plan à part) ;
+- pré-écoute dans le navigateur (paquet autonome orienté C/C++,
+  raccourcis lire / arrêter / avancer / reculer) ;
+- ffmpeg en option : tous les formats, vidéos comprises (audio
+  extrait), proposés dans le filtre.

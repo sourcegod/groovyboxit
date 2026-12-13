@@ -17,6 +17,51 @@ Rubriques :
 
 # Phase 9 — Interface
 
+## Phase 9 étape 21 — Insérer un media (partiel)
+
+2026-12-13 · tag `Phase_9_Etape_21_Inserer_Media_Partiel`
+
+### Ajouté
+- Insertion > « Insérer un media… » (premier élément du menu, fenêtre
+  principale), et élément « Media » de l'Explorateur (Alt+X) : un
+  navigateur de fichiers s'ouvre dans le dernier dossier de la session
+  (au début, celui du projet). Entrée ouvre un dossier, Retour arrière
+  remonte ; Shift+Espace sélectionne ou désélectionne une ligne (« * »
+  devant), Ctrl+A tout, Ctrl+Shift+A rien ; un dossier vide affiche
+  « Dossier vide ».
+- Entrée sur un media : inséré sur la piste courante, à la position
+  courante (la lecture est arrêtée d'abord) ; un media d'un autre type
+  que la piste va sur une nouvelle piste juste après elle. Bouton
+  Insérer (Alt+I) : toujours sur de nouvelles pistes après la piste
+  courante (MIDI : une piste par piste du fichier, avec son nom et son
+  canal).
+- Case « Un media par piste » (Alt+U) : cochée, chaque media sur sa
+  piste ; décochée, les medias bout à bout sur une même piste.
+- Liste « Type de fichiers » (Alt+T) : Medias, Audio, puis AIFF, FLAC,
+  MP3, OGG, WAV, puis MIDI et Tous les fichiers (*.*). Dossier, type et
+  case sont gardés pour la session.
+- Fichiers audio (WAV, FLAC, OGG, MP3, AIFF…) copiés en WAV dans le
+  dossier Audios du projet ; un projet jamais enregistré demande d'abord
+  son nom.
+- Fichiers MIDI : un dialogue résume le fichier, case « Insérer aussi le
+  tempo du fichier » (dernier choix gardé) ; sur la piste courante, les
+  notes prennent son canal.
+- Le pattern s'allonge jusqu'à la fin du media ; un seul Ctrl+Z annule
+  toute l'insertion ; annonce « Insertion de 'voix.wav' : piste 3, à
+  2:1:1 ; pattern allongé à 4 mesures ».
+- Refus annoncés avec un bip : ligne Master, enregistrement en cours,
+  piste courante gelée, trop de pistes, fichier illisible.
+
+### Technique
+- Nouveau paquet autonome `src/mediabrowser/` (navigateur réutilisable,
+  listing sans wx portable C/C++, démonstration `python3 -m
+  mediabrowser`) ; `src/media_insert.py` (calcul de l'insertion sans
+  wx) ; `ui/mw_media.py`, `ui/dialogs_media.py` ;
+  `midi_import.read_midi_media`, `audio_takes.import_media`.
+- Tests : `test_mediabrowser.py`, `test_media_insert.py`,
+  `test_media_insert_window.py` ; fuite de préférences entre deux tests
+  corrigée.
+
 ## Phase 9 étape 20 — Rendu en tâche de fond, zone de temps, tests isolés
 
 2026-12-11 · tag `Phase_9_Etape_20_Rendu_Tache_De_Fond_Zone_Complet`
