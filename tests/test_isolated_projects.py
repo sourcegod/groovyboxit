@@ -145,7 +145,11 @@ def test_variable_is_back_after_the_fixture(isolated_projects):
 # ---------------------------------------------------------------------------
 
 @pytest.mark.gui
-def test_main_window_starts_in_the_temporary_folder(isolated_projects):
+def test_main_window_starts_in_the_temporary_folder(isolated_projects, monkeypatch, tmp_path):
+    # préférences neuves : celles de la session peuvent tenir un dernier
+    # projet enregistré par un autre test du même processus
+    # (test_record_options ; trouvé à l'avenant Phase 9 étape 21f2)
+    monkeypatch.setenv("GROOVYBOXIT_PREFS", str(tmp_path / "preferences.json"))
     import wx
     from test_add_tracks_window import _main_window                    # noqa: F401
     if wx.GetApp() is None:

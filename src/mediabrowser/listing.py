@@ -16,7 +16,11 @@
     - is_empty(chemin) : rien de visible dans le dossier (« Dossier vide ») ;
     - parent_dir(chemin) : dossier parent, None à la racine ;
     - start_dir(candidats) : premier dossier existant, sinon le dossier
-      personnel.
+      personnel ;
+    - AUDIO_FORMATS : formats audio proposés un par un dans « Type de
+      fichiers » (Phase 9 étape 21f2) ; without(kinds, formats, exts) :
+      les mêmes sans des extensions (MP3 non lu par la libsndfile installée :
+      c'est l'appli qui le sait).
     Date: Sat, 12/12/2026
     Author: Coolbrother
 """
@@ -28,12 +32,33 @@ AUDIO = "audio"
 MIDI = "midi"
 FILE = "file"        # fichier qui n'est pas un media (filtre « Tous les fichiers »)
 
-# Formats lus par libsndfile (soundfile) et fichiers MIDI : réglage par défaut
+# Formats lus par libsndfile (soundfile ; MP3 : 1.1.0 et plus) et fichiers
+# MIDI : réglage par défaut
 AUDIO_EXTENSIONS = (".wav", ".wave", ".flac", ".ogg", ".oga", ".mp3",
                     ".aif", ".aiff", ".aifc", ".au", ".caf", ".w64", ".rf64")
+
+# Formats audio proposés un par un dans le filtre (libellé, extensions ;
+# Phase 9 étape 21f2)
+AUDIO_FORMATS = (
+    ("AIFF", (".aif", ".aiff", ".aifc")),
+    ("FLAC", (".flac",)),
+    ("MP3", (".mp3",)),
+    ("OGG", (".ogg", ".oga")),
+    ("WAV", (".wav", ".wave", ".w64", ".rf64")),
+)
 MIDI_EXTENSIONS = (".mid", ".midi")
 DEFAULT_KINDS = {**{e: AUDIO for e in AUDIO_EXTENSIONS},
                  **{e: MIDI for e in MIDI_EXTENSIONS}}
+
+
+def without(kinds, formats, exts):
+    """(kinds, formats) sans les extensions exts (Phase 9 étape 21f2) ; un
+    format qui n'en a plus est retiré."""
+    exts = {e.lower() for e in exts}
+    kinds = {e: k for e, k in kinds.items() if e not in exts}
+    formats = tuple((label, tuple(e for e in ex if e not in exts))
+                    for label, ex in formats)
+    return kinds, tuple(f for f in formats if f[1])
 
 
 class Entry:

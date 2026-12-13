@@ -534,6 +534,10 @@ _APP = None
 @pytest.mark.gui
 def test_real_main_window_project_options(isolated_preferences, monkeypatch, tmp_path):
     """Une seule vraie MainWindow (clients ALSA)."""
+    # préférences à lui : sa sauvegarde y écrit le dernier projet, que les
+    # vraies fenêtres suivantes du même processus rouvraient (trouvé à
+    # l'avenant Phase 9 étape 21f2)
+    monkeypatch.setenv("GROOVYBOXIT_PREFS", str(tmp_path / "preferences.json"))
     global _APP
     if wx.GetApp() is None:
         _APP = wx.App(False)

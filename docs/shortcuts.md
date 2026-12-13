@@ -318,7 +318,12 @@ Alt+X            Ouvrir l'explorateur (Projects, Preset, Kit, Patch, Sound, Banq
   Alt+U          Case « Un media par piste » : cochée, chaque media sur sa
                  piste, tous à la position ; décochée, bout à bout sur une
                  même piste (une chaîne par type)
-  Alt+T          Type de fichiers : Medias, Audio, MIDI, Tous les fichiers (*.*)
+  Alt+T          Type de fichiers : Medias, Audio, puis chaque format audio
+                 (AIFF, FLAC, MP3, OGG, WAV, avec leurs extensions), MIDI,
+                 Tous les fichiers (*.*). MP3 lu par libsndfile 1.1.0 et plus
+                 (proposé seulement si la version installée le lit) ; un
+                 fichier qu'elle ne lit pas (M4A, AAC, WMA…) est refusé,
+                 « fichier illisible »
                  Fichier audio : copié en WAV dans le dossier des fichiers
                  audios du projet (Audios). Fichier MIDI : un dialogue résume
                  le fichier, case « Insérer aussi le tempo du fichier » (sur

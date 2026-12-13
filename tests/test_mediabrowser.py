@@ -38,6 +38,9 @@ PKG = os.path.join(os.path.dirname(__file__), "..", "src", "mediabrowser")
 # Autonomie
 # ----------------------------------------------------------------------
 
+# Lignes du filtre par défaut (Phase 9 étape 21f2 : formats audio après Audio)
+MIDI_F, ALL_F = 7, 8
+
 def _imports(name):
     tree = ast.parse(open(os.path.join(PKG, name), encoding="utf-8").read())
     for node in ast.walk(tree):
@@ -250,13 +253,16 @@ def test_empty_folder_and_no_match_lines(make, media):
     dlg.go_up()
     dlg.activate(_row(dlg, "Docs"))
     assert dlg.lines() == ["Aucun fichier de ce type"]
-    dlg.set_filter(3)                                   # Tous les fichiers
+    dlg.set_filter(ALL_F)                                   # Tous les fichiers
     assert dlg.lines() == ["  a.txt"]
 
 
 def test_filters_listed(make):
     dlg = make()
-    assert dlg._filter.GetStrings() == ["Medias (Audio, MIDI)", "Audio", "MIDI",
+    assert dlg._filter.GetStrings() == ["Medias (Audio, MIDI)", "Audio",
+                                        "AIFF (*.aif, *.aiff, *.aifc)", "FLAC (*.flac)",
+                                        "MP3 (*.mp3)", "OGG (*.ogg, *.oga)",
+                                        "WAV (*.wav, *.wave, *.w64, *.rf64)", "MIDI",
                                         "Tous les fichiers (*.*)"]
     assert dlg.get_filter() == 0
 
@@ -270,8 +276,8 @@ def test_filters_with_one_kind_and_unknown_kind(make):
 
 
 def test_filter_index_given_and_bounded(make):
-    assert make(filter_index=2).lines() == ROOT_LINES[:3] + ["  b.MID"]
-    assert make(filter_index=99).get_filter() == 3
+    assert make(filter_index=MIDI_F).lines() == ROOT_LINES[:3] + ["  b.MID"]
+    assert make(filter_index=99).get_filter() == ALL_F
     assert make(filter_index=-4).get_filter() == 0
 
 
@@ -280,11 +286,11 @@ def test_set_filter_lists_each_type(make):
     dlg.set_filter(1)
     assert dlg.lines() == ROOT_LINES[:3] + ["  prise 2.wav", "  prise 10.wav"]
     assert dlg._filter.GetSelection() == 1
-    dlg.set_filter(2)
+    dlg.set_filter(MIDI_F)
     assert dlg.lines() == ROOT_LINES[:3] + ["  b.MID"]
-    dlg.set_filter(3)
+    dlg.set_filter(ALL_F)
     assert dlg.lines() == ROOT_LINES[:4] + ["  notes.txt", "  prise 2.wav", "  prise 10.wav"]
-    assert dlg.get_filter() == 3
+    assert dlg.get_filter() == ALL_F
 
 
 def test_set_filter_keeps_selection_and_cursor_on_shown_rows(make):
@@ -293,7 +299,7 @@ def test_set_filter_keeps_selection_and_cursor_on_shown_rows(make):
     dlg.toggle(_row(dlg, "b.MID"))
     dlg.toggle(_row(dlg, "prise 2.wav"))
     dlg._list.SetSelection(_row(dlg, "b.MID"))
-    dlg.set_filter(2)                                   # MIDI : prise 2.wav cachée
+    dlg.set_filter(MIDI_F)                                   # MIDI : prise 2.wav cachée
     assert _base(dlg.get_selected()) == ["Drums", "b.MID"]
     assert dlg._entries[dlg._list.GetSelection()].name == "b.MID"
     assert dlg.lines() == ["  Dossier : Docs", "* Dossier : Drums", "  Dossier : Vide", "* b.MID"]
@@ -304,7 +310,7 @@ def test_set_filter_keeps_selection_and_cursor_on_shown_rows(make):
 def test_set_filter_cursor_hidden_goes_to_first_row(make):
     dlg = make()
     dlg._list.SetSelection(_row(dlg, "prise 2.wav"))
-    dlg.set_filter(2)
+    dlg.set_filter(MIDI_F)
     assert dlg._list.GetSelection() == 0
 
 
@@ -413,7 +419,7 @@ def test_enter_on_folder_opens_it_even_selected(make, media):
 
 
 def test_enter_on_other_file_or_status_line_beeps(make):
-    dlg = make(filter_index=3)
+    dlg = make(filter_index=ALL_F)
     assert not dlg.activate(_row(dlg, "notes.txt"))
     assert not dlg.activate(-1) and not dlg.activate(99)
     assert dlg.beeps == ["bell"] * 3 and dlg.get_mode() is None
@@ -422,7 +428,7 @@ def test_enter_on_other_file_or_status_line_beeps(make):
 
 
 def test_enter_on_other_file_with_media_selected(make):
-    dlg = make(filter_index=3)
+    dlg = make(filter_index=ALL_F)
     dlg.toggle(_row(dlg, "notes.txt"))
     dlg.toggle(_row(dlg, "b.MID"))
     assert dlg.activate(_row(dlg, "notes.txt"))
@@ -564,10 +570,10 @@ def test_button_event_does_the_action(make):
 
 def test_filter_choice_event(make):
     dlg = make()
-    dlg._filter.SetSelection(2)
+    dlg._filter.SetSelection(MIDI_F)
     evt = wx.CommandEvent(wx.wxEVT_CHOICE, dlg._filter.GetId())
     evt.SetEventObject(dlg._filter)
-    evt.SetInt(2)
+    evt.SetInt(MIDI_F)
     dlg._filter.GetEventHandler().ProcessEvent(evt)
     assert dlg.lines() == ROOT_LINES[:3] + ["  b.MID"]
 

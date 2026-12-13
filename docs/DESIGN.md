@@ -21796,3 +21796,35 @@ application, Undo, aide F1, SPECS) → 21g1 (tests) ; 21h1 (clôture).
   la grille ; il est relevé avant de l'ouvrir. MP3 lu sans l'avoir prévu
   à l'essai : libsndfile ≥ 1.1.0 (1.2.2 ici) ; à signaler dans la doc et
   les filtres (avenant 21f2).
+
+### Avenant 21f2 (MP3 dans les filtres et la doc)
+
+Demandé à l'essai de 21f1 : le MP3 est lu par libsndfile depuis la 1.1.0
+(1.2.2 ici) ; le signaler et le proposer dans les filtres.
+
+- `mediabrowser.listing` (toujours sans import que os et re) :
+  `AUDIO_FORMATS` : WAV (.wav, .wave, .w64, .rf64), FLAC, OGG (.ogg,
+  .oga), MP3, AIFF (.aif, .aiff, .aifc) ; .au et .caf restent dans
+  « Audio » seul ; `without(kinds, formats, exts)`.
+- `ui/mw_media.py` : `mp3_readable()` (soundfile.available_formats) ;
+  libsndfile sans MP3 : navigateur sans .mp3 (types et filtre).
+- `MediaBrowserDialog(formats=…)` (défaut `AUDIO_FORMATS`) : chaque type
+  suivi de ses formats, « MP3 (*.mp3) » ; un format qui couvre tout son
+  type n'est pas répété ; formats par ordre alphabétique (essai de
+  21f2) ; liste : Medias (Audio, MIDI), Audio, AIFF (…), FLAC (*.flac),
+  MP3 (*.mp3), OGG (…), WAV (…), MIDI, Tous les fichiers (*.*). L'indice
+  gardé pour la session suit la nouvelle liste.
+- À venir (essai de 21f2) : avec ffmpeg en option (libav*, comme pour la
+  pré-écoute), tous les formats seront lus, vidéos comprises, pour en
+  extraire l'audio ; le filtre proposera alors ces formats. Chantier à
+  part, avec le paquet de pré-écoute.
+- Aide F1 : formats du filtre, MP3 et libsndfile ≥ 1.1.0, formats non lus
+  refusés (« fichier illisible »).
+- Tests existants ajustés (indices du filtre) ; tests des formats : 21g1.
+- Fuite entre tests trouvée en passant (répartition des tests changée) :
+  test_record_options enregistrait un projet dans les préférences communes
+  à la session ; les vraies fenêtres suivantes du même processus le
+  rouvraient (test_isolated_projects, test_live_volume_pan en échec) ; ce
+  test et test_isolated_projects ont maintenant leurs propres préférences.
+- Essai de l'utilisateur concluant (formats triés par ordre alphabétique
+  à sa demande).

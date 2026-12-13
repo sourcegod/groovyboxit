@@ -28,6 +28,23 @@ from ui.dialogs_media import MidiInsertDialog
 ACTION = "Insertion de media"
 
 
+def mp3_readable():
+    """Vrai si la libsndfile installée lit le MP3 (1.1.0 et plus, Phase 9
+    étape 21f2)."""
+    try:
+        return "MP3" in sf.available_formats()
+    except Exception:
+        return False
+
+
+def browser_types():
+    """(kinds, formats) du navigateur : sans le MP3 s'il n'est pas lu."""
+    kinds, formats = listing.DEFAULT_KINDS, listing.AUDIO_FORMATS
+    if not mp3_readable():
+        kinds, formats = listing.without(kinds, formats, (".mp3",))
+    return kinds, formats
+
+
 def _quoted(name):
     return f"'{name}'"
 
@@ -94,8 +111,10 @@ class MediaInsertMixin:
         before = before or wx.Window.FindFocus()
         if self._media_refused():
             return []
+        kinds, formats = browser_types()
         dlg = self._media_browser_factory(
-            self, start=self._media_start_dir(), title="Insérer un media",
+            self, start=self._media_start_dir(), kinds=kinds, formats=formats,
+            title="Insérer un media",
             action_label="&Insérer", option_label="&Un media par piste",
             option=self._media_separate, filter_index=self._media_filter,
             bell=self._alert_beep)

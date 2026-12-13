@@ -51,11 +51,13 @@ class MediaBrowserDialog(wx.Dialog):
     DIR_PREFIX = "Dossier : "
     ALL_FILES = "Tous les fichiers (*.*)"
 
-    def __init__(self, parent, start=None, kinds=None, title="Medias",
+    def __init__(self, parent, start=None, kinds=None, formats=None, title="Medias",
                  action_label="&Insérer", option_label=None, option=False,
                  filter_index=0, bell=None, select_beep=None):
         """start : dossier de départ (absent : dossier personnel) ; kinds :
-        {extension: type} des medias (listing.DEFAULT_KINDS) ; action_label :
+        {extension: type} des medias (listing.DEFAULT_KINDS) ; formats :
+        [(libellé, extensions)] proposés un par un dans le filtre
+        (listing.AUDIO_FORMATS) ; action_label :
         bouton d'action (None : pas de bouton) ; option_label, option : case
         à cocher et sa valeur (None : pas de case) ; filter_index : ligne de
         la liste Type de fichiers ; bell : bip d'une touche sans effet ;
@@ -64,6 +66,7 @@ class MediaBrowserDialog(wx.Dialog):
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self._base_title = title
         self._kinds = listing.DEFAULT_KINDS if kinds is None else dict(kinds)
+        self._formats = listing.AUDIO_FORMATS if formats is None else tuple(formats)
         self._filters = self._make_filters()
         self._bell = bell or wx.Bell
         self._select_beep = select_beep or wx.Bell
@@ -121,13 +124,22 @@ class MediaBrowserDialog(wx.Dialog):
 
     def _make_filters(self):
         """[(libellé, kinds, all_files)] : tous les medias, chaque type de
-        media (s'il y en a plusieurs), tous les fichiers."""
+        media (s'il y en a plusieurs) suivi de ses formats (« MP3 (*.mp3) »,
+        Phase 9 étape 21f2 ; par ordre alphabétique, essai de 21f2 ; un
+        format qui couvre tout son type n'est pas répété), tous les
+        fichiers."""
         types = list(dict.fromkeys(self._kinds.values()))
         names = [TYPE_LABELS.get(t, t) for t in types]
         filters = [(f"Medias ({', '.join(names)})", self._kinds, False)]
-        if len(types) > 1:
-            for t, name in zip(types, names):
-                filters.append((name, {e: k for e, k in self._kinds.items() if k == t}, False))
+        for t, name in zip(types, names):
+            of_type = {e: k for e, k in self._kinds.items() if k == t}
+            if len(types) > 1:
+                filters.append((name, of_type, False))
+            for label, exts in sorted(self._formats, key=lambda f: f[0].lower()):
+                kinds = {e: of_type[e] for e in exts if e in of_type}
+                if kinds and len(kinds) < len(of_type):
+                    pattern = ", ".join("*" + e for e in kinds)
+                    filters.append((f"{label} ({pattern})", kinds, False))
         filters.append((self.ALL_FILES, self._kinds, True))
         return filters
 
