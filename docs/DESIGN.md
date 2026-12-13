@@ -22186,3 +22186,22 @@ l'ouverture. Rien de visible (les fenêtres serviront aux clips de l'appli,
 - Fichier MIDI illisible sans texte d'erreur : « fichier MIDI illisible :
   OSError » au lieu d'un message vide.
 - Rien de visible à l'essai.
+
+### Avancement 22e1 (tests — MIDI de mediapreview)
+
+- Nouveau `tests/test_mediapreview_midi.py` (45 tests, sans wx) : faux
+  synthé qui note chaque message et l'image où il arrive ; vrai FluidSynth
+  quand libfluidsynth et une soundfont GM sont là (sinon ces tests sont
+  sautés).
+- Incident : un premier passage de mutations (45 d'un coup, délai qui
+  n'arrêtait pas le pytest lancé par tools/tests.sh) a saturé la machine —
+  des mutations créaient des boucles sans fin dont le faux synthé
+  accumulait les messages (4,5 Go en 26 s) ; redémarrage, une mutation
+  restée dans `src` retirée. Repris par lots de 8 au plus, groupe de
+  processus tué à 30 s ou sous 1,5 Go libres, aucun pytest restant entre
+  deux passages, mutations à risque seules et en dernier.
+- Mutations : 46 ; 43 tuées par les tests (dont les deux boucles sans fin,
+  qui échouent net grâce à la garde de 22d2) ; la garde elle-même (46)
+  tuée par le délai seulement, attendu : sans elle la boucle tourne à
+  vide ; 2 équivalentes (20 : FluidSynth traite note_on vélocité 0 comme
+  note_off ; 23 : write_float de 0 image ne fait rien).
