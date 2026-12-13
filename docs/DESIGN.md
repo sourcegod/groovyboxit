@@ -22126,3 +22126,13 @@ pour « durée inconnue » ; une fenêtre vide est maintenant finie dès
 l'ouverture. Rien de visible (les fenêtres serviront aux clips de l'appli,
 § 22a1 P3).
 
+### Avancement 22c1 (tests de 22b1 et 22b2)
+
+- Nouveau `tests/test_mediapreview.py` (66 tests, sans wx) : faux fil de
+  lecture avancé par le test pour AudioStream et Preview (déterministe),
+  vrai StreamReader pour le fil partagé et un disque lent.
+- Mutations : 53 ; 46 tuées (9 survivantes du premier passage tuées par
+  des tests ajoutés) ; 7 équivalentes : place dans la réserve déjà
+  garantie par les appelants (2), mono déjà recopié par numpy, recul déjà
+  borné par seek, phase toujours nulle à fréquence égale, état déjà
+  vérifié par _render_into, une image lue de plus sans effet.
