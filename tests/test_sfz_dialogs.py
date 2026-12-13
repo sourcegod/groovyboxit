@@ -308,7 +308,7 @@ def test_undo_restores_slot_list_label(win, library, monkeypatch):
 
 def test_explorer_lists_sfz_item():
     from ui.dialogs_simple import ExplorerDialog
-    assert ExplorerDialog.ITEMS[-1] == "SFZ"
+    assert "SFZ" in ExplorerDialog.ITEMS          # Media après lui (Phase 9 étape 21f1)
 
 
 @pytest.mark.gui

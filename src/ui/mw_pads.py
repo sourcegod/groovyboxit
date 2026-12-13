@@ -188,6 +188,7 @@ class PadMixin:
         return msgs
 
     def _open_explorer(self):
+        before = wx.Window.FindFocus()     # avant l'Explorateur (essai de 21f1, Media)
         dlg = ExplorerDialog(self)
         if dlg.ShowModal() != wx.ID_OK:
             dlg.Destroy()
@@ -208,6 +209,8 @@ class PadMixin:
             self._explorer_bank()
         elif choice == "SFZ":
             self._explorer_sfz()
+        elif choice == "Media":
+            self._insert_media_dialog(before)          # Phase 9 étape 21f1 (M1)
 
     def _explorer_dir(self, user_dir, app_sub=""):
         """Dossier de départ de l'Explorateur (Phase 8 étape 10f1, § 10a P8) :

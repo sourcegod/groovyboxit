@@ -36,14 +36,14 @@ def teardown(frame, dlg):
 
 def test_items_constant():
     # "Banque" (slot Banque, Phase 7 étape 17h1), puis "SFZ" (slot Synth
-    # SFZ, Phase 8 étape 7h1) ajoutés en fin de liste
-    assert ExplorerDialog.ITEMS == ["Projects", "Preset", "Kit", "Patch", "Sound", "Banque", "SFZ"]
-    print("  ITEMS == ['Projects', 'Preset', 'Kit', 'Patch', 'Sound', 'Banque', 'SFZ'] : OK")
+    # SFZ, Phase 8 étape 7h1), puis "Media" (Phase 9 étape 21f1) ajoutés en fin de liste
+    assert ExplorerDialog.ITEMS == ["Projects", "Preset", "Kit", "Patch", "Sound", "Banque", "SFZ", "Media"]
+    print("  ITEMS == ['Projects', 'Preset', 'Kit', 'Patch', 'Sound', 'Banque', 'SFZ', 'Media'] : OK")
 
 
 def test_items_count():
-    assert len(ExplorerDialog.ITEMS) == 7
-    print("  len(ITEMS) == 7 : OK")
+    assert len(ExplorerDialog.ITEMS) == 8
+    print("  len(ITEMS) == 8 : OK")
 
 
 # ---------------------------------------------------------------------------
@@ -59,9 +59,9 @@ def test_title():
 
 def test_listbox_count():
     frame, dlg = make_dlg()
-    assert dlg._listbox.GetCount() == 7
+    assert dlg._listbox.GetCount() == 8
     teardown(frame, dlg)
-    print("  listbox.GetCount() == 7 : OK")
+    print("  listbox.GetCount() == 8 : OK")
 
 
 def test_listbox_items_match_constant():

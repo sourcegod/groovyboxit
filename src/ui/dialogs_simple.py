@@ -955,9 +955,9 @@ class SavePatternDialog(wx.Dialog):
 
 class ExplorerDialog(wx.Dialog):
     """Choix du type de fichier à charger : Kit, Patch, Sound, Banque
-    (slot Banque, Phase 7 étape 17h1) ou SFZ (slot Synth SFZ, Phase 8 étape
-    7h1)."""
-    ITEMS = ["Projects", "Preset", "Kit", "Patch", "Sound", "Banque", "SFZ"]
+    (slot Banque, Phase 7 étape 17h1), SFZ (slot Synth SFZ, Phase 8 étape
+    7h1) ou Media (insérer un media audio ou MIDI, Phase 9 étape 21f1)."""
+    ITEMS = ["Projects", "Preset", "Kit", "Patch", "Sound", "Banque", "SFZ", "Media"]
 
     def __init__(self, parent):
         super().__init__(parent, title="Explorateur")

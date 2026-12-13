@@ -170,6 +170,8 @@ MENUS = [
         Item("À la f&in de la boucle", "Shift+Fin", windows=P),
     ]),
     ("Insertion", "I", [
+        # Phase 9 étape 21f1 (§ 21a1 M1) : en premier, sans raccourci
+        Item("Insérer un &media…", call="_insert_media_dialog", windows=P),
         Item("&Tempos…", "Alt+Shift+T", windows=PM),
         SEP,
         # éditeur MIDI (Phase 9 étape 3f1, § 3a E9)

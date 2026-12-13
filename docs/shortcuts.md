@@ -298,7 +298,34 @@ Ctrl+2           Passer en mode Keyboard
                  gardé tant qu'on reste sur le même slot
 Alt+X            Ouvrir l'explorateur (Projects, Preset, Kit, Patch, Sound, Banque :
                  fichier SF2/SF3 et emplacement 1 à 4 du slot courant ; SFZ :
-                 slot Synth SFZ, voir ci-dessous)
+                 slot Synth SFZ, voir ci-dessous ; Media : insérer un media,
+                 voir ci-dessous)
+
+  -- Insérer un media (Insertion > Insérer un media…, ou Alt+X puis Media) --
+                 Fichiers audio (WAV, FLAC, OGG, MP3, AIFF…) ou MIDI insérés à
+                 la position courante (lecture arrêtée d'abord) ; un seul
+                 Ctrl+Z annule tout. Le navigateur s'ouvre dans le dernier
+                 dossier de la session :
+  Entrée         Sur un dossier : l'ouvre ; sur un media : insertion sur la
+                 piste courante (media d'un autre type que la piste : sur de
+                 nouvelles pistes après elle)
+  Retour arrière Dossier parent
+  Shift+Espace   Sélectionner / désélectionner la ligne (dossier ou fichier,
+                 « * » devant) ; Ctrl+A : tout ; Ctrl+Shift+A : rien ; seuls
+                 les medias sélectionnés sont insérés (sinon celui du curseur)
+  Alt+I          Bouton Insérer : sur de nouvelles pistes après la piste
+                 courante (audio : une piste ; MIDI : une par piste du fichier)
+  Alt+U          Case « Un media par piste » : cochée, chaque media sur sa
+                 piste, tous à la position ; décochée, bout à bout sur une
+                 même piste (une chaîne par type)
+  Alt+T          Type de fichiers : Medias, Audio, MIDI, Tous les fichiers (*.*)
+                 Fichier audio : copié en WAV dans le dossier des fichiers
+                 audios du projet (Audios). Fichier MIDI : un dialogue résume
+                 le fichier, case « Insérer aussi le tempo du fichier » (sur
+                 la durée du media, puis le tempo d'origine) ; sur la piste
+                 courante, son canal, volume et pan du fichier ignorés. Le
+                 pattern s'allonge jusqu'à la fin du media. Refus : ligne
+                 Master, enregistrement, piste courante gelée, trop de pistes
 
   -- Slot Synth SFZ (Alt+X, élément SFZ) --
   Liste          Sources du dossier des instruments SFZ (clé sfz_dir de

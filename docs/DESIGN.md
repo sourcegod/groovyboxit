@@ -21752,3 +21752,47 @@ application, Undo, aide F1, SPECS) → 21g1 (tests) ; 21h1 (clôture).
   tests ajoutés pendant la passe : bout à bout sur une piste courante de
   l'autre type.
 - SPECS : arborescence, table des tests ; `check_specs_tests` à jour.
+
+### Avancement 21f1 (implémentation — appli)
+
+- Insertion > « Insérer un &media… » en premier élément (fenêtre principale
+  seule, sans raccourci) ; Explorateur (Alt+X) : élément « Media » en fin de
+  liste (M1).
+- Nouveau `ui/mw_media.py` (MediaInsertMixin) : navigateur
+  `MediaBrowserDialog` (titre « Insérer un media », bouton « &Insérer »,
+  case « &Un media par piste ») ouvert dans le dernier dossier de la
+  session, sinon celui du projet ; dossier, type de fichiers et case gardés
+  pour la session, même après Annuler. Entrée : piste courante ; bouton
+  Insérer : nouvelles pistes après la courante (M5, M6).
+- Nouveau `ui/dialogs_media.py` (MidiInsertDialog) : résumé de chaque
+  fichier (pistes, noires, tempo de départ, changements de tempo), case
+  « Insérer aussi le &tempo du fichier » (décochée la première fois, puis
+  dernier choix de la session), Ok par défaut, focus sur la case ; un seul
+  dialogue pour tous les fichiers MIDI choisis (M8).
+- Ordre : refus (ligne Master, enregistrement), lecture des fichiers (un
+  fichier illisible : rien n'est inséré, annoncé), dialogue MIDI, lecture
+  arrêtée (position gardée), plan ; refus piste courante gelée (si un media
+  y va) et nombre maximum de pistes ; projet sans nom : « Enregistrer
+  sous » d'abord quand il y a de l'audio (comme la première prise) ;
+  copies WAV (une copie ratée retire les précédentes) ; puis un seul
+  `_add_undo`, `apply_plan` sur le store et sur le pattern joué, pistes du
+  routeur insérées une à une avec canal, volume, pan.
+- Slot des nouvelles pistes MIDI : le slot Banque du Rack s'il existe
+  (comme l'import) ; sinon le slot de la piste courante (aucun slot créé :
+  à confirmer à l'essai).
+- Tempo inséré : appliqué par le player (tempo de départ et changements),
+  recopié dans le store ; affichage du BPM et éditeur MIDI rafraîchis.
+- Annonce : « Insertion de 'voix.wav' : piste 3, à 1:1:1 ; tempo du fichier
+  inséré ; pattern allongé à 4 mesures » (fin coupée, notes déplacées au pas,
+  signature du fichier ignorée, volume et pan ignorés s'il y a lieu) ;
+  plusieurs fichiers : « Insertion de 3 medias : pistes 4 à 6 ». Le focus
+  est rendu à son widget.
+- Aide F1 (docs/shortcuts.md), SPECS (arborescence, Explorateur, Phase 9).
+- Tests existants mis à jour : Explorateur à 8 éléments, un élément grisé
+  de plus dans l'éditeur MIDI et Songs. Tests de l'appli : 21g1.
+- Essai de l'utilisateur concluant. Écart corrigé à l'essai : par
+  l'Explorateur (Alt+X, Media), le widget du focus était relevé après la
+  fermeture de l'Explorateur — il n'y en avait plus, le focus revenait à
+  la grille ; il est relevé avant de l'ouvrir. MP3 lu sans l'avoir prévu
+  à l'essai : libsndfile ≥ 1.1.0 (1.2.2 ici) ; à signaler dans la doc et
+  les filtres (avenant 21f2).
