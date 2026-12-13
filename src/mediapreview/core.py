@@ -7,7 +7,10 @@
     render(n) / mix_into(mix) : float32 (n, 2) à la fréquence de sortie
     (rééchantillonnage linéaire). render est appelé par la sortie du paquet
     (output.SoundDeviceOutput) ou par un hôte qui mixe lui-même (l'appli :
-    son Mixer). MIDI : étape 22d1.
+    son Mixer). Fichiers MIDI (22d1) : midi_source.MidiSource joué par un
+    FluidSynth du paquet (fluidsynth.Synth, soundfont chargée une fois) ;
+    libfluidsynth ou soundfont absente : « pré-écoute MIDI indisponible »,
+    l'audio marche toujours.
 
     Les commandes (load, play, pause, seek…) viennent du fil de l'interface ;
     render, du callback audio : il ne lit que la réserve du flux.
@@ -21,7 +24,11 @@ import threading
 
 import numpy as np
 
+from .fluidsynth import FluidSynthUnavailable, Synth
+from .midi_source import MidiSource
 from .stream import AudioStream
+
+MIDI_EXTENSIONS = (".mid", ".midi")
 
 STOPPED, PLAYING, PAUSED = "stopped", "playing", "paused"
 SEEK_STEP = 5.0                       # secondes de Droite / Gauche (§ 22a1 P4)
@@ -42,9 +49,15 @@ class Preview:
     fin atteinte sans boucle, remis à False par l'hôte ou à la commande
     suivante)."""
 
-    def __init__(self, samplerate=44100, reader=None):
+    def __init__(self, samplerate=44100, reader=None, soundfont=None,
+                 synth_factory=Synth):
+        """soundfont : fichier .sf2 / .sf3 des fichiers MIDI (None : MIDI
+        indisponible) ; synth_factory : remplacé en test."""
         self.samplerate = int(samplerate)
         self._reader = reader
+        self.soundfont = soundfont
+        self._synth_factory = synth_factory
+        self._synth = None
         self._stream = None
         self._lock = threading.Lock()          # échange du flux (très court)
         self.state = STOPPED
@@ -65,14 +78,25 @@ class Preview:
         s'ouvre pas (error : la raison) ; le media précédent est alors
         gardé."""
         try:
-            stream = AudioStream(path, loop=self.loop, reader=self._reader)
-        except Exception as e:                 # soundfile, disque
+            if os.path.splitext(path)[1].lower() in MIDI_EXTENSIONS:
+                stream = MidiSource(path, self._get_synth(), loop=self.loop)
+            else:
+                stream = AudioStream(path, loop=self.loop, reader=self._reader)
+        except FluidSynthUnavailable as e:
+            self.error = f"pré-écoute MIDI indisponible ({e})"
+            return False
+        except Exception as e:                 # soundfile, mido, disque
             self.error = str(e)
             return False
         with self._lock:
             old, self._stream = self._stream, stream
             self.state = STOPPED
             self._reset_phase()
+            prepare = getattr(stream, "prepare", None)
+            if prepare is not None:
+                prepare()
+            elif self._synth is not None:
+                self._synth.sounds_off()           # un MIDI qui jouait se tait
         if old is not None:
             old.close()
         self.path, self.name = path, os.path.basename(path)
@@ -80,16 +104,35 @@ class Preview:
         self.ended = False
         return True
 
+    def _get_synth(self):
+        """Synthé du paquet, créé au premier fichier MIDI (soundfont chargée
+        une fois, hors du fil audio) ; recréé si la soundfont change."""
+        if self._synth is not None and self._synth.soundfont != self.soundfont:
+            with self._lock:
+                if isinstance(self._stream, MidiSource):
+                    self._stream, self.state = None, STOPPED
+                old, self._synth = self._synth, None
+            old.close()
+        if self._synth is None:
+            self._synth = self._synth_factory(self.soundfont, self.samplerate)
+        return self._synth
+
     def unload(self):
         with self._lock:
             old, self._stream = self._stream, None
             self.state = STOPPED
+            if self._synth is not None:
+                self._synth.sounds_off()
         if old is not None:
             old.close()
         self.path, self.name = None, ""
 
     def close(self):
+        """Media déchargé et synthé libéré."""
         self.unload()
+        if self._synth is not None:
+            self._synth.close()
+            self._synth = None
 
     @property
     def loaded(self):

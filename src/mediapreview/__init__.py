@@ -22,14 +22,21 @@
         out.stop(); p.close()
     Avec un hôte qui mixe lui-même : brancher p.mix_into(mix) dans son
     callback, sans SoundDeviceOutput.
+    Fichiers MIDI (étape 22d1) : Preview(soundfont="…/FluidR3_GM.sf2") ;
+    joués par un FluidSynth du paquet (libfluidsynth 2 ou 3, ctypes), comme
+    VLC ; find_soundfont() cherche une soundfont GM du système.
     Démonstration : python3 -m mediapreview fichier [--device n] [--loop]
+    [--soundfont f.sf2]
 
-    Dépendances : numpy, soundfile (libsndfile ; MP3 : 1.1.0 et plus),
-    sounddevice (sortie seule).
+    Dépendances : numpy, soundfile (libsndfile ; MP3 : 1.1.0 et plus), mido
+    et libfluidsynth (MIDI seul), sounddevice (sortie seule).
 """
-from .core import PAUSED, PLAYING, SEEK_STEP, STOPPED, Preview, format_time
+from .core import MIDI_EXTENSIONS, PAUSED, PLAYING, SEEK_STEP, STOPPED, Preview, format_time
+from .fluidsynth import FluidSynthUnavailable, find_soundfont
+from .midi_source import MidiFileError, MidiSource
 from .output import SoundDeviceOutput
 from .stream import AudioStream, StreamReader, default_reader
 
 __all__ = ["Preview", "SoundDeviceOutput", "AudioStream", "StreamReader", "default_reader",
-           "format_time", "PLAYING", "PAUSED", "STOPPED", "SEEK_STEP"]
+           "MidiSource", "MidiFileError", "FluidSynthUnavailable", "find_soundfont",
+           "format_time", "PLAYING", "PAUSED", "STOPPED", "SEEK_STEP", "MIDI_EXTENSIONS"]

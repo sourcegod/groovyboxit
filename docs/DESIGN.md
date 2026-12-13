@@ -22136,3 +22136,42 @@ l'ouverture. Rien de visible (les fenêtres serviront aux clips de l'appli,
   garantie par les appelants (2), mono déjà recopié par numpy, recul déjà
   borné par seek, phase toujours nulle à fréquence égale, état déjà
   vérifié par _render_into, une image lue de plus sans effet.
+
+### Avancement 22d1 (implémentation — MIDI dans mediapreview)
+
+- `fluidsynth.py` : liaison ctypes minimale (libfluidsynth 3, 2), propre
+  au paquet (pas celle de l'appli) ; `Synth(soundfont, samplerate, gain
+  0.8)` sans pilote audio, `render_into` par `fluid_synth_write_float`
+  (stéréo entrelacée), messages de canal, `sounds_off`, `reset`
+  (`fluid_synth_system_reset`) ; `find_soundfont()` : soundfont GM du
+  système (`/usr/share/sounds/sf2/FluidR3_GM.sf2`…) ;
+  `FluidSynthUnavailable`.
+- `midi_source.py` : `MidiSource`, même interface qu'`AudioStream` ;
+  événements datés en images par mido (carte de tempo du fichier) ; le son
+  est fabriqué bloc par bloc, chaque événement joué à son image exacte ;
+  saut : voix coupées, remise à zéro, état des canaux rejoué (contrôleurs
+  dont banque, programmes, pitch bend, pression) — notes en cours au point
+  d'arrivée non relancées ; fin : une seconde de queue après le fichier ;
+  boucle sans queue ; fichier vide jamais en boucle sans fin ; type 2
+  refusé ; `MidiFileError`.
+- `Preview(soundfont=…)` : `.mid` / `.midi` joués par `MidiSource` ; un
+  seul synthé créé au premier MIDI (soundfont chargée une fois, recréé si
+  la soundfont change) ; les commandes au synthé passent sous le verrou de
+  Preview (jamais pendant un rendu) ; libfluidsynth ou soundfont absente :
+  « pré-écoute MIDI indisponible (aucune soundfont) », l'audio marche
+  toujours.
+- Démonstration : `--soundfont f.sf2`, sinon `find_soundfont()`.
+- Essai de l'utilisateur : volume « très bas » à 0.4 → gain 0.8 (+6 dB) ;
+  prompt « -> » avant chaque commande de la démonstration (affiché si
+  l'entrée est un terminal).
+- Essai de l'utilisateur concluant (son immédiat, sauts sans note
+  bloquée, fin et queue, boucle, deux soundfonts, soundfont absente,
+  prompt, volume « assez fort » à 0.8).
+- Demande à l'essai, ajoutée au plan (§ 22a1 P4) : un champ Volume de la
+  pré-écoute, en liste (comme les champs numériques en listes à venir),
+  dans le navigateur ; `Preview` aura un volume réglable (gain appliqué
+  dans render, rampe courte) ; à faire en 22f1.
+- Vérifié hors ligne : Minueto_02 chargé en 0,09 s, 5 s rendues en 0,03 s,
+  saut à 30 s, programme rejoué après un saut, fin après la queue, boucle,
+  audio après MIDI, refus (sans soundfont, soundfont absente, fichier
+  illisible). Tests : 22e1.

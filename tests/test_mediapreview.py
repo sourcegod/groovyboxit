@@ -133,7 +133,8 @@ def _imports(name):
 
 def test_package_imports_nothing_from_the_app_nor_wx():
     allowed = {"numpy", "soundfile", "sounddevice", "threading", "os", "math", "sys",
-               "argparse", "mediapreview", ""}
+               "argparse", "mediapreview", "",
+               "ctypes", "mido"}                     # MIDI : FluidSynth, fichiers (22d1)
     for name in sorted(os.listdir(PKG)):
         if name.endswith(".py"):
             for root, level in _imports(name):
