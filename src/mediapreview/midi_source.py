@@ -39,7 +39,7 @@ def read_events(path, samplerate):
     try:
         mid = mido.MidiFile(path)
     except Exception as e:                       # mido, disque
-        raise MidiFileError(f"fichier MIDI illisible : {e or e.__class__.__name__}") from e
+        raise MidiFileError(f"fichier MIDI illisible : {str(e) or e.__class__.__name__}") from e
     if mid.type == 2:
         raise MidiFileError("fichier MIDI de type 2 non pris en charge")
     events, t = [], 0.0
@@ -109,6 +109,9 @@ class MidiSource:
                 self._restart()
             end_here = self.frames if looping else self.frames + self._tail
             stop = min(self._pos + (n - done), end_here)
+            if stop <= self._pos:                    # rien à rendre : jamais de boucle sans fin
+                out[done:n] = 0.0                    # dans le fil audio (22d2)
+                break
             # événements dus avant stop : rendre jusqu'à chacun, puis le jouer
             while self._next < len(self._events) and self._events[self._next][0] < stop:
                 at = self._events[self._next][0]
@@ -124,9 +127,6 @@ class MidiSource:
                 self._synth.render_into(out[done:done + k])
                 done += k
                 self._pos = stop
-            if not looping and self._pos >= self.frames + self._tail:
-                out[done:n] = 0.0
-                break
         return out, done
 
     def seek(self, frame):

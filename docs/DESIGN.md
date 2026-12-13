@@ -22175,3 +22175,14 @@ l'ouverture. Rien de visible (les fenêtres serviront aux clips de l'appli,
   saut à 30 s, programme rejoué après un saut, fin après la queue, boucle,
   audio après MIDI, refus (sans soundfont, soundfont absente, fichier
   illisible). Tests : 22e1.
+
+### Avenant 22d2 (correctif — MidiSource, trouvé par les tests de 22e1)
+
+- `MidiSource.read` : un tour qui ne peut plus avancer (rien à rendre
+  avant la fin) rend la main, le reste du bloc en silence. Avant, une
+  erreur de boucle (fichier vide bouclé, reprise manquée) aurait fait
+  tourner le fil audio sans fin ; le contrôle de fin en bas de boucle,
+  devenu inutile, est retiré.
+- Fichier MIDI illisible sans texte d'erreur : « fichier MIDI illisible :
+  OSError » au lieu d'un message vide.
+- Rien de visible à l'essai.
