@@ -22117,3 +22117,12 @@ soundfont, préférences, Ok, F1, SPECS) → 22k1 tests → 22l1 clôture.
   kHz à 10⁻⁸ de l'interpolation de référence. Tests : 22c1.
 - Essai de l'utilisateur concluant (WAV long sans attente, sauts, MP3 /
   FLAC / OGG, boucle sans trou, fin, sortie à 48 kHz).
+
+### Avenant 22b2 (correctif — fenêtre vide)
+
+Trouvé par les tests de 22c1 : une fenêtre de longueur nulle ou négative
+(`AudioStream(length=0)`) lisait tout le fichier, « 0 image » étant pris
+pour « durée inconnue » ; une fenêtre vide est maintenant finie dès
+l'ouverture. Rien de visible (les fenêtres serviront aux clips de l'appli,
+§ 22a1 P3).
+

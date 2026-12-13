@@ -165,6 +165,8 @@ class AudioStream:
             self._head = self._stereo(f.read(n, dtype="float32", always_2d=True))
             self._head_pos = 0
             self._file_pos = len(self._head)
+        if self.frames == 0 and (total or length is not None):
+            self._eof = True                       # fenêtre vide (0 = durée inconnue sinon)
         with self._file_lock:
             self._fill_locked(self._cap // 2)      # amorce : pas de silence au départ
         self._reader = reader or default_reader()
