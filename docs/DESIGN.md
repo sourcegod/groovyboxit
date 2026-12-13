@@ -21839,3 +21839,13 @@ Trouvés par les tests de 21g1 :
   du routeur au flush) ;
 - « 1 événements perdus » : accord au singulier.
 - Essai de l'utilisateur concluant (piste Kit : canal 10 ; canal choisi : gardé).
+
+### Avancement 21g1 (tests de 21f1, 21f2, 21f3)
+
+- Nouveau `tests/test_media_insert_window.py` (54 tests, vraie fenêtre,
+  navigateur et dialogue MIDI factices) ; `test_mediabrowser.py` : + 5
+  tests des formats (63).
+- Mutations : 51 ; 50 tuées (5 survivantes du premier passage tuées par
+  des tests ajoutés : Entrée par le navigateur, volume d'entête différent
+  du défaut, un seul changement de tempo, Ok par défaut) ; 1 équivalente
+  (tempo recopié dans le store : apply_plan l'y a déjà posé).

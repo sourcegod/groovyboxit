@@ -275,6 +275,57 @@ def test_filters_with_one_kind_and_unknown_kind(make):
                                          "Tous les fichiers (*.*)"]
 
 
+# Formats audio du filtre (Phase 9 étape 21f2)
+
+def test_audio_formats_constant_alphabetical_and_known():
+    labels = [label for label, _e in listing.AUDIO_FORMATS]
+    assert labels == sorted(labels) == ["AIFF", "FLAC", "MP3", "OGG", "WAV"]
+    for _label, exts in listing.AUDIO_FORMATS:
+        assert all(e in listing.AUDIO_EXTENSIONS for e in exts)
+    assert ".au" in listing.AUDIO_EXTENSIONS and ".caf" in listing.AUDIO_EXTENSIONS
+    assert not any(e in (".au", ".caf") for _l, ex in listing.AUDIO_FORMATS for e in ex)
+
+
+def test_without_removes_extensions_and_empty_formats():
+    kinds, formats = listing.without(listing.DEFAULT_KINDS, listing.AUDIO_FORMATS, (".MP3",))
+    assert ".mp3" not in kinds and ".wav" in kinds and ".mid" in kinds
+    assert [label for label, _e in formats] == ["AIFF", "FLAC", "OGG", "WAV"]
+    assert ".mp3" in listing.DEFAULT_KINDS                       # rien changé en place
+    kinds, formats = listing.without({".wav": "audio"}, (("WAV", (".wav", ".wave")),), [".wave"])
+    assert kinds == {".wav": "audio"} and formats == (("WAV", (".wav",)),)
+
+
+def test_formats_given_are_sorted_and_only_known_extensions(make):
+    dlg = make(kinds={".wav": "audio", ".mp3": "audio", ".mid": "midi"},
+               formats=(("WAV", (".wav", ".wave")), ("MP3", (".mp3",)), ("Opus", (".opus",))))
+    assert dlg._filter.GetStrings() == ["Medias (Audio, MIDI)", "Audio", "MP3 (*.mp3)",
+                                        "WAV (*.wav)", "MIDI", "Tous les fichiers (*.*)"]
+
+
+def test_format_covering_its_whole_type_not_repeated(make):
+    dlg = make(kinds={".wav": "audio", ".mid": "midi"}, formats=(("WAV", (".wav",)),))
+    assert dlg._filter.GetStrings() == ["Medias (Audio, MIDI)", "Audio", "MIDI",
+                                        "Tous les fichiers (*.*)"]
+    dlg2 = make(formats=())
+    assert dlg2._filter.GetStrings() == ["Medias (Audio, MIDI)", "Audio", "MIDI",
+                                         "Tous les fichiers (*.*)"]
+
+
+def test_format_filter_shows_only_its_files(make, tmp_path):
+    folder = tmp_path / "formats"
+    folder.mkdir()
+    for name in ("a.mp3", "b.MP3", "c.wav", "d.flac", "e.mid"):
+        (folder / name).write_bytes(b"")
+    dlg = make(start=str(folder))
+    labels = dlg._filter.GetStrings()
+    dlg.set_filter(labels.index("MP3 (*.mp3)"))
+    assert dlg.lines() == ["  a.mp3", "  b.MP3"]
+    dlg.set_filter(labels.index("FLAC (*.flac)"))
+    assert dlg.lines() == ["  d.flac"]
+    dlg.set_filter(labels.index("Audio"))
+    assert dlg.lines() == ["  a.mp3", "  b.MP3", "  c.wav", "  d.flac"]
+
+
 def test_filter_index_given_and_bounded(make):
     assert make(filter_index=MIDI_F).lines() == ROOT_LINES[:3] + ["  b.MID"]
     assert make(filter_index=99).get_filter() == ALL_F
