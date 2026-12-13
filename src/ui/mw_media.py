@@ -189,7 +189,7 @@ class MediaInsertMixin:
         cur = p._cur_track
         live._bpm = p.bpm                             # tempo de départ du player
         kind = self._router._track_kinds[cur]
-        channel = live._track_channels[cur]
+        channel = self._router._track_channels[cur]    # 21f3 : celui du pattern joué est périmé
 
         def plan_for(files):
             media = [m.media(files.get(m.path, "")) if m.kind == media_insert.AUDIO else m
@@ -305,9 +305,10 @@ class MediaInsertMixin:
         if plan.lengthened:
             details.append(f"pattern allongé à {plan.num_bars} mesures")
         if plan.cut:
+            lost = plan.lost_events                    # accord : 21f3
             details.append(f"fin coupée à {plan.num_bars} mesures"
-                           + (f", {plan.lost_events} événements perdus" if plan.lost_events
-                              else ""))
+                           + (f", {lost} événement{'s' if lost > 1 else ''} "
+                              f"perdu{'s' if lost > 1 else ''}" if lost else ""))
         if plan.moved_notes:
             n = plan.moved_notes
             details.append(f"{n} note{'s' if n > 1 else ''} déplacée{'s' if n > 1 else ''} au pas")

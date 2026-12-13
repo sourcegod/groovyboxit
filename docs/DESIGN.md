@@ -21828,3 +21828,14 @@ Demandé à l'essai de 21f1 : le MP3 est lu par libsndfile depuis la 1.1.0
   test et test_isolated_projects ont maintenant leurs propres préférences.
 - Essai de l'utilisateur concluant (formats triés par ordre alphabétique
   à sa demande).
+
+### Avenant 21f3 (correctif — canal de la piste courante, accord)
+
+Trouvés par les tests de 21g1 :
+- le canal d'un fichier MIDI inséré sur la piste courante était lu dans
+  le pattern joué, dont les listes par piste ne suivent pas les
+  changements du routeur (canal choisi, kit → canal 10) : il est pris au
+  routeur, comme le type de la piste et les slots (le store est recopié
+  du routeur au flush) ;
+- « 1 événements perdus » : accord au singulier.
+- Essai de l'utilisateur concluant (piste Kit : canal 10 ; canal choisi : gardé).
