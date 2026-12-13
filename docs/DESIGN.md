@@ -21898,3 +21898,193 @@ essais), 21f2 (deux essais), 21f3 : concluants.
   raccourcis lire / arrêter / avancer / reculer) ;
 - ffmpeg en option : tous les formats, vidéos comprises (audio
   extrait), proposés dans le filtre.
+
+## Phase 9 étape 22a1 — Pré-écoute et commandes de fichiers du navigateur (plan)
+
+Suite de l'étape 21 (tag `Phase_9_Etape_21_Inserer_Media_Partiel`) : le
+navigateur de medias (paquet `src/mediabrowser/`) gagne la pré-écoute
+(nouveau paquet autonome `src/mediapreview/`, utilisable sans l'appli,
+comme menukeys) et les commandes de fichiers. Choix de l'utilisateur
+(2026-12-13) : MIDI joué par un FluidSynth embarqué dans le paquet (comme
+VLC) ; presse-papier du système ; question quand un nom existe déjà ;
+boutons Ok + Insérer + Annuler dans l'appli ; lecture en streaming (flux
+continu), réutilisable plus tard par toute l'appli ; plus tard, bouton
+« Sortie Matériel » comme dans Reaper.
+
+### Décisions
+
+**P1 — Paquet autonome `src/mediapreview/`.** N'importe rien de
+GroovyboxIt ni de wx ; orienté C/C++ (interface sans Python particulier :
+chaînes, nombres, tableaux float32 (images, 2)).
+- `stream.py` : `AudioStream` — lecteur en streaming d'un fichier audio
+  (P2), sans transport ni sortie : la brique réutilisable (P3) ;
+- `core.py` : `Preview` — un media chargé, transport (lecture, pause,
+  arrêt, position, saut, boucle), `render(n)` → tableau float32 (n, 2) :
+  le même appel sert la sortie du paquet et un hôte qui mixe lui-même ;
+- `midi_source.py` : le fichier lu par mido en événements datés en
+  secondes (carte de tempo du fichier) ; saut = toutes les notes coupées
+  puis état des canaux rejoué (programme, banque, CC, pitch bend) jusqu'à
+  la position (« chase ») ; jeu par `fluidsynth.py` ;
+- `fluidsynth.py` : liaison ctypes minimale de libfluidsynth (synthé sans
+  pilote audio : `fluid_synth_write_float` dans `render`) et une
+  soundfont donnée ; libfluidsynth ou soundfont absente : « pré-écoute
+  MIDI indisponible (…) » annoncé, l'audio marche toujours ;
+- `output.py` : `SoundDeviceOutput(device=None)` — seul module qui ouvre
+  un flux sur la carte (sounddevice), pour l'usage sans hôte ; le
+  périphérique est un paramètre dès maintenant (P13) ; un hôte branche
+  `render` dans son propre mixage (l'appli : `Mixer.add_render_source`,
+  pas de second flux sur la carte) ;
+- `__main__.py` : démonstration `python3 -m mediapreview fichier
+  [--soundfont f.sf2] [--device n]` en terminal (Entrée : pause, q :
+  quitter).
+
+**P2 — Lecture en streaming (flux continu, demande de l'utilisateur).**
+Le media n'est jamais chargé entier en mémoire :
+- audio (`AudioStream`) : un fil de lecture lit le fichier par petits
+  blocs (soundfile) dans une réserve circulaire d'environ 1 s ; le
+  callback audio ne lit que cette réserve, jamais le disque (un disque
+  lent ne fait pas craquer le son ; réserve vide : silence, « lecture
+  saccadée » annoncé une fois) ; un saut vide la réserve et reprend la
+  lecture du fichier à la position (`seek`), sans rien relire depuis le
+  début ; la boucle relit depuis le début sans attendre la fin de la
+  réserve ; ouverture et durée lues dans l'entête seul ; tous les formats
+  lus par libsndfile (MP3 : 1.1.0 et plus), mono → stéréo,
+  rééchantillonnage linéaire vers la fréquence de sortie ;
+- fichier où l'on ne peut pas se placer, ou durée inconnue (rare :
+  certains MP3 ou OGG mal formés) : joué depuis le début, sauts refusés
+  (bip, « saut impossible dans ce fichier ») ;
+- MIDI : le fichier (petit) est lu d'un coup en événements ; le son est
+  fabriqué par FluidSynth au fil de l'écoute, bloc par bloc, jamais
+  calculé d'avance ; seule la soundfont est chargée en mémoire par
+  FluidSynth (une fois, gardée tant que le paquet sert ; chargement hors
+  du fil audio, « Chargement… » annoncé).
+
+**P3 — Réutilisation par l'appli (chantier futur, demande de
+l'utilisateur).** Le streaming deviendra le mode de lecture par défaut de
+l'appli, pour ne plus charger en entier les WAV d'un synthé ou d'un kit,
+ni les fichiers des pistes audio. `AudioStream` est donc écrit pour
+servir hors de la pré-écoute :
+- plusieurs flux à la fois, un seul fil de lecture pour tous (pas un fil
+  par fichier) ;
+- début gardé en mémoire en option (`head=` : les premières ms du
+  fichier, comme les samplers qui lisent sur disque) : une note démarre
+  sans attendre le disque, le reste suit en streaming ;
+- lecture d'une fenêtre du fichier (début, longueur : les clips des
+  pistes audio) et position en images ;
+- aucune dépendance à `Preview` ni au transport ; interface simple pour
+  une réécriture C/C++ avec le reste du moteur audio.
+Ce chantier futur branchera `AudioStream` dans le sampler, les synthés et
+les clips des pistes audio (`src/audio/`) ; ce plan n'en change rien.
+
+**P4 — Transport dans le navigateur** (liste des fichiers, touches prises
+par son EVT_CHAR_HOOK ; sans effet : bip) :
+- Espace : Lecture / Pause du media au curseur (un autre media au
+  curseur que celui chargé : il est chargé et joué depuis le début) ;
+- Ctrl+P : Lecture / Arrêt (l'arrêt ramène au début) ;
+- Ctrl+Espace : lecture depuis le début ;
+- Droite / Gauche : avancer / reculer de 5 s (bornés ; bip au bout) ;
+- < / > : media précédent / suivant parmi les sélectionnés (sans
+  sélection : parmi les medias de la liste) ; le curseur le suit, il est
+  joué ;
+- Ctrl+B : case « Lecture &automatique » — un media atteint par le
+  curseur est joué (après 300 ms sans autre mouvement, pour ne pas jouer
+  chaque ligne survolée) ;
+- Ctrl+L : case « &Boucler » — le media reprend au début sans fin.
+Les deux cases sont gardées dans les préférences (P10). La lecture
+s'arrête en changeant de dossier, en fermant le dialogue, et avant toute
+commande de fichiers qui touche le media joué. Fin du media sans boucle :
+arrêt, position au début, « Fin » annoncé. Une ligne d'état sous la liste
+(« Lecture : voix.wav, 0:05 / 3:20 ») ; Orca ne lisant pas les changements
+de texte, l'annonce passe aussi par le `status` de l'hôte (SpeechAccess
+plus tard).
+
+**P5 — Sélection** : inchangée (étape 21) — Shift+Espace, Ctrl+A,
+Ctrl+Shift+A, sur dossiers et fichiers.
+
+**P6 — Presse-papier du système.** Ctrl+C / Ctrl+X : la sélection (sinon
+la ligne du curseur, dossiers compris) mise au presse-papier du système,
+aux formats de Caja / Nautilus (`x-special/gnome-copied-files` : « copy »
+ou « cut » puis les URI ; `text/uri-list`) : copier dans le gestionnaire
+de fichiers et coller dans le navigateur, et l'inverse. Ctrl+V : colle
+dans le dossier courant (couper → déplacer ; presse-papier vidé après un
+déplacement, comme Caja). Refus annoncés : coller un dossier dans lui-même
+ou dans un de ses sous-dossiers, presse-papier sans fichier. Annonce
+« 3 éléments copiés » / « collés », la ligne collée sous le curseur.
+
+**P7 — Nom déjà pris** (coller, déplacer) : boîte « 'voix.wav' existe
+déjà dans <dossier> » : Remplacer, Garder les deux (copie numérotée
+`voix_2.wav`), Ignorer, et case « Pour tous les suivants ». Coller dans
+son propre dossier : Garder les deux d'office, comme Caja. Un dossier qui
+existe : Remplacer = fusion (ses fichiers un à un, même question).
+
+**P8 — Suppression.** Suppr : la sélection (sinon la ligne du curseur)
+mise à la corbeille, après confirmation « Mettre 'voix.wav' à la
+corbeille ? » / « Mettre 3 éléments à la corbeille ? » (Oui par défaut) ;
+corbeille par Gio (`Gio.File.trash`) s'il est là, sinon par la règle
+freedesktop écrite dans le paquet (`files/` + `info/*.trashinfo` de
+`~/.local/share/Trash`) ; corbeille impossible (autre disque…) : annoncé,
+« Ctrl+Suppr pour supprimer définitivement ». Ctrl+Suppr : suppression
+définitive, confirmation « Supprimer définitivement … ? Impossible à
+annuler » (Non par défaut). Le curseur va à la ligne suivante.
+
+**P9 — Renommer (F2).** Boîte « Renommer 'voix.wav' » : champ avec le
+nom, le nom sans l'extension sélectionné ; refus annoncés : nom vide,
+« / », nom déjà pris (pas de remplacement par F2) ; inchangé : rien ; la
+ligne renommée reste sous le curseur.
+
+**P10 — Boutons et préférences.** Navigateur seul (démonstration) : Ok /
+Annuler ; dans l'appli : Ok + Insérer + Annuler — Ok fait comme Entrée
+(dossier au curseur : ouvert ; media : piste courante), Insérer garde les
+nouvelles pistes. Les cases Lecture automatique et Boucler sont des
+options du dialogue (valeur donnée, valeur lue) : l'hôte les garde —
+l'appli dans `preferences.json` (`media_autoplay`, `media_loop`), la
+démonstration dans `~/.config/mediabrowser/settings.json`.
+
+**P11 — Commandes de fichiers sans wx** : `mediabrowser/fileops.py`
+(copier, déplacer, corbeille, supprimer, renommer, nom numéroté, refus) ;
+la question de P7 passe par un rappel donné par le dialogue ; copie par
+blocs ; une erreur arrête l'opération, ce qui est fait reste et est
+annoncé (« 2 sur 5 copiés : disque plein »). Pas d'Undo des commandes de
+fichiers (la corbeille rend Suppr réparable) ; elles ne touchent pas
+l'Undo du projet.
+
+**P12 — Autonomie.** `mediabrowser` n'importe pas `mediapreview` : le
+dialogue reçoit un objet de pré-écoute (`previewer=` ; None : pas de
+transport, touches de P4 : bip) ; la démonstration de mediabrowser les
+assemble ; l'appli aussi.
+
+**P13 — Sortie Matériel (plus tard, demande de l'utilisateur).** Un
+bouton « Sortie Matériel » comme dans Reaper choisira la sortie audio de
+la pré-écoute (périphérique et canaux). Préparé dès 22b1 : la sortie du
+paquet prend un périphérique ; dans l'appli, la pré-écoute passe d'abord
+par le Mixer (sortie de l'appli) ; une sortie à part ouvrira alors un
+second flux sur le périphérique choisi. Plan à part, après l'étape 22.
+
+**P14 — Appli.** Insérer un media / Explorateur Media : pré-écoute par
+`mediapreview` branché sur le Mixer de l'appli (`add_render_source`,
+retiré à la fermeture), soundfont `gm_soundfont` des préférences ; la
+lecture du pattern est arrêtée à l'ouverture ; aide F1, SPECS.
+
+### Étapes
+
+22b1 paquet mediapreview, audio en streaming (AudioStream et son fil de
+lecture, Preview, sortie, démo) → 22c1 tests → 22d1 MIDI (FluidSynth
+ctypes, séquenceur, saut et chase) → 22e1 tests → 22f1 transport dans
+mediabrowser (touches, cases, ligne d'état, Ok, démonstration assemblée)
+→ 22g1 tests → 22h1 commandes de fichiers (fileops, presse-papier
+système, corbeille, nom déjà pris, F2) → 22i1 tests → 22j1 appli (Mixer,
+soundfont, préférences, Ok, F1, SPECS) → 22k1 tests → 22l1 clôture.
+
+### Risques
+
+- Espace, Gauche, Droite sur la liste GTK : à vérifier par de vraies
+  touches (étape 21 : Entrée n'arrive que par EVT_LISTBOX_DCLICK).
+- Formats du presse-papier : Caja et Nautilus récents peuvent différer ;
+  vérifier l'échange dans les deux sens à l'essai.
+- libfluidsynth 2 et 3 (signatures ctypes) ; soundfont lourde : chargement
+  hors du fil audio.
+- Saut dans les MP3 : précis seulement si libsndfile a l'index du
+  fichier ; à vérifier sur de vrais fichiers.
+- Streaming dans le callback : jamais de verrou tenu longtemps ni
+  d'allocation dans le fil audio (réserve préallouée) ; tests du fil de
+  lecture avec un faux disque lent.
