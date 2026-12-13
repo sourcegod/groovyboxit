@@ -22088,3 +22088,32 @@ soundfont, préférences, Ok, F1, SPECS) → 22k1 tests → 22l1 clôture.
 - Streaming dans le callback : jamais de verrou tenu longtemps ni
   d'allocation dans le fil audio (réserve préallouée) ; tests du fil de
   lecture avec un faux disque lent.
+
+### Avancement 22b1 (implémentation — paquet mediapreview, audio)
+
+- `src/mediapreview/stream.py` : `AudioStream` (fenêtre start / length,
+  loop, head_ms, réserve préallouée de 1 s, blocs de 4096 images,
+  amorce de la demi-réserve à l'ouverture et après un saut : pas de
+  silence au départ ; `read(n, out)` sans disque ; `seek` réamorce tout de
+  suite ; `rewind` sûr dans le callback avec head ; fin de fichier
+  apprise quand la durée de l'entête manque) ; `StreamReader` : un fil
+  pour tous les flux, réveillé quand une réserve se vide de moitié ;
+  `default_reader()`.
+- `core.py` : `Preview` (load, play, pause, toggle — Espace —,
+  toggle_stop — Ctrl+P —, stop, play_from_start — Ctrl+Espace —, forward
+  / back de 5 s — False au bout, pour le bip de l'hôte ; en boucle,
+  avancer au-delà de la fin repart du début —, seek, set_loop, duration,
+  position, status_text « Lecture : voix.wav, 0:05 / 3:20 », ended après
+  la fin sans boucle, play() suivant reprend au début) ; `render(n)` et
+  `mix_into(mix)` ; rééchantillonnage linéaire exact entre blocs (images
+  non dépassées gardées d'un bloc à l'autre — défaut trouvé à l'essai
+  hors ligne : seule la dernière était gardée).
+- `output.py` : `SoundDeviceOutput(render, samplerate, device)`.
+- Démonstration `python3 -m mediapreview fichier [--device n] [--loop]
+  [--samplerate n]` : Entrée = Lecture / Pause, s = Arrêt, d = début,
+  + / - = 5 s (ajoutés pour essayer les sauts), l = boucle, q = quitter.
+- Vérifié hors ligne : sortie identique au fichier (44,1 kHz), saut exact,
+  boucle sans trou, MP3 mono en stéréo, fenêtre et head, 48 / 22,05 / 96
+  kHz à 10⁻⁸ de l'interpolation de référence. Tests : 22c1.
+- Essai de l'utilisateur concluant (WAV long sans attente, sauts, MP3 /
+  FLAC / OGG, boucle sans trou, fin, sortie à 48 kHz).

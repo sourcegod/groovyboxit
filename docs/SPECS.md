@@ -107,6 +107,12 @@ groovyboxit/
 │   │   ├── dialog.py     # MediaBrowserDialog : Entrée / Retour arrière, Shift+Espace / Ctrl+A / Ctrl+Shift+A, Type de fichiers, bouton d'action, case ; filtre par format audio (MP3 si libsndfile le lit, 21f2)
 │   │   ├── gtk_cursor.py # Curseur clavier d'une ListBox GTK (copie autonome de ui/gtk_listbox)
 │   │   └── listing.py    # Contenu d'un dossier sans wx (portable C/C++) : dossiers puis medias, tri naturel, Tous les fichiers ; AUDIO_FORMATS, without (21f2)
+│   ├── mediapreview/     # Paquet AUTONOME (numpy, soundfile, sounddevice ; sans wx ni import de l'appli, orienté C/C++) : pré-écoute de medias en streaming (Phase 9 étape 22b1)
+│   │   ├── __init__.py   # Preview, SoundDeviceOutput, AudioStream, StreamReader exportés
+│   │   ├── __main__.py   # python3 -m mediapreview fichier [--device n] [--loop] : démonstration en terminal
+│   │   ├── core.py       # Preview : transport (lecture, pause, arrêt, saut ±5 s, boucle), render / mix_into, rééchantillonnage linéaire
+│   │   ├── output.py     # SoundDeviceOutput : seule sortie qui ouvre un flux, périphérique au choix (Sortie Matériel plus tard)
+│   │   └── stream.py     # AudioStream : streaming par blocs dans une réserve préallouée, un fil de lecture pour tous les flux, head, fenêtre start / length (réutilisable par l'appli)
 │   ├── effects/          # Paquet AUTONOME (numpy seul, portable C/C++) : effets en temps réel, chaîne en série par piste (Phase 9 étape 11b1)
 │   │   ├── __init__.py   # EffectType (open / process / set_param / reset / close), register (effets externes), registre, Chain (bypass, fondus)
 │   │   ├── __main__.py   # python3 -m effects entree.wav sortie.wav EFFET[:p=v,…] … (bloc par bloc, WAV float 32 bits), --list, --tail
