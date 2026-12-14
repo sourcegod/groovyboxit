@@ -22280,3 +22280,14 @@ viser un dialogue à moitié détruit. `MediaBrowserDialog.Destroy()` arrête
 maintenant tout de suite la minuterie, l'appel en attente et la
 pré-écoute (`_shutdown`, aussi à EVT_WINDOW_DESTROY). Rien de visible.
 
+### Avancement 22g1 (tests du transport de 22f1 et 22f2)
+
+- Nouveau `tests/test_mediabrowser_preview.py` (63 tests) : fausse
+  pré-écoute qui note ses appels (dialogue non affiché), vraie `Preview`
+  pour le volume, la ligne d'état et le tempo, démonstration avec une
+  fausse sortie, un test affiché à vraies touches GTK (liste, case, ligne
+  d'état).
+- Mutations : 56, par lots de 8 sur secteur (témoin : secteur, mémoire,
+  délai de 30 s, groupe de processus tué) ; 53 tuées d'abord, les 3
+  survivantes (media déchargé au même chemin, ancienne erreur annoncée à
+  un saut refusé, focus rendu par Ok) tuées par des tests ajoutés.
