@@ -22205,3 +22205,68 @@ l'ouverture. Rien de visible (les fenêtres serviront aux clips de l'appli,
   tuée par le délai seulement, attendu : sans elle la boucle tourne à
   vide ; 2 équivalentes (20 : FluidSynth traite note_on vélocité 0 comme
   note_off ; 23 : write_float de 0 image ne fait rien).
+
+### Avancement 22f1 (implémentation — transport dans mediabrowser)
+
+- `MediaBrowserDialog(previewer=…, autoplay=, loop=, volume_db=,
+  announce=)` : objet de pré-écoute reçu, jamais importé (P12) ; sous la
+  liste : « État de la pré-écoute » (champ en lecture seule, pas changé
+  sous le focus pour qu'Orca ne le relise pas sans cesse, relu en y
+  entrant), cases « Lecture automatique (Ctrl+B) » et « Boucler
+  (Ctrl+L) », champ « Volume » en liste (−40 à +12 dB, « Volume −6 dB »,
+  Bas = plus fort ; demande à l'essai de 22d1) ; get_autoplay(),
+  get_loop(), get_volume_db() pour l'hôte. Sans previewer : rien de cela,
+  touches de transport : bip.
+- Touches de la liste (P4) : Espace (Lecture / Pause ; autre media au
+  curseur : chargé et joué depuis le début), Ctrl+P, Ctrl+Espace, Droite /
+  Gauche (±5 s, bip au bout), < / > (parmi les medias sélectionnés, sinon
+  ceux de la liste ; > aussi par Shift+<), Ctrl+B, Ctrl+L (annoncés
+  « Boucler : oui ») ; Lecture automatique après 300 ms sans mouvement du
+  curseur, arrêt hors d'un media ; fin du media : arrêt au début, « Fin »
+  annoncé ; refus annoncés (« pré-écoute MIDI indisponible (…) », « saut
+  impossible dans ce fichier »). Arrêt à la validation, à Annuler / Échap /
+  fermeture (en changeant de dossier : voir le troisième essai).
+- `Preview.set_volume_db(db)` (mediapreview) : gain en rampe sur un bloc.
+- Bouton Ok (P10) : comme Entrée sur la ligne du curseur (dossier ouvert,
+  media validé en mode ENTER), focus rendu à la liste ; dans l'appli il
+  vient d'office avant Insérer (Ok + Insérer + Annuler).
+- Démonstration `python3 -m mediabrowser [dossier] [--soundfont f.sf2]
+  [--device n]` : assemble mediapreview (sortie sounddevice ; absent ou
+  sortie impossible : sans pré-écoute, raison écrite), Ok / Annuler,
+  annonces écrites dans le terminal, réglages dans
+  `~/.config/mediabrowser/settings.json`.
+- Tests de l'étape 21 ajustés : autonomie (argparse, json ; mediapreview
+  permis à la démonstration seule), Espace seul n'est plus laissé à GTK,
+  démonstration sans bouton d'action ni case. Tests : 22g1.
+- Essai de l'utilisateur (2026-12-14) : touches, volume, MIDI, Ok,
+  réglages gardés concluants ; changements demandés, faits dans 22f1 :
+  - dossiers montrés « Drums/ » (Orca répétait « Dossier » à chaque
+    ligne) ;
+  - Espace rendu aux cases et aux boutons : Ctrl+Espace = Lecture /
+    Pause, Shift+W = depuis le début (Ctrl+P inchangé) ;
+  - raccourcis de pré-écoute dans tous les champs du dialogue (crochet
+    clavier sur chaque champ ; pas sur les boutons, où il casserait Entrée
+    sous GTK) ;
+  - Droite / Gauche ±1 s, Ctrl+Droite / Gauche ±5 s, sauf dans la ligne
+    d'état (lecture du texte par Orca) ;
+  - ligne d'état sans le nom : « Play: 0:05 / 0:11 », « Pause: … »,
+    « Stop: … » (`Preview.transport_text`) ;
+  - état de lecture retenu par le navigateur : avec Lecture automatique,
+    en lecture ou en pause, Haut / Bas jouent le media atteint ; à
+    l'arrêt (Ctrl+P, Fin) rien ne se joue ; passer
+    sur un dossier ne coupe pas le son (second essai) ;
+  - ( / ) : tempo ±5 BPM des fichiers MIDI, annoncé « BPM: 117 »
+    (`Preview.change_tempo`, `MidiSource.set_rate` : tous les tempos du
+    fichier en proportion, place dans le morceau gardée, 20 à 300 BPM) ;
+    audio : bip, « tempo : fichiers MIDI seulement » (un autre chantier).
+- Second essai de l'utilisateur concluant (dossiers « Drums/ », Ctrl+Espace,
+  Shift+W, flèches ±1 / ±5 s, ligne d'état, Lecture automatique selon
+  l'état retenu, tempo) ; seul changement : passer sur un dossier ne coupe
+  plus le son.
+- Suite notée pour un chantier futur (demande de l'utilisateur) : Ctrl+Espace
+  peu pratique pour naviguer ; touches de Winamp à une main, W / X / C / V /
+  B (précédent, lecture, pause, arrêt, suivant), à étudier avec les champs
+  où les lettres servent (Type de fichiers).
+- Troisième essai : Entrée et Retour arrière sur un dossier coupaient le
+  son ; changer de dossier ne coupe plus la pré-écoute ni l'état retenu
+  (écart à P4, qui l'arrêtait).

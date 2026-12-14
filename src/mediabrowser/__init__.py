@@ -31,8 +31,14 @@
 
     - mediabrowser.listing : contenu d'un dossier, sans wx (portable C/C++) ;
     - mediabrowser.dialog : le dialogue ;
-    - pré-écoute (à venir, autre chantier) : cœur orienté C/C++, sans wx ;
-    - python3 -m mediabrowser [dossier] : démonstration.
+    - pré-écoute (Phase 9 étape 22f1) : MediaBrowserDialog(previewer=…)
+      reçoit un objet de pré-écoute (mediapreview.Preview, paquet à part
+      que mediabrowser n'importe pas) : Espace, Ctrl+P, Ctrl+Espace,
+      Droite / Gauche, < / >, cases Lecture automatique (Ctrl+B) et
+      Boucler (Ctrl+L), Volume, ligne d'état ; get_autoplay(), get_loop(),
+      get_volume_db() à garder par l'hôte ; announce= pour les annonces ;
+    - python3 -m mediabrowser [dossier] [--soundfont f.sf2] [--device n] :
+      démonstration, avec la pré-écoute de mediapreview.
 
     Date: Sat, 12/12/2026
     Author: Coolbrother

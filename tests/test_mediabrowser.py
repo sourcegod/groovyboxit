@@ -52,11 +52,13 @@ def _imports(name):
 
 
 def test_package_imports_nothing_from_the_app():
-    allowed = {"wx", "ctypes", "os", "re", "sys", "mediabrowser", ""}
+    allowed = {"wx", "ctypes", "os", "re", "sys", "mediabrowser", "",
+               "argparse", "json"}                    # démonstration de 22f1
     for name in sorted(os.listdir(PKG)):
         if name.endswith(".py"):
             for root, level in _imports(name):
-                assert level > 0 or root in allowed, (name, root)
+                ok = root in allowed or (root == "mediapreview" and name == "__main__.py")
+                assert level > 0 or ok, (name, root)  # mediapreview : la démonstration seule (P12)
 
 
 def test_listing_has_no_wx():
@@ -210,7 +212,7 @@ def make(media):
         dlg.Destroy()
 
 
-ROOT_LINES = ["  Dossier : Docs", "  Dossier : Drums", "  Dossier : Vide",
+ROOT_LINES = ["  Docs/", "  Drums/", "  Vide/",
               "  b.MID", "  prise 2.wav", "  prise 10.wav"]
 
 
@@ -353,7 +355,7 @@ def test_set_filter_keeps_selection_and_cursor_on_shown_rows(make):
     dlg.set_filter(MIDI_F)                                   # MIDI : prise 2.wav cachée
     assert _base(dlg.get_selected()) == ["Drums", "b.MID"]
     assert dlg._entries[dlg._list.GetSelection()].name == "b.MID"
-    assert dlg.lines() == ["  Dossier : Docs", "* Dossier : Drums", "  Dossier : Vide", "* b.MID"]
+    assert dlg.lines() == ["  Docs/", "* Drums/", "  Vide/", "* b.MID"]
     dlg.set_filter(0)                                   # prise 2.wav revient, non sélectionnée
     assert _base(dlg.get_selected()) == ["Drums", "b.MID"]
 
@@ -371,12 +373,12 @@ def test_toggle_media_and_folder(make):
     dlg = make()
     assert dlg.toggle(_row(dlg, "prise 2.wav"))
     assert dlg.toggle(_row(dlg, "Docs"))
-    assert dlg.lines()[0] == "* Dossier : Docs" and dlg.lines()[4] == "* prise 2.wav"
-    assert dlg._list.GetString(0) == "* Dossier : Docs"
+    assert dlg.lines()[0] == "* Docs/" and dlg.lines()[4] == "* prise 2.wav"
+    assert dlg._list.GetString(0) == "* Docs/"
     assert _base(dlg.get_selected()) == ["Docs", "prise 2.wav"]
     assert dlg.beeps == ["select", "select"]
     assert dlg.toggle(_row(dlg, "Docs"))                # retiré : pas de bip
-    assert dlg.lines()[0] == "  Dossier : Docs"
+    assert dlg.lines()[0] == "  Docs/"
     assert dlg.beeps == ["select", "select"]
     assert _base(dlg.get_selected()) == ["prise 2.wav"]
 
@@ -745,7 +747,8 @@ def test_show_modal_on_a_folder_stays_open(make, media):
 # Démonstration (python3 -m mediabrowser)
 # ----------------------------------------------------------------------
 
-def test_demo_loop(monkeypatch, capsys, media):
+def test_demo_loop(monkeypatch, capsys, media, tmp_path):
+    # démonstration de 22f1 : Ok / Annuler, sans bouton d'action ni case
     import mediabrowser.__main__ as demo
     calls = []
 
@@ -760,8 +763,9 @@ def test_demo_loop(monkeypatch, capsys, media):
         results = [(wx.ID_OK, "enter", ["/m/a.wav", "/m/b.mid"], False, 2, "/m"),
                    (wx.ID_CANCEL, None, [], True, 1, "/n")]
 
-        def __init__(self, parent, start, title, option_label, option, filter_index):
-            calls.append((start, option, filter_index, option_label))
+        def __init__(self, parent, start, title, action_label, filter_index, previewer,
+                     **kw):
+            calls.append((start, filter_index, action_label, previewer))
             self.r = FakeDialog.results.pop(0)
 
         def ShowModal(self):
@@ -787,10 +791,11 @@ def test_demo_loop(monkeypatch, capsys, media):
 
     monkeypatch.setattr(demo.wx, "App", FakeApp)
     monkeypatch.setattr(demo, "MediaBrowserDialog", FakeDialog)
-    assert demo.main(["prog", media]) == 0
-    assert calls == [("app", False), (media, True, 0, "&Un media par piste"), "destroyed",
-                     ("/m", False, 2, "&Un media par piste"), "destroyed", "app destroyed"]
-    assert capsys.readouterr().out == "enter — un media par piste : non\n  /m/a.wav\n  /m/b.mid\n"
+    assert demo.main(["prog", media], previewer_factory=lambda *a: (None, None),
+                     settings_file=str(tmp_path / "s.json")) == 0
+    assert calls == [("app", False), (media, 0, None, None), "destroyed",
+                     ("/m", 2, None, None), "destroyed", "app destroyed"]
+    assert capsys.readouterr().out == "enter\n  /m/a.wav\n  /m/b.mid\n"
 
 
 def test_demo_without_folder_starts_at_none(monkeypatch):
@@ -814,4 +819,4 @@ def test_demo_without_folder_starts_at_none(monkeypatch):
 
     monkeypatch.setattr(demo.wx, "App", lambda redirect: type("A", (), {"Destroy": lambda s: None})())
     monkeypatch.setattr(demo, "MediaBrowserDialog", FakeDialog)
-    assert demo.main(["prog"]) == 0 and seen == [None]
+    assert demo.main(["prog"], previewer_factory=lambda *a: (None, None)) == 0 and seen == [None]

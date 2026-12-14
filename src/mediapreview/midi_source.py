@@ -33,21 +33,33 @@ class MidiFileError(Exception):
     """Fichier MIDI illisible ou non pris en charge : message lisible."""
 
 
+DEFAULT_BPM = 120.0
+
+
 def read_events(path, samplerate):
     """[(image, message)] triés, messages de canal seulement, et la durée
     du fichier en images. MidiFileError si illisible ou de type 2."""
+    events, frames, _bpm = read_midi(path, samplerate)
+    return events, frames
+
+
+def read_midi(path, samplerate):
+    """(événements, durée en images, tempo de départ en BPM : le premier
+    tempo du fichier, 120 sans tempo)."""
     try:
         mid = mido.MidiFile(path)
     except Exception as e:                       # mido, disque
         raise MidiFileError(f"fichier MIDI illisible : {str(e) or e.__class__.__name__}") from e
     if mid.type == 2:
         raise MidiFileError("fichier MIDI de type 2 non pris en charge")
-    events, t = [], 0.0
+    events, t, bpm = [], 0.0, None
     for msg in mid:                              # temps en secondes, tempos compris
         t += msg.time
         if not msg.is_meta and hasattr(msg, "channel"):
             events.append((int(round(t * samplerate)), msg))
-    return events, int(round(t * samplerate))
+        elif bpm is None and msg.type == "set_tempo":
+            bpm = mido.tempo2bpm(msg.tempo)
+    return events, int(round(t * samplerate)), bpm or DEFAULT_BPM
 
 
 class MidiSource:
@@ -66,12 +78,44 @@ class MidiSource:
         self.path = path
         self.samplerate = synth.samplerate
         self._synth = synth
-        self._events, self.frames = read_events(path, self.samplerate)
+        self._file_events, self._file_frames, self.base_bpm = read_midi(path, self.samplerate)
+        self.rate = 1.0                # tempo joué / tempo du fichier (22f1)
+        self._retime()
         self._tail = int(tail_seconds * self.samplerate)
         self.loop = bool(loop)
         self._next = 0                 # prochain événement à jouer
         self._pos = 0                  # image courante (queue comprise)
         self._closed = False
+
+    def _retime(self):
+        """Images de sortie des événements et durée, au tempo joué."""
+        r = self.rate
+        self._events = [(int(round(f / r)), m) for f, m in self._file_events]
+        self.frames = int(round(self._file_frames / r))
+
+    @property
+    def bpm(self):
+        """Tempo joué (le premier tempo du fichier × rate)."""
+        return self.base_bpm * self.rate
+
+    def set_rate(self, rate):
+        """Tous les tempos du fichier × rate, en gardant la place dans le
+        morceau (comme ( / ) de GroovyboxIt) ; appelé par Preview sous son
+        verrou. Les événements déjà joués ne sont pas rejoués."""
+        rate = float(rate)
+        if rate <= 0:
+            return False
+        if self._pos > self.frames:                  # dans la queue : gardée
+            tail = self._pos - self.frames
+            self.rate = rate
+            self._retime()
+            self._pos = self.frames + tail
+        else:
+            place = self._pos * self.rate            # en images du fichier
+            self.rate = rate
+            self._retime()
+            self._pos = min(int(round(place / rate)), self.frames)
+        return True
 
     def prepare(self):
         """Synthé remis à zéro avant de jouer ce fichier : appelé par Preview

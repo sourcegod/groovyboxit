@@ -29,6 +29,7 @@ from .midi_source import MidiSource
 from .stream import AudioStream
 
 MIDI_EXTENSIONS = (".mid", ".midi")
+TEMPO_MIN, TEMPO_MAX = 20, 300               # BPM, ( / ) des fichiers MIDI (22f1)
 
 STOPPED, PLAYING, PAUSED = "stopped", "playing", "paused"
 SEEK_STEP = 5.0                       # secondes de Droite / Gauche (§ 22a1 P4)
@@ -66,6 +67,9 @@ class Preview:
         self.path = None
         self.error = None
         self.ended = False
+        self.volume_db = 0.0                   # volume de la pré-écoute (22f1)
+        self._gain = 1.0                       # gain visé
+        self._gain_now = 1.0                   # gain joué (rampe vers _gain)
         self._phase = 0.0                      # position fractionnaire (rééchantillonnage)
         self._carry = np.zeros((0, 2), dtype=np.float32)   # images lues pas encore passées
 
@@ -186,6 +190,35 @@ class Preview:
         if self._stream is not None:
             self._stream.loop = self.loop
 
+    def set_volume_db(self, db):
+        """Volume de la pré-écoute en dB (0 : tel quel ; demande à l'essai
+        de 22d1) ; le gain rejoint la valeur en un bloc (rampe : pas de
+        clic)."""
+        self.volume_db = float(db)
+        self._gain = 10.0 ** (self.volume_db / 20.0)
+
+    @property
+    def tempo(self):
+        """Tempo joué d'un fichier MIDI en BPM ; None pour un audio."""
+        return getattr(self._stream, "bpm", None)
+
+    def change_tempo(self, delta):
+        """( / ) : tempo arrondi ± delta BPM, tous les tempos du fichier en
+        proportion (fichiers MIDI ; les audios : un autre chantier). Rend le
+        nouveau tempo, None si refusé (error : la raison)."""
+        s = self._stream
+        bpm = self.tempo
+        if bpm is None:
+            self.error = "tempo : fichiers MIDI seulement" if s is not None else None
+            return None
+        new = round(bpm) + delta
+        if not TEMPO_MIN <= new <= TEMPO_MAX:
+            self.error = f"tempo entre {TEMPO_MIN} et {TEMPO_MAX} BPM"
+            return None
+        with self._lock:
+            s.set_rate(new / s.base_bpm)
+        return new
+
     def seek(self, seconds):
         """Position en secondes (bornée à la durée). False si le fichier ne
         permet pas de se placer."""
@@ -276,6 +309,16 @@ class Preview:
         total = f" / {format_time(dur)}" if dur else ""
         return f"{word} : {self.name}, {format_time(self.position)}{total}"
 
+    def transport_text(self):
+        """« Play: 0:05 / 0:11 », « Pause: … », « Stop: … » : ligne d'état
+        du navigateur, sans le nom (essai de 22f1)."""
+        if self._stream is None:
+            return "Aucun media"
+        word = {PLAYING: "Play", PAUSED: "Pause", STOPPED: "Stop"}[self.state]
+        dur = self.duration
+        total = f" / {format_time(dur)}" if dur else ""
+        return f"{word}: {format_time(self.position)}{total}"
+
     # ------------------------------------------------------------------
     # Rendu (callback audio)
     # ------------------------------------------------------------------
@@ -309,9 +352,24 @@ class Preview:
                 _data, _got = s.read(n, out)
             else:
                 self._resample(s, out, ratio)
+            self._apply_gain(out)
             if s.finished:                 # fin sans boucle : play() reprend au début
                 self.state = STOPPED
                 self.ended = True
+
+    def _apply_gain(self, out):
+        """Volume : gain constant, ou rampe linéaire sur le bloc quand il a
+        changé."""
+        g0, g1 = self._gain_now, self._gain
+        if g0 == g1:
+            if g1 != 1.0:
+                out *= g1
+            return
+        n = len(out)
+        if n:
+            out *= np.linspace(g0, g1, n, endpoint=False, dtype=np.float32)[:, None] \
+                if n > 1 else np.float32(g1)
+        self._gain_now = g1
 
     def _resample(self, s, out, ratio):
         """Rééchantillonnage linéaire : out[i] = x(phase + i·ratio) ; x

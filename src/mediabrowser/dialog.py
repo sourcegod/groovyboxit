@@ -4,8 +4,9 @@
     Dialogue du navigateur de medias (Phase 9 étape 21b1, docs/DESIGN.md
     § Phase 9 étape 21a1 M2, M3, M12).
 
-    En haut, le dossier courant ; une liste : les dossiers (« Dossier :
-    Drums »), puis les fichiers (« * » devant une ligne sélectionnée) ; un
+    En haut, le dossier courant ; une liste : les dossiers (« Drums/ » ;
+    essai de 22f1 : « Dossier : » répété par Orca à chaque ligne gênait),
+    puis les fichiers (« * » devant une ligne sélectionnée) ; un
     dossier sans rien de visible montre « Dossier vide », un dossier sans
     fichier du type choisi « Aucun fichier de ce type ». Au clavier, sur la
     liste :
@@ -26,6 +27,30 @@
     get_mode(), get_option() ; get_selected() rend toute la sélection
     (dossiers compris, pour de futures commandes de fichiers).
 
+    Pré-écoute (Phase 9 étape 22f1, § 22a1 P4, P10, P12) : avec un objet de
+    pré-écoute (previewer=, par exemple mediapreview.Preview ; le paquet ne
+    l'importe pas), dans tous les champs du dialogue (pas sur les boutons :
+    un crochet clavier y casserait Entrée sous GTK) — essai de 22f1 :
+    - Ctrl+Espace : Lecture / Pause du media au curseur (un autre media que
+      celui chargé : chargé et joué depuis le début ; Espace reste aux
+      cases et aux boutons) ; Ctrl+P : Lecture / Arrêt ; Shift+W : depuis
+      le début ;
+    - Droite / Gauche : ±1 s, Ctrl+Droite / Gauche : ±5 s (bip au bout ;
+      pas dans la ligne d'état, où elles lisent le texte) ;
+    - < / > : media précédent / suivant parmi les medias sélectionnés (sans
+      sélection : ceux de la liste), le curseur le suit, il est joué ;
+    - ( / ) : tempo ±5 BPM d'un fichier MIDI (les audios : plus tard) ;
+    - Ctrl+B : case « Lecture automatique » : en lecture ou en pause, le
+      media atteint par le curseur est joué après 300 ms sans autre
+      mouvement (sur un dossier, le media en cours continue) ; à l'arrêt,
+      rien ; Ctrl+L : case « Boucler » ;
+    - champ Volume en liste (« Volume −6 dB », Bas = plus fort ; essai de
+      22d1) ; ligne d'état en lecture seule (« Play: 0:05 / 0:11 ») ;
+      annonces (« Fin », tempo, refus) par le rappel announce de l'hôte.
+    La pré-écoute continue en changeant de dossier (Entrée, Retour arrière ;
+    essai de 22f1) et s'arrête en fermant le dialogue. Sans previewer : ni cases ni volume, touches de transport :
+    bip. Bouton Ok (22f1) : comme Entrée sur la ligne du curseur.
+
     Entrée sur une ListBox GTK n'arrive pas à EVT_CHAR_HOOK : elle passe par
     EVT_LISTBOX_DCLICK (comme le double clic). EVT_CHAR_HOOK est posé sur la
     liste seule : sur le dialogue, il casserait sous GTK l'activation des
@@ -41,6 +66,15 @@ from . import listing
 from .gtk_cursor import select_with_cursor
 
 TYPE_LABELS = {listing.AUDIO: "Audio", listing.MIDI: "MIDI"}
+VOLUME_DB = tuple(range(-40, 13))            # lignes du champ Volume (dB)
+AUTOPLAY_MS = 300                            # Lecture automatique : délai sans mouvement
+STATUS_MS = 200                              # ligne d'état et fin du media sondées
+
+
+def volume_line(db):
+    """« Volume −6 dB », « Volume 0 dB », « Volume +6 dB »."""
+    db = int(db)
+    return f"Volume {'−' if db < 0 else '+' if db > 0 else ''}{abs(db)} dB"
 
 
 class MediaBrowserDialog(wx.Dialog):
@@ -48,12 +82,14 @@ class MediaBrowserDialog(wx.Dialog):
     ACTION = "action"        # bouton d'action
     EMPTY_DIR = "Dossier vide"
     NO_MATCH = "Aucun fichier de ce type"
-    DIR_PREFIX = "Dossier : "
+    DIR_SUFFIX = "/"                       # « Drums/ » (essai de 22f1)
+    STOPPED_MODE, PLAYING_MODE, PAUSED_MODE = "stopped", "playing", "paused"
     ALL_FILES = "Tous les fichiers (*.*)"
 
     def __init__(self, parent, start=None, kinds=None, formats=None, title="Medias",
                  action_label="&Insérer", option_label=None, option=False,
-                 filter_index=0, bell=None, select_beep=None):
+                 filter_index=0, bell=None, select_beep=None, ok_label="&Ok",
+                 previewer=None, autoplay=False, loop=False, volume_db=0, announce=None):
         """start : dossier de départ (absent : dossier personnel) ; kinds :
         {extension: type} des medias (listing.DEFAULT_KINDS) ; formats :
         [(libellé, extensions)] proposés un par un dans le filtre
@@ -61,7 +97,14 @@ class MediaBrowserDialog(wx.Dialog):
         bouton d'action (None : pas de bouton) ; option_label, option : case
         à cocher et sa valeur (None : pas de case) ; filter_index : ligne de
         la liste Type de fichiers ; bell : bip d'une touche sans effet ;
-        select_beep : bip d'une ligne sélectionnée (wx.Bell par défaut)."""
+        select_beep : bip d'une ligne sélectionnée (wx.Bell par défaut) ;
+        ok_label : bouton Ok (None : sans) ; previewer : objet de pré-écoute
+        (load, play, toggle, toggle_stop, play_from_start, forward, back,
+        stop, set_loop, set_volume_db, change_tempo, transport_text, path,
+        loaded, state, ended, error ;
+        None : sans pré-écoute) ; autoplay, loop, volume_db : valeurs des
+        cases et du volume (l'hôte les garde) ; announce(texte) : annonce de
+        l'hôte (barre d'état…)."""
         super().__init__(parent, title=title,
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self._base_title = title
@@ -76,30 +119,69 @@ class MediaBrowserDialog(wx.Dialog):
         self._selected = set()       # chemins sélectionnés (dossiers compris)
         self._mode = None
         self._result = []
+        self._previewer = previewer
+        self._announce = announce or (lambda text: None)
+        self._autoplay_call = None
+        self._timer = None
+        self._play_mode = self.STOPPED_MODE   # état retenu (Lecture automatique)
 
         self._dir_text = wx.StaticText(self, label="")
         self._list = wx.ListBox(self, style=wx.LB_SINGLE, size=(460, 300))
         self._list.Bind(wx.EVT_CHAR_HOOK, self._on_list_key)
         self._list.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self.activate(self._list.GetSelection()))
+        self._list.Bind(wx.EVT_LISTBOX, lambda e: self._cursor_moved())
+
+        self._status = self._autoplay = self._loop = self._volume = None
+        if previewer is not None:
+            status_label = wx.StaticText(self, label="État de la &pré-écoute :")
+            self._status = wx.TextCtrl(self, value="Aucun media", style=wx.TE_READONLY)
+            self._status.Bind(wx.EVT_SET_FOCUS, self._on_status_focus)
+            self._status.Bind(wx.EVT_CHAR_HOOK, lambda e: self._on_field_key(e, status=True))
+            self._autoplay = wx.CheckBox(self, label="Lecture &automatique (Ctrl+B)")
+            self._autoplay.SetValue(bool(autoplay))
+            self._loop = wx.CheckBox(self, label="&Boucler (Ctrl+L)")
+            self._loop.SetValue(bool(loop))
+            self._loop.Bind(wx.EVT_CHECKBOX, lambda e: previewer.set_loop(self._loop.GetValue()))
+            for field in (self._autoplay, self._loop):
+                field.Bind(wx.EVT_CHAR_HOOK, self._on_field_key)
+            volume_label = wx.StaticText(self, label="&Volume :")      # avant sa liste
+            self._volume = wx.ListBox(self, choices=[volume_line(d) for d in VOLUME_DB],
+                                      style=wx.LB_SINGLE, size=(-1, 80))
+            db = max(VOLUME_DB[0], min(int(round(volume_db)), VOLUME_DB[-1]))
+            select_with_cursor(self._volume, VOLUME_DB.index(db))
+            self._volume.Bind(wx.EVT_LISTBOX, lambda e: self._volume_changed())
+            self._volume.Bind(wx.EVT_CHAR_HOOK, self._on_field_key)
+            previewer.set_loop(bool(loop))
+            previewer.set_volume_db(db)
 
         filter_label = wx.StaticText(self, label="&Type de fichiers :")   # avant sa liste
         self._filter = wx.Choice(self, choices=[label for label, _k, _a in self._filters])
         self._filter.SetSelection(max(0, min(int(filter_index), len(self._filters) - 1)))
         self._filter.Bind(wx.EVT_CHOICE, lambda e: self.set_filter(self._filter.GetSelection()))
+        self._filter.Bind(wx.EVT_CHAR_HOOK, self._on_field_key)
 
         self._option = None
         if option_label is not None:
             self._option = wx.CheckBox(self, label=option_label)
             self._option.SetValue(bool(option))
+            self._option.Bind(wx.EVT_CHAR_HOOK, self._on_field_key)
 
         btn_sizer = wx.BoxSizer(wx.HORIZONTAL)
+        self._ok_btn = None
+        if ok_label is not None:
+            self._ok_btn = wx.Button(self, wx.ID_ANY, ok_label)      # pas wx.ID_OK : mode à poser
+            self._ok_btn.Bind(wx.EVT_BUTTON, lambda e: self.do_ok())
+            btn_sizer.Add(self._ok_btn, 0, wx.RIGHT, 6)
         self._action_btn = None
         if action_label is not None:
             self._action_btn = wx.Button(self, wx.ID_ANY, action_label)
             self._action_btn.Bind(wx.EVT_BUTTON, lambda e: self.do_action())
             btn_sizer.Add(self._action_btn, 0, wx.RIGHT, 6)
         cancel = wx.Button(self, wx.ID_CANCEL, "Annuler")
+        cancel.Bind(wx.EVT_BUTTON, self._on_cancel)                 # Échap aussi
         btn_sizer.Add(cancel, 0)
+        self.Bind(wx.EVT_CLOSE, self._on_cancel)
+        self.Bind(wx.EVT_WINDOW_DESTROY, self._on_destroy)
 
         filter_box = wx.BoxSizer(wx.HORIZONTAL)
         filter_box.Add(filter_label, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
@@ -107,6 +189,19 @@ class MediaBrowserDialog(wx.Dialog):
         vbox = wx.BoxSizer(wx.VERTICAL)
         vbox.Add(self._dir_text, 0, wx.EXPAND | wx.ALL, 8)
         vbox.Add(self._list, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 8)
+        if previewer is not None:
+            status_box = wx.BoxSizer(wx.HORIZONTAL)
+            status_box.Add(status_label, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
+            status_box.Add(self._status, 1)
+            vbox.Add(status_box, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)
+            checks = wx.BoxSizer(wx.HORIZONTAL)
+            checks.Add(self._autoplay, 0, wx.RIGHT, 12)
+            checks.Add(self._loop, 0)
+            vbox.Add(checks, 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
+            volume_box = wx.BoxSizer(wx.HORIZONTAL)
+            volume_box.Add(volume_label, 0, wx.ALIGN_TOP | wx.RIGHT, 6)
+            volume_box.Add(self._volume, 1)
+            vbox.Add(volume_box, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)
         vbox.Add(filter_box, 0, wx.EXPAND | wx.ALL, 8)
         if self._option is not None:
             vbox.Add(self._option, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
@@ -117,6 +212,11 @@ class MediaBrowserDialog(wx.Dialog):
 
         self.open_dir(listing.start_dir([start]))
         self._list.SetFocus()
+        if previewer is not None:
+            self._timer = wx.Timer(self)
+            self.Bind(wx.EVT_TIMER, lambda e: self.poll_preview(), self._timer)
+            self._timer.Start(STATUS_MS)
+            self.update_status()
 
     # ------------------------------------------------------------------
     # Filtre
@@ -182,6 +282,9 @@ class MediaBrowserDialog(wx.Dialog):
                 self._empty_line = self.EMPTY_DIR
                 self._refresh(0)
             return False
+        if self._autoplay_call is not None:  # le son continue (troisième essai de 22f1)
+            self._autoplay_call.Stop()
+            self._autoplay_call = None
         self._dir = os.path.abspath(path)
         self._entries = entries
         self._empty_line = self.EMPTY_DIR if empty else self.NO_MATCH
@@ -208,7 +311,7 @@ class MediaBrowserDialog(wx.Dialog):
 
     def line(self, entry):
         mark = "* " if entry.path in self._selected else "  "
-        return mark + (self.DIR_PREFIX + entry.name if entry.is_dir else entry.name)
+        return mark + (entry.name + self.DIR_SUFFIX if entry.is_dir else entry.name)
 
     def lines(self):
         return [self.line(e) for e in self._entries] or [self._empty_line]
@@ -232,7 +335,51 @@ class MediaBrowserDialog(wx.Dialog):
         if key == wx.WXK_BACK and not (ctrl or shift or alt):
             self.go_up()
             return
+        if not alt and self._transport_key(event, key, ctrl, shift):
+            return
         event.Skip()
+
+    def _on_field_key(self, event, status=False):
+        """Crochet clavier des autres champs (pas des boutons) : touches de
+        pré-écoute ; status : la ligne d'état garde ses flèches."""
+        if event.AltDown() or not self._transport_key(
+                event, event.GetKeyCode(), event.ControlDown(), event.ShiftDown(), status):
+            event.Skip()
+
+    def _transport_key(self, event, key, ctrl, shift, status=False):
+        """Touches de pré-écoute (§ 22a1 P4, essai de 22f1) ; vrai si la
+        touche est prise."""
+        uni = event.GetUnicodeKey()
+        if key == wx.WXK_SPACE and ctrl and not shift:
+            self.preview_toggle()
+        elif key == ord("W") and shift and not ctrl:
+            self.preview_start()
+        elif key == ord("P") and ctrl and not shift:
+            self.preview_toggle_stop()
+        elif key in (wx.WXK_RIGHT, wx.WXK_LEFT) and not shift and not status:
+            self.preview_seek(key == wx.WXK_RIGHT, 5.0 if ctrl else 1.0)
+        elif ctrl:
+            return self._ctrl_key(key, shift)
+        elif uni == ord("(") or key == ord("(") or (not shift and key == ord("5")):
+            self.preview_tempo(+5)
+        elif uni == ord(")") or key == ord(")"):
+            self.preview_tempo(-5)
+        elif uni == ord(">") or (uni == ord("<") and shift):
+            self.preview_step(+1)
+        elif uni == ord("<"):
+            self.preview_step(-1)
+        else:
+            return False
+        return True
+
+    def _ctrl_key(self, key, shift):
+        if key == ord("B") and not shift:
+            self.toggle_autoplay()
+        elif key == ord("L") and not shift:
+            self.toggle_loop()
+        else:
+            return False
+        return True
 
     def _entry(self, row):
         return self._entries[row] if 0 <= row < len(self._entries) else None
@@ -282,6 +429,202 @@ class MediaBrowserDialog(wx.Dialog):
             select_with_cursor(self._list, row)
 
     # ------------------------------------------------------------------
+    # Pré-écoute (Phase 9 étape 22f1)
+    # ------------------------------------------------------------------
+
+    def _cursor_media(self):
+        entry = self._entry(self._list.GetSelection())
+        return entry if self._is_media(entry) else None
+
+    def _refuse(self, text=None):
+        self._bell()
+        if text:
+            self._announce(text)
+        return False
+
+    def _load_cursor(self):
+        """Media au curseur chargé s'il ne l'est pas déjà ; None si pas de
+        media au curseur ou refus (bip, raison annoncée) ; sinon vrai si
+        nouvellement chargé."""
+        p = self._previewer
+        entry = self._cursor_media()
+        if p is None or entry is None:
+            self._refuse()
+            return None
+        if p.path == entry.path and p.loaded:
+            return False
+        if not p.load(entry.path):
+            self._refuse(p.error)
+            self.update_status()
+            return None
+        return True
+
+    def _after_command(self, ok):
+        """État retenu = celui de la pré-écoute après une commande."""
+        self._play_mode = self._previewer.state
+        self.update_status()
+        return ok
+
+    def preview_toggle(self):
+        """Ctrl+Espace : Lecture / Pause du media au curseur."""
+        new = self._load_cursor()
+        if new is None:
+            return False
+        return self._after_command(self._previewer.play() if new else self._previewer.toggle())
+
+    def preview_toggle_stop(self):
+        """Ctrl+P : Lecture / Arrêt."""
+        new = self._load_cursor()
+        if new is None:
+            return False
+        return self._after_command(self._previewer.play() if new
+                                   else self._previewer.toggle_stop())
+
+    def preview_start(self):
+        """Shift+W : lecture depuis le début."""
+        if self._load_cursor() is None:
+            return False
+        return self._after_command(self._previewer.play_from_start())
+
+    def preview_seek(self, forward, seconds=1.0):
+        """Droite / Gauche (±1 s), Ctrl+Droite / Gauche (±5 s) dans le
+        media chargé ; bip au bout."""
+        p = self._previewer
+        if p is None or not p.loaded:
+            return self._refuse()
+        p.error = None
+        if not (p.forward(seconds) if forward else p.back(seconds)):
+            return self._refuse(p.error)
+        self.update_status()
+        return True
+
+    def preview_tempo(self, delta):
+        """( / ) : tempo ±5 BPM du fichier MIDI chargé, annoncé ; audio,
+        rien de chargé ou borne : bip."""
+        p = self._previewer
+        if p is None or not p.loaded:
+            return self._refuse()
+        bpm = p.change_tempo(delta)
+        if bpm is None:
+            return self._refuse(p.error)
+        self._announce(f"BPM: {bpm}")
+        self.update_status()
+        return True
+
+    def _step_rows(self):
+        """Lignes parcourues par < / > : medias sélectionnés, sinon tous les
+        medias de la liste."""
+        rows = [i for i, e in enumerate(self._entries)
+                if e.path in self._selected and self._is_media(e)]
+        return rows or [i for i, e in enumerate(self._entries) if self._is_media(e)]
+
+    def preview_step(self, direction):
+        """< / > : media précédent / suivant (direction -1 / +1), le curseur
+        le suit, il est joué depuis le début ; aucun : bip."""
+        if self._previewer is None:
+            return self._refuse()
+        cur = self._list.GetSelection()
+        rows = self._step_rows()
+        after = [r for r in rows if r > cur] if direction > 0 else [r for r in rows if r < cur]
+        if not after:
+            return self._refuse()
+        row = after[0] if direction > 0 else after[-1]
+        select_with_cursor(self._list, row)
+        return self.preview_start()
+
+    def toggle_autoplay(self):
+        """Ctrl+B : case Lecture automatique."""
+        if self._autoplay is None:
+            return self._refuse()
+        self._autoplay.SetValue(not self._autoplay.GetValue())
+        self._announce("Lecture automatique : " + ("oui" if self._autoplay.GetValue() else "non"))
+        return True
+
+    def toggle_loop(self):
+        """Ctrl+L : case Boucler."""
+        if self._loop is None:
+            return self._refuse()
+        self._loop.SetValue(not self._loop.GetValue())
+        self._previewer.set_loop(self._loop.GetValue())
+        self._announce("Boucler : " + ("oui" if self._loop.GetValue() else "non"))
+        return True
+
+    def _volume_changed(self):
+        row = self._volume.GetSelection()
+        if row != wx.NOT_FOUND:
+            self._previewer.set_volume_db(VOLUME_DB[row])
+
+    def _cursor_moved(self):
+        """Curseur déplacé sur la liste : avec Lecture automatique, le media
+        atteint est joué après AUTOPLAY_MS sans autre mouvement."""
+        if self._autoplay is None or not self._autoplay.GetValue():
+            return
+        if self._autoplay_call is not None:
+            self._autoplay_call.Stop()
+        self._autoplay_call = wx.CallLater(AUTOPLAY_MS, self.autoplay_now)
+
+    def autoplay_now(self):
+        """Lecture automatique : en lecture ou en pause (état retenu), joue le
+        media au curseur s'il n'est pas déjà joué ; sur un dossier, le media
+        en cours continue (second essai de 22f1) ; à l'arrêt : rien."""
+        self._autoplay_call = None
+        p = self._previewer
+        if p is None or self._play_mode == self.STOPPED_MODE:
+            return False
+        entry = self._cursor_media()
+        if entry is None:
+            return False
+        if p.path == entry.path and p.loaded and p.state == "playing":
+            return False
+        return self.preview_start()
+
+    def stop_preview(self):
+        """Arrête la pré-écoute (fermeture, validation)."""
+        p = self._previewer
+        if p is not None and p.loaded:
+            p.stop()
+        if self._autoplay_call is not None:
+            self._autoplay_call.Stop()
+            self._autoplay_call = None
+
+    def poll_preview(self):
+        """Minuterie : fin du media (arrêt au début, « Fin » annoncé) et
+        ligne d'état."""
+        p = self._previewer
+        if p is None:
+            return
+        if p.ended:
+            p.ended = False
+            p.stop()
+            self._play_mode = self.STOPPED_MODE
+            self._announce("Fin")
+        self.update_status()
+
+    def update_status(self, force=False):
+        """Ligne d'état ; pas changée sous le focus (Orca la relirait sans
+        cesse), relue en y entrant."""
+        if self._status is None:
+            return
+        text = self._previewer.transport_text()
+        if self._status.GetValue() != text and (force or not self._status.HasFocus()):
+            self._status.ChangeValue(text)
+
+    def _on_status_focus(self, event):
+        self.update_status(force=True)
+        event.Skip()
+
+    def _on_cancel(self, event):
+        self.stop_preview()
+        event.Skip()
+
+    def _on_destroy(self, event):
+        if event.GetEventObject() is self:
+            if self._timer is not None:
+                self._timer.Stop()
+            self.stop_preview()
+        event.Skip()
+
+    # ------------------------------------------------------------------
     # Validation
     # ------------------------------------------------------------------
 
@@ -307,6 +650,14 @@ class MediaBrowserDialog(wx.Dialog):
             return False
         return self._finish(self.ENTER, chosen)
 
+    def do_ok(self):
+        """Bouton Ok : comme Entrée sur la ligne du curseur ; le focus
+        revient à la liste si le dialogue reste ouvert."""
+        ok = self.activate(self._list.GetSelection())
+        if self._mode is None:
+            self._list.SetFocus()
+        return ok
+
     def do_action(self):
         """Bouton d'action : valide en mode ACTION ; aucun media : bip."""
         chosen = self._chosen(self._list.GetSelection())
@@ -317,6 +668,7 @@ class MediaBrowserDialog(wx.Dialog):
         return self._finish(self.ACTION, chosen)
 
     def _finish(self, mode, entries):
+        self.stop_preview()
         self._mode, self._result = mode, list(entries)
         if self.IsModal():
             self.EndModal(wx.ID_OK)
@@ -336,6 +688,21 @@ class MediaBrowserDialog(wx.Dialog):
 
     def get_paths(self):
         return [e.path for e in self._result]
+
+    def get_autoplay(self):
+        """Case Lecture automatique (None sans pré-écoute)."""
+        return None if self._autoplay is None else self._autoplay.GetValue()
+
+    def get_loop(self):
+        """Case Boucler (None sans pré-écoute)."""
+        return None if self._loop is None else self._loop.GetValue()
+
+    def get_volume_db(self):
+        """Volume de la pré-écoute en dB (None sans pré-écoute)."""
+        if self._volume is None:
+            return None
+        row = self._volume.GetSelection()
+        return VOLUME_DB[row] if row != wx.NOT_FOUND else 0
 
     def get_option(self):
         """Valeur de la case à cocher (None sans case)."""
