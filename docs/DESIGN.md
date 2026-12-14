@@ -22350,3 +22350,21 @@ pré-écoute (`_shutdown`, aussi à EVT_WINDOW_DESTROY). Rien de visible.
   texte, y compris le nom de l'exception rendu quand elle n'a pas de
   message (« runtimeError ») : le nom est maintenant gardé tel quel.
   Trouvé par les tests de 22i1 ; rien d'autre de changé.
+
+### Avancement 22i1 (tests — commandes de fichiers du navigateur)
+
+- Nouveau `tests/test_mediabrowser_files.py` (112 tests, dont un gui) :
+  - fileops sans wx : noms, refus, copier / déplacer, nom pris (les
+    quatre choix, Pour tous), fusion, dossier dans lui-même, erreur qui
+    arrête, liens ; corbeille (moyen donné, send2trash d'abord, règle
+    freedesktop selon le système, fiche .trashinfo, numéros, autre disque,
+    échec), supprimer, renommer, presse-papier interne ;
+  - touches de la liste avec de fausses questions (`FakeUI`) et une
+    fausse corbeille : cibles, annonces, ligne d'état, curseur, refus,
+    pré-écoute déchargée ou gardée ;
+  - dialogues non affichés (Nom déjà pris, Renommer, confirmations) ;
+    disposition des essais (« État : », filtre après la liste) ; vraies
+    touches GTK.
+- Mutations par lots de 8, sur secteur : 56, 54 tuées, 2 équivalentes
+  (Pour tous retenu avec Annuler : l'opération s'arrête de toute façon ;
+  `splitext` d'un nom commençant par un point le garde déjà entier).
