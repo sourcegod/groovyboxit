@@ -22343,3 +22343,10 @@ pré-écoute (`_shutdown`, aussi à EVT_WINDOW_DESTROY). Rien de visible.
   - la boîte « Nom déjà pris » ne paraît qu'en collant dans un autre
     dossier (dans le même : copie numérotée, P7) ; F2 sur un nom pris
     refuse (P9).
+
+### Avenant 22h2 (correctif — raison d'un échec de corbeille sans texte)
+
+- `fileops._trash_reason` mettait en minuscule la première lettre de tout
+  texte, y compris le nom de l'exception rendu quand elle n'a pas de
+  message (« runtimeError ») : le nom est maintenant gardé tel quel.
+  Trouvé par les tests de 22i1 ; rien d'autre de changé.

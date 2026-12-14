@@ -229,7 +229,9 @@ def _trash_reason(error):
     if isinstance(error, OSError) and error.errno == 18:
         return "pas de corbeille sur ce disque"
     msg = _reason(error)
-    return msg[:1].lower() + msg[1:] if msg else error.__class__.__name__
+    if msg == error.__class__.__name__:                  # sans texte : nom gardé tel quel
+        return msg
+    return msg[:1].lower() + msg[1:]
 
 
 def trash_dir():
