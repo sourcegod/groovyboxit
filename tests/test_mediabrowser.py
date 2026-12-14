@@ -53,7 +53,8 @@ def _imports(name):
 
 def test_package_imports_nothing_from_the_app():
     allowed = {"wx", "ctypes", "os", "re", "sys", "mediabrowser", "",
-               "argparse", "json"}                    # démonstration de 22f1
+               "argparse", "json",                    # démonstration de 22f1
+               "shutil", "time", "urllib", "send2trash"}   # fileops (22h1 ; send2trash facultatif)
     for name in sorted(os.listdir(PKG)):
         if name.endswith(".py"):
             for root, level in _imports(name):

@@ -22291,3 +22291,55 @@ pré-écoute (`_shutdown`, aussi à EVT_WINDOW_DESTROY). Rien de visible.
   délai de 30 s, groupe de processus tué) ; 53 tuées d'abord, les 3
   survivantes (media déchargé au même chemin, ancienne erreur annoncée à
   un saut refusé, focus rendu par Ok) tuées par des tests ajoutés.
+
+### Avancement 22h1 (implémentation — commandes de fichiers du navigateur)
+
+- `mediabrowser/fileops.py` (sans wx, P11) : `transfer(chemins, dossier,
+  move, ask)` — copie par shutil (blocs), déplacement, nom pris demandé à
+  `ask` (Remplacer, Garder les deux → `voix_2.wav`, Ignorer, Annuler, pour
+  tous), coller dans son propre dossier : copie numérotée d'office, un
+  dossier remplacé est fusionné, dossier dans lui-même refusé, une erreur
+  arrête l'opération (`Result` : fait, ignorés, erreur, annulé) ;
+  `trash` (paquet `send2trash` s'il est installé — Windows, macOS, Linux —,
+  sinon sous Linux la règle freedesktop écrite dans le paquet
+  (`~/.local/share/Trash`), sinon « corbeille indisponible (installer
+  send2trash) » ; « pas de corbeille sur ce disque ») ; `delete` ;
+  `rename` (refus : vide, « / », nom pris) ; `unique_name` ; presse-papier
+  interne `Clipboard` / `CLIPBOARD`, partagé par toutes les ouvertures du
+  navigateur du programme.
+- Écart à P6 / P8 (question de l'utilisateur à l'essai : Gio est-il
+  portable ?) : d'abord écrits avec le presse-papier du système (formats
+  de Caja, wx.Clipboard) et la corbeille par Gio, puis remplacés avant
+  tout commit par un presse-papier interne et send2trash / freedesktop :
+  Python seul, portable (Windows compris), sans PyGObject ; l'échange
+  avec Caja / Nautilus pourra revenir plus tard.
+- `filedialogs.py` (wx) : `CollisionDialog` (« Le fichier « voix.wav » existe déjà dans … » :
+  Remplacer — Fusionner pour un dossier —, Garder les deux, Ignorer,
+  Annuler, case Pour tous les suivants ; Échap = Annuler), `RenameDialog`
+  (nom sans l'extension sélectionné), confirmations Oui / Non
+  (`wx.MessageDialog`).
+- `filecmds.py` : touches de la liste — Ctrl+C / Ctrl+X (« 3 éléments
+  copiés »), Ctrl+V (« collés » / « déplacés », curseur sur le premier
+  élément collé), Suppr (corbeille, Oui par défaut), **Shift+Suppr**
+  (définitif, Non par défaut ; écart au plan qui disait Ctrl+Suppr :
+  Shift+Suppr comme sous Windows et dans Caja, demande de l'utilisateur),
+  F2 ; cible : la sélection, sinon la ligne du curseur ; curseur sur la
+  ligne suivante après une suppression ; refus : bip et annonce ; la
+  pré-écoute est déchargée avant une commande qui touche son media.
+  `MediaBrowserDialog(file_commands=True, clipboard=, file_ui=)`.
+- Test d'autonomie ajusté (shutil, time, urllib ; send2trash facultatif).
+- Vérifié hors ligne : copie, collage dans son dossier et depuis une autre
+  ouverture du navigateur, nom pris, fusion, refus, déplacement (presse-
+  papier vidé), annulation, corbeille freedesktop (fiche .trashinfo),
+  renommage. Tests : 22i1.
+- Premier essai de l'utilisateur, retouches :
+  - libellé « État : » au lieu de « État de la pré-écoute : » (plus court
+    avec Orca) ;
+  - « Type de fichiers » juste après la liste (disposition et ordre de
+    Tab, `MoveAfterInTabOrder`) ;
+  - résultat de l'opération dans la ligne d'état (« Copié : voix.wav »,
+    « Collé : 3 éléments », « Renommé : a.wav → b.wav », « Erreur : … »),
+    `show_note`, jusqu'à la prochaine commande de pré-écoute ou « Fin » ;
+  - la boîte « Nom déjà pris » ne paraît qu'en collant dans un autre
+    dossier (dans le même : copie numérotée, P7) ; F2 sur un nom pris
+    refuse (P9).

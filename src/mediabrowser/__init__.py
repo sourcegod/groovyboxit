@@ -37,6 +37,11 @@
       Droite / Gauche, < / >, cases Lecture automatique (Ctrl+B) et
       Boucler (Ctrl+L), Volume, ligne d'état ; get_autoplay(), get_loop(),
       get_volume_db() à garder par l'hôte ; announce= pour les annonces ;
+    - commandes de fichiers (Phase 9 étape 22h1) : Ctrl+C / X / V par un
+      presse-papier interne, Suppr (corbeille : send2trash s'il est
+      installé, sinon la règle freedesktop sous Linux), Shift+Suppr
+      (définitif), F2 (renommer) ; mediabrowser.fileops : les opérations,
+      Python seul, sans wx (portable C/C++) ;
     - python3 -m mediabrowser [dossier] [--soundfont f.sf2] [--device n] :
       démonstration, avec la pré-écoute de mediapreview.
 

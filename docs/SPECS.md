@@ -105,6 +105,9 @@ groovyboxit/
 │   │   ├── __init__.py   # MediaBrowserDialog, listing exporté
 │   │   ├── __main__.py   # python3 -m mediabrowser [dossier] [--soundfont f.sf2] [--device n] : démonstration avec la pré-écoute de mediapreview, Ok / Annuler, réglages dans ~/.config/mediabrowser/settings.json (22f1)
 │   │   ├── dialog.py     # MediaBrowserDialog : Entrée / Retour arrière, Shift+Espace / Ctrl+A / Ctrl+Shift+A, Type de fichiers, bouton d'action, case ; filtre par format audio (MP3 si libsndfile le lit, 21f2) ; dossiers « Drums/ », bouton Ok, pré-écoute (previewer=) dans tous les champs : Ctrl+Espace, Ctrl+P, Shift+W, Droite / Gauche ±1 s, Ctrl+Droite / Gauche ±5 s, < / >, ( / ) tempo MIDI, Lecture automatique Ctrl+B selon l'état retenu, Boucler Ctrl+L, Volume en liste, ligne d'état « Play: 0:05 / 0:11 » (22f1)
+│   │   ├── filecmds.py   # Commandes de fichiers de la liste (mixin) : Ctrl+C / X / V, Suppr corbeille, Shift+Suppr définitif, F2 (22h1)
+│   │   ├── filedialogs.py # Dialogues Nom déjà pris et Renommer, confirmations (22h1)
+│   │   ├── fileops.py    # Opérations de fichiers sans wx (portable C/C++) : copier / déplacer avec question au nom pris et fusion, corbeille (send2trash s'il est installé, sinon règle freedesktop sous Linux), supprimer, renommer, presse-papier interne (22h1)
 │   │   ├── gtk_cursor.py # Curseur clavier d'une ListBox GTK (copie autonome de ui/gtk_listbox)
 │   │   └── listing.py    # Contenu d'un dossier sans wx (portable C/C++) : dossiers puis medias, tri naturel, Tous les fichiers ; AUDIO_FORMATS, without (21f2)
 │   ├── mediapreview/     # Paquet AUTONOME (numpy, soundfile, mido, libfluidsynth, sounddevice ; sans wx ni import de l'appli, orienté C/C++) : pré-écoute de medias en streaming (Phase 9 étape 22b1)

@@ -51,6 +51,12 @@
     essai de 22f1) et s'arrête en fermant le dialogue. Sans previewer : ni cases ni volume, touches de transport :
     bip. Bouton Ok (22f1) : comme Entrée sur la ligne du curseur.
 
+    Commandes de fichiers (Phase 9 étape 22h1, § 22a1 P6-P9 ; filecmds.py,
+    fileops.py, filedialogs.py), sur la liste : Ctrl+C / Ctrl+X / Ctrl+V par
+    un presse-papier interne (fileops.CLIPBOARD), Suppr : corbeille, Shift+Suppr : suppression définitive (comme sous Windows),
+    F2 : renommer ; un nom déjà pris est demandé (Remplacer, Garder les
+    deux, Ignorer, Pour tous).
+
     Entrée sur une ListBox GTK n'arrive pas à EVT_CHAR_HOOK : elle passe par
     EVT_LISTBOX_DCLICK (comme le double clic). EVT_CHAR_HOOK est posé sur la
     liste seule : sur le dialogue, il casserait sous GTK l'activation des
@@ -63,6 +69,9 @@ import os
 import wx
 
 from . import listing
+from .filecmds import FileCommandsMixin
+from . import fileops
+from .filedialogs import FileDialogsUI
 from .gtk_cursor import select_with_cursor
 
 TYPE_LABELS = {listing.AUDIO: "Audio", listing.MIDI: "MIDI"}
@@ -77,7 +86,7 @@ def volume_line(db):
     return f"Volume {'−' if db < 0 else '+' if db > 0 else ''}{abs(db)} dB"
 
 
-class MediaBrowserDialog(wx.Dialog):
+class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
     ENTER = "enter"          # Entrée sur un media
     ACTION = "action"        # bouton d'action
     EMPTY_DIR = "Dossier vide"
@@ -89,7 +98,8 @@ class MediaBrowserDialog(wx.Dialog):
     def __init__(self, parent, start=None, kinds=None, formats=None, title="Medias",
                  action_label="&Insérer", option_label=None, option=False,
                  filter_index=0, bell=None, select_beep=None, ok_label="&Ok",
-                 previewer=None, autoplay=False, loop=False, volume_db=0, announce=None):
+                 previewer=None, autoplay=False, loop=False, volume_db=0, announce=None,
+                 file_commands=True, clipboard=None, file_ui=None):
         """start : dossier de départ (absent : dossier personnel) ; kinds :
         {extension: type} des medias (listing.DEFAULT_KINDS) ; formats :
         [(libellé, extensions)] proposés un par un dans le filtre
@@ -100,11 +110,13 @@ class MediaBrowserDialog(wx.Dialog):
         select_beep : bip d'une ligne sélectionnée (wx.Bell par défaut) ;
         ok_label : bouton Ok (None : sans) ; previewer : objet de pré-écoute
         (load, play, toggle, toggle_stop, play_from_start, forward, back,
-        stop, set_loop, set_volume_db, change_tempo, transport_text, path,
-        loaded, state, ended, error ;
+        stop, unload, set_loop, set_volume_db, change_tempo, transport_text,
+        path, loaded, state, ended, error ;
         None : sans pré-écoute) ; autoplay, loop, volume_db : valeurs des
         cases et du volume (l'hôte les garde) ; announce(texte) : annonce de
-        l'hôte (barre d'état…)."""
+        l'hôte (barre d'état…) ; file_commands : commandes de fichiers
+        (22h1 ; False : leurs touches passent à GTK) ; clipboard, file_ui :
+        presse-papier et questions (remplacés en test)."""
         super().__init__(parent, title=title,
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self._base_title = title
@@ -124,6 +136,10 @@ class MediaBrowserDialog(wx.Dialog):
         self._autoplay_call = None
         self._timer = None
         self._play_mode = self.STOPPED_MODE   # état retenu (Lecture automatique)
+        self._file_commands = bool(file_commands)
+        self._clipboard = clipboard or fileops.CLIPBOARD
+        self._note = None                     # résultat d'une opération de fichiers (22h1)
+        self._ui = file_ui or FileDialogsUI(self)
 
         self._dir_text = wx.StaticText(self, label="")
         self._list = wx.ListBox(self, style=wx.LB_SINGLE, size=(460, 300))
@@ -133,7 +149,7 @@ class MediaBrowserDialog(wx.Dialog):
 
         self._status = self._autoplay = self._loop = self._volume = None
         if previewer is not None:
-            status_label = wx.StaticText(self, label="État de la &pré-écoute :")
+            status_label = wx.StaticText(self, label="&État :")       # court pour Orca (essai 22h1)
             self._status = wx.TextCtrl(self, value="Aucun media", style=wx.TE_READONLY)
             self._status.Bind(wx.EVT_SET_FOCUS, self._on_status_focus)
             self._status.Bind(wx.EVT_CHAR_HOOK, lambda e: self._on_field_key(e, status=True))
@@ -159,6 +175,8 @@ class MediaBrowserDialog(wx.Dialog):
         self._filter.SetSelection(max(0, min(int(filter_index), len(self._filters) - 1)))
         self._filter.Bind(wx.EVT_CHOICE, lambda e: self.set_filter(self._filter.GetSelection()))
         self._filter.Bind(wx.EVT_CHAR_HOOK, self._on_field_key)
+        filter_label.MoveAfterInTabOrder(self._list)      # liste, libellé, filtre (essai 22h1)
+        self._filter.MoveAfterInTabOrder(filter_label)
 
         self._option = None
         if option_label is not None:
@@ -189,6 +207,7 @@ class MediaBrowserDialog(wx.Dialog):
         vbox = wx.BoxSizer(wx.VERTICAL)
         vbox.Add(self._dir_text, 0, wx.EXPAND | wx.ALL, 8)
         vbox.Add(self._list, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 8)
+        vbox.Add(filter_box, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)   # après la liste (essai 22h1)
         if previewer is not None:
             status_box = wx.BoxSizer(wx.HORIZONTAL)
             status_box.Add(status_label, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
@@ -202,9 +221,8 @@ class MediaBrowserDialog(wx.Dialog):
             volume_box.Add(volume_label, 0, wx.ALIGN_TOP | wx.RIGHT, 6)
             volume_box.Add(self._volume, 1)
             vbox.Add(volume_box, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)
-        vbox.Add(filter_box, 0, wx.EXPAND | wx.ALL, 8)
         if self._option is not None:
-            vbox.Add(self._option, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+            vbox.Add(self._option, 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
         vbox.Add(btn_sizer, 0, wx.ALIGN_RIGHT | wx.ALL, 8)
         self.SetSizer(vbox)
         self.Fit()
@@ -335,6 +353,8 @@ class MediaBrowserDialog(wx.Dialog):
         if key == wx.WXK_BACK and not (ctrl or shift or alt):
             self.go_up()
             return
+        if not alt and self._file_commands and self._file_key(key, ctrl, shift):
+            return
         if not alt and self._transport_key(event, key, ctrl, shift):
             return
         event.Skip()
@@ -462,6 +482,7 @@ class MediaBrowserDialog(wx.Dialog):
     def _after_command(self, ok):
         """État retenu = celui de la pré-écoute après une commande."""
         self._play_mode = self._previewer.state
+        self._note = None
         self.update_status()
         return ok
 
@@ -597,6 +618,7 @@ class MediaBrowserDialog(wx.Dialog):
             p.ended = False
             p.stop()
             self._play_mode = self.STOPPED_MODE
+            self._note = None
             self._announce("Fin")
         self.update_status()
 
@@ -605,9 +627,16 @@ class MediaBrowserDialog(wx.Dialog):
         cesse), relue en y entrant."""
         if self._status is None:
             return
-        text = self._previewer.transport_text()
+        text = self._note if self._note is not None else self._previewer.transport_text()
         if self._status.GetValue() != text and (force or not self._status.HasFocus()):
             self._status.ChangeValue(text)
+
+    def show_note(self, text):
+        """Résultat d'une opération de fichiers dans la ligne d'état,
+        jusqu'à la prochaine commande de pré-écoute (sans pré-écoute :
+        annonce seule)."""
+        self._note = text
+        self.update_status()
 
     def _on_status_focus(self, event):
         self.update_status(force=True)
