@@ -22270,3 +22270,13 @@ l'ouverture. Rien de visible (les fenêtres serviront aux clips de l'appli,
 - Troisième essai : Entrée et Retour arrière sur un dossier coupaient le
   son ; changer de dossier ne coupe plus la pré-écoute ni l'état retenu
   (écart à P4, qui l'arrêtait).
+
+### Avenant 22f2 (correctif — destruction du navigateur)
+
+Trouvé par les tests de 22g1 (plantage dans wx.Yield) : wx ne détruit un
+dialogue qu'au prochain temps mort ; d'ici là, la minuterie de la ligne
+d'état (200 ms) et la Lecture automatique en attente (300 ms) pouvaient
+viser un dialogue à moitié détruit. `MediaBrowserDialog.Destroy()` arrête
+maintenant tout de suite la minuterie, l'appel en attente et la
+pré-écoute (`_shutdown`, aussi à EVT_WINDOW_DESTROY). Rien de visible.
+

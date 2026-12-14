@@ -617,11 +617,25 @@ class MediaBrowserDialog(wx.Dialog):
         self.stop_preview()
         event.Skip()
 
+    def _shutdown(self):
+        """Minuterie, Lecture automatique en attente et pré-écoute arrêtées
+        (une fois)."""
+        if self._timer is not None:
+            self._timer.Stop()
+            self._timer = None
+        self.stop_preview()
+
+    def Destroy(self):
+        """Arrêt immédiat avant la destruction : wx ne détruit un dialogue
+        qu'au prochain temps mort, et la minuterie ou la Lecture automatique
+        visaient sinon un dialogue à moitié détruit (plantage trouvé par les
+        tests de 22g1 ; correctif 22f2)."""
+        self._shutdown()
+        return super().Destroy()
+
     def _on_destroy(self, event):
         if event.GetEventObject() is self:
-            if self._timer is not None:
-                self._timer.Stop()
-            self.stop_preview()
+            self._shutdown()
         event.Skip()
 
     # ------------------------------------------------------------------
