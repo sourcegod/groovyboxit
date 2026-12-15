@@ -17,6 +17,54 @@ Rubriques :
 
 # Phase 9 — Interface
 
+## Phase 9 étape 22 — Pré-écoute et commandes de fichiers du navigateur
+
+2026-12-15 · tag `Phase_9_Etape_22_Preecoute_Commandes_Fichiers_Complet`
+
+### Ajouté
+- Pré-écoute dans « Insérer un media » (par la sortie de l'appli ;
+  fichiers MIDI joués par la soundfont GM des Préférences) : Ctrl+Espace
+  Lecture / Pause, Ctrl+P Lecture / Arrêt, Shift+W depuis le début,
+  Droite / Gauche ±1 s (Ctrl : ±5 s), < / > media précédent / suivant,
+  ( / ) tempo d'un fichier MIDI ±5 BPM ; ces touches marchent depuis tous
+  les champs. Lecture du pattern arrêtée à l'ouverture.
+- Case « Lecture automatique » (Ctrl+B) : le media atteint par les
+  flèches est joué ; case « Boucler » (Ctrl+L) ; liste « Volume » (−40 à
+  +12 dB) ; ligne « État : » (« Play: 0:05 / 0:11 », ou le résultat de la
+  dernière commande de fichiers) ; bouton Ok (comme Entrée). Lecture
+  automatique, Boucler, Volume et le dernier dossier sont gardés d'un
+  lancement à l'autre.
+- Commandes de fichiers sur la liste (sélection, sinon la ligne du
+  curseur) : Ctrl+C / Ctrl+X / Ctrl+V (dans le même dossier : copie
+  « voix_2.wav » ; nom déjà pris ailleurs : Remplacer — Fusionner pour un
+  dossier —, Garder les deux, Ignorer, Annuler, « Pour tous les
+  suivants ») ; Suppr : à la corbeille (Oui par défaut) ; Shift+Suppr :
+  suppression définitive (Non par défaut), comme sous Windows ; F2 :
+  renommer. Résultats annoncés (« 3 éléments copiés »).
+- Démonstrations `python3 -m mediapreview fichier` et `python3 -m
+  mediabrowser` avec pré-écoute (--soundfont, --device).
+
+### Modifié
+- Navigateur : dossiers affichés « Drums/ », libellé « État : », « Type
+  de fichiers » juste après la liste ; aide F1 complétée.
+
+### Corrigé
+- Deux pistes MIDI sur le même canal d'une banque : le Solo de la
+  seconde (ou le Mute de la première) ne coupe plus tout le canal, à
+  l'écoute comme à l'export.
+
+### Technique
+- Nouveau paquet autonome `src/mediapreview/` (streaming, FluidSynth par
+  ctypes, sortie sounddevice), portable C/C++ ; `mediabrowser` :
+  `fileops.py` (Python seul, corbeille par send2trash ou freedesktop),
+  `filecmds.py`, `filedialogs.py`, transport par un objet de pré-écoute
+  reçu ; `ui/mw_media.py` (pré-écoute sur le Mixer, préférences
+  `media_autoplay`, `media_loop`, `media_volume_db`,
+  `media_browser_dir`) ; `TrackRouter._bus_audible`.
+- Tests : `test_mediapreview.py`, `test_mediapreview_midi.py`,
+  `test_mediabrowser_preview.py`, `test_mediabrowser_files.py`,
+  `test_media_preview_app.py`, canal partagé dans `test_post_fader.py`.
+
 ## Phase 9 étape 21 — Insérer un media (partiel)
 
 2026-12-13 · tag `Phase_9_Etape_21_Inserer_Media_Partiel`

@@ -22445,3 +22445,65 @@ main façon Winamp (W, X, C, V, B) ; l'étape 22 se termine comme prévu.
   gardée rendue sans pilote), 2 équivalentes (pause ou lecture retenue :
   seul l'arrêt compte ; piste sans banque : jamais piste du bus d'un
   canal).
+
+### Clôture de l'étape 22 (22l1)
+
+**Bilan** (2026-12-15, 6921 + 275 + 28 tests verts) : P1-P3 — paquet
+autonome `src/mediapreview/` (AudioStream en streaming par un fil de
+lecture commun, Preview — transport, boucle, volume en rampe, tempo des
+fichiers MIDI —, MidiSource et liaison ctypes de libfluidsynth avec
+saut et état des canaux rejoué, sortie sounddevice, démonstration) ;
+P4, P12 — transport dans le navigateur (Ctrl+Espace, Ctrl+P, Shift+W,
+±1 / ±5 s, < / >, ( / ), Lecture automatique, Boucler, Volume, ligne
+« État : ») par un objet de pré-écoute reçu, sans import ; P6-P9, P11 —
+commandes de fichiers (presse-papier interne, Ctrl+C / X / V, nom déjà
+pris avec fusion, corbeille par send2trash ou freedesktop, Shift+Suppr,
+F2), `fileops` sans wx ; P10, P14 — dans l'appli, pré-écoute sur le Mixer,
+soundfont GM, réglages et dossier gardés dans les préférences, aide F1.
+
+Écarts au plan : Space laissé aux cases et boutons (Ctrl+Espace,
+Shift+W) ; pas de presse-papier du système ni de Gio, pour la
+portabilité ; Shift+Suppr au lieu de Ctrl+Suppr, comme sous Windows ;
+Lecture automatique qui joue dès l'ouverture (essais) ; avenant des
+essais de 22h1 reporté (Suites).
+
+**Commits** : 22a1 (plan), 22b1 (paquet mediapreview), 22b2 (correctif
+fenêtre vide), 22c1 (tests), 22d1 (MIDI), 22d2 (correctif tour sans
+progrès), 22e1 (tests), 22f1 (transport), 22f2 (correctif destruction),
+22g1 (tests), 22h1 (commandes de fichiers), 22h2 (correctif raison de la
+corbeille), 22i1 (tests), 22j1 (appli), 22j2 (correctif Solo d'un canal
+partagé), 22k1 (tests), 22l1 (clôture).
+
+**Leçons** :
+- Mutations : un lot trop gros, des pytest orphelins sans `killpg` et une
+  boucle sans fin dans le fil audio (corrigée en 22d2) ont saturé la
+  machine ; depuis, lots de 8 au plus, groupe tué, gardes de mémoire et
+  de secteur.
+- Batterie usée : le système hiberne sur une batterie critique, jugée au
+  temps restant ; les passages lourds se font sur secteur, sous témoin,
+  après `sync`.
+- wx ne détruit un dialogue qu'au prochain temps mort : minuterie et
+  appel différé sont arrêtés dans `Destroy()` (22f2).
+- Une question de portabilité de l'utilisateur (Gio ?) a remplacé, avant
+  tout commit, le presse-papier du système et Gio par du Python seul.
+- Une nouvelle clé de configuration peut masquer une propriété existante
+  du même nom (`media_dir`) : les tests de l'étape 21 l'ont vu.
+- Une fenêtre partagée entre tests partage aussi ses préférences : les
+  tests qui en écrivent les isolent.
+- Le Solo d'une piste qui partage un canal de banque coupait le canal
+  (bus de la première piste) : trouvé à l'essai, pas par les tests (22j2).
+- Ne jamais vider la corbeille de l'utilisateur pour retirer un fichier
+  d'essai.
+
+**Essais de l'utilisateur** : 22b1, 22d1 (deux essais), 22f1 (trois
+essais), 22h1 (deux essais), 22j1 (deux essais) : concluants.
+
+**Suites** :
+- touches à une main façon Winamp (W, X, C, V, B ; Ctrl+Espace peu
+  pratique) avec l'avenant des essais de 22h1 : champ « Nom du fichier »,
+  « Trier par » (Nom, Taille, Date, Extension, croissant / décroissant),
+  F5, Shift+Haut/Bas ;
+- tempo ( / ) des fichiers audio ; bouton « Sortie Matériel » (P13) ;
+- streaming par défaut dans l'appli (P3 : sampler, synthés, clips) ;
+- ffmpeg en option ; échange du presse-papier avec Caja / Nautilus ;
+- aide F1 : aller à une section sans tout lire.
