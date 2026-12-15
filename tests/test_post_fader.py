@@ -16,7 +16,10 @@
       pistes en Post-Fader, fermés ensuite ; échos baissés avec le volume ;
     - Mixer > Effets Pré-Fader (« Volume Post-Fader » jusqu'à la Phase 9
       étape 16b1, mots de Reaper) : bascule, pistes visées, Undo, annonce ;
-    - source « Boucle » de l'export audio (13d3).
+    - source « Boucle » de l'export audio (13d3) ;
+    - canal de banque partagé, Solo et Mute (Phase 9 étape 22k1, tests de
+      22j2) : le bus de la première piste reste ouvert tant qu'une piste du
+      canal est entendue, fermé sinon ; notes de la piste muette écartées.
     Date: Sun, 06/12/2026
     Author: Coolbrother
 """
@@ -570,3 +573,92 @@ def test_loop_source_with_selected_tracks(loop_win):
     loop_win._player._cur_track = 2
     job, *_ = loop_win._audio_export_job(D.SOURCE_LOOP, True, None, False, 0, lambda m: None)
     assert job["tracks"] == {2} and job["label"] == "Boucle (piste 3 ; 1:1:1 à 2:1:1)"
+
+
+# ----------------------------------------------------------------------
+# Canal de banque partagé : Solo et Mute (Phase 9 étape 22k1, tests de 22j2)
+# ----------------------------------------------------------------------
+
+def _shared(channel=6):
+    """Pistes 2 et 5 (indices 1 et 4) sur le canal channel d'une banque."""
+    router, eng, *_ = _make_router()
+    for t in (1, 4):
+        router.assign_slot(t, BANK_A)
+        router.program_change(t, 0, channel=channel)
+    assert router.channel_tracks(channel) == [1, 4] and router.channel_owner(channel) == 1
+    return router, eng
+
+
+@pytest.mark.parametrize("mutes, solos, open_", [
+    ({}, {4}, True),                 # Solo de la seconde : le canal passe toujours
+    ({1}, set(), True),              # Mute de la première seule
+    ({1, 4}, set(), False),          # les deux muettes
+    ({}, {0}, False),                # Solo d'une piste hors du canal
+    ({4}, {4}, False),               # la seconde en Solo mais muette
+    ({}, {1}, True),                 # Solo de la première
+])
+def test_shared_channel_bus_of_the_first_track(mutes, solos, open_):
+    router, _eng = _shared()
+    router._track_mutes = [t in mutes for t in range(len(router._track_mutes))]
+    router._track_solos = [t in solos for t in range(len(router._track_solos))]
+    router.set_track_volume(1, 50)
+    router.set_track_pan(1, 20)
+    vol, pan = router.bus_fader(1)
+    if open_:
+        assert vol > 0 and pan == 20                 # volume et pan de la piste du bus (B2)
+    else:
+        assert (vol, pan) == (0.0, 0)
+
+
+def test_shared_channel_second_track_bus_follows_its_own_rule():
+    router, _eng = _shared()
+    router._track_mutes[4] = True                    # son bus ne reçoit pas le canal
+    assert router.bus_fader(4) == (0.0, 0) and router.bus_fader(1)[0] > 0
+    router._track_mutes[4] = False
+    router._track_solos[1] = True
+    assert router.bus_fader(4) == (0.0, 0)
+
+
+def test_unshared_muted_tracks_stay_closed():
+    router, _eng = _shared()
+    router._track_solos[4] = True
+    assert router.bus_fader(0) == (0.0, 0)           # pas de banque
+    router.assign_slot(2, BANK_A)
+    router.program_change(2, 0, channel=3)           # banque, canal à elle seule
+    assert router.bus_fader(2) == (0.0, 0)
+    assert router._bus_audible(2) is False and router._bus_audible(1) is True
+
+
+def test_shared_channel_owner_changes_with_the_channel():
+    router, _eng = _shared()
+    router._track_solos[4] = True
+    router.program_change(1, 0, channel=7)           # la piste 2 quitte le canal 7
+    assert router.channel_owner(6) == 4
+    assert router.bus_fader(1) == (0.0, 0) and router.bus_fader(4)[0] > 0
+
+
+def test_shared_channel_pre_fader_untouched():
+    router, _eng = _shared()
+    router._track_post_fader[1] = False
+    router._track_solos[4] = True
+    assert router.bus_fader(1) == (1.0, 0)
+
+
+def test_shared_channel_gains_synced_to_the_driver():
+    router, _eng = _shared()
+    seen = {}
+    driver = SimpleNamespace(set_bus_gain=lambda t, v, p, ramp=True: seen.__setitem__(t, v),
+                             bus_ids=lambda: [1, 4])
+    router._track_solos[4] = True
+    router.sync_bus_gains(driver, ramp=False)
+    assert seen[1] > 0 and seen[4] > 0 and seen[0] == 0.0
+
+
+def test_muted_first_track_notes_still_not_played():
+    router, eng = _shared()
+    router._track_solos[4] = True
+    eng.calls.clear()
+    router.on_patch_tape(1, 60, 100, 200)            # hors solo : rien
+    assert eng.of("note_on") == []
+    router.on_patch_tape(4, 62, 100, 200)
+    assert [c[1:3] for c in eng.of("note_on")] == [(6, 62)]

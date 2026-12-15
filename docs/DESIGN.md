@@ -22428,3 +22428,20 @@ main façon Winamp (W, X, C, V, B) ; l'étape 22 se termine comme prévu.
   Limite : les queues d'une note de la piste muette qui sonnait encore ne
   sont pas coupées par le bus (le mode exclusif coupe déjà toutes les
   notes à son entrée).
+
+### Avancement 22k1 (tests — appli et canal partagé)
+
+- Nouveau `tests/test_media_preview_app.py` (29 tests, vraie fenêtre,
+  pilote et pré-écoute factices) : clés des préférences, `make_preview`,
+  `_media_previewer` (sans pilote, échec, gardée, soundfont), fermeture,
+  pré-écoute branchée pendant le dialogue seulement et déchargée même en
+  erreur, pattern arrêté avant, réglages et dossier écrits s'ils ont
+  changé, erreur d'écriture ignorée, dossier gardé au lancement suivant.
+- `test_post_fader.py` : canal de banque partagé (12 tests de 22j2).
+- `test_mediabrowser_preview.py` : Lecture automatique de l'essai de 22j1
+  (tests ajoutés en 22j1, compte de SPECS mis à jour : 67).
+- Mutations par lots de 8, sur secteur : 32, 30 tuées (3 après ajout de
+  tests : clés Boucler / Lecture automatique confondues, pré-écoute
+  gardée rendue sans pilote), 2 équivalentes (pause ou lecture retenue :
+  seul l'arrêt compte ; piste sans banque : jamais piste du bus d'un
+  canal).
