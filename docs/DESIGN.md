@@ -22507,3 +22507,146 @@ essais), 22h1 (deux essais), 22j1 (deux essais) : concluants.
 - streaming par défaut dans l'appli (P3 : sampler, synthés, clips) ;
 - ffmpeg en option ; échange du presse-papier avec Caja / Nautilus ;
 - aide F1 : aller à une section sans tout lire.
+
+## Phase 9 étape 23a1 — Touches Winamp, tri et nom du fichier du navigateur (plan)
+
+Suite de l'étape 22 (Suites ; report de l'avenant des essais de 22h1) :
+Ctrl+Espace est peu pratique pour naviguer en écoutant ; l'utilisateur
+veut les touches à une main de Winamp et ce qui manquait à l'essai de
+22h1 (tri, F5, champ « Nom du fichier », Shift+Haut/Bas). Demandes et
+réponses de l'utilisateur du 2026-12-15 ; tout reste dans le paquet
+autonome `src/mediabrowser/` (sans import de l'appli ni de mediapreview),
+l'appli et la démonstration ne font que garder les réglages.
+
+### Décisions
+
+**W1 — Touches Winamp** (lettres seules, sans Ctrl ni Alt), dans la liste
+et dans les autres champs du dialogue (cases, Volume, ligne d'état, Type
+de fichiers, Trier par), jamais dans « Nom du fichier » (W8) :
+- W : media précédent — remplace < ; B : media suivant — remplace > (même
+  règle que l'étape 22 : parmi les medias sélectionnés, sinon ceux de la
+  liste ; le curseur suit, joué depuis le début) ; < et > retirés ;
+- X : Lecture — à l'arrêt : joue le media au curseur ; en pause : reprend ;
+  déjà en lecture du media au curseur : recommence au début (comme
+  Winamp ; réponse de l'utilisateur : Ctrl+Espace reste utile dans les
+  champs où X n'est pas permis, « Nom du fichier ») ; un autre media au
+  curseur : chargé et joué depuis le début ;
+- C : Pause — en lecture : pause ; en pause : reprend (Play / Pause, comme
+  Winamp ; validé par l'utilisateur) ; rien de chargé ou à l'arrêt : bip ;
+- V : Arrêt — arrêt, retour au début, état retenu « arrêté » (comme
+  Ctrl+P à l'arrêt) ; déjà à l'arrêt : bip.
+Les Ctrl+lettre gardent leur sens (Ctrl+C / X / V : presse-papier,
+Ctrl+B, Ctrl+L, Ctrl+P).
+
+**W2 — Espace et Ctrl+Espace.**
+- Espace : Lecture / Pause (ancien Ctrl+Espace), de retour, mais sur la
+  liste des fichiers et la ligne d'état seulement ; ailleurs, Espace reste
+  aux cases et aux boutons (essai de 22f1) ;
+- Ctrl+Espace : lecture depuis le début (ancien Shift+W, retiré) ;
+- Ctrl+P (Lecture / Arrêt) gardé ; Shift+Espace (sélection) inchangé.
+
+**W3 — Recherche par Shift+lettre** (la recherche par lettre de GTK ne
+marche pas, et les lettres seules sont prises par W1) : sur la liste,
+Shift+lettre (ou chiffre) va à la ligne suivante, après le curseur et en
+reprenant au début, dont le nom commence par ce qu'on a tapé, sans casse ;
+lettres tapées à moins d'une seconde d'intervalle : le préfixe s'allonge
+(« Shift+D, Shift+R » → « dr… ») ; la même lettre répétée passe à la ligne
+suivante qui commence par elle (comme l'Explorateur de Windows) ; aucune :
+bip. Avec Lecture automatique, le media atteint est joué comme par une
+flèche.
+
+**W4 — Shift+Haut / Shift+Bas : sélection de lignes qui se suivent**
+(oubli de l'étape 21). La première Shift+flèche pose une ancre sur la
+ligne du curseur ; la sélection devient celle d'avant l'ancre plus toutes
+les lignes de l'ancre au curseur (revenir en arrière retire les lignes
+quittées) ; une flèche seule, Shift+Espace, Ctrl+A ou un changement de
+dossier oublient l'ancre. Bip au bout de la liste ; select_beep à chaque
+ligne ajoutée, comme Shift+Espace. Dossiers compris, comme Shift+Espace.
+
+**W5 — F5 : relire le dossier.** La liste est relue (fichiers ajoutés ou
+retirés par un autre programme) ; sélection gardée pour les lignes encore
+là, curseur sur le même nom (sinon la même ligne, bornée) ; annonce
+« Liste relue : 12 éléments ». La pré-écoute continue. Dans la liste et
+dans les autres champs.
+
+**W6 — « Trier par »** : liste déroulante (wx.Choice, comme Type de
+fichiers) placée AVANT la liste des fichiers (disposition et ordre de
+Tab : dossier courant, Trier par, liste, Type de fichiers…) ; huit lignes :
+« Nom (croissant) », « Nom (décroissant) », « Taille (croissant) »,
+« Taille (décroissant) », « Date (croissant) », « Date (décroissant) »,
+« Extension (croissant) », « Extension (décroissant) ». Écartées : deux
+listes (critère, sens) — un Tab de plus pour Orca.
+- `listing.list_dir(chemin, kinds, all_files, sort="name",
+  descending=False)` ; `Entry` gagne `size` et `mtime` (un `stat` par
+  ligne, lu par `DirEntry.stat()` ; illisible : 0) ; `listing.SORTS` ;
+- les dossiers restent en tête (comme Caja) ; par Nom et par Date ils
+  suivent le critère et le sens ; par Taille et par Extension, par nom ;
+- à égalité (même taille, même extension…) : tri naturel du nom
+  (« prise 2 » avant « prise 10 ») ;
+- changer de tri : liste retriée, sélection et curseur gardés (même nom).
+
+**W7 — Filtre et tri gardés.** `MediaBrowserDialog(sort=, descending=,
+filter_label=)` et `get_sort()`, `get_filter_label()` ; le filtre est
+gardé par son libellé (« WAV (*.wav, *.wave, …) »), pas par son numéro :
+la liste des filtres change selon les formats lus (MP3 retiré si
+libsndfile ne le lit pas) ; libellé inconnu : première ligne. `filter_index`
+reste accepté (appels de l'étape 21).
+- appli : clés `media_sort` (name, size, date, ext ; défaut name),
+  `media_sort_descending` (défaut false), `media_filter` (libellé ; défaut
+  vide = première ligne) dans `preferences.json`, écrites à la fermeture
+  du navigateur s'ils ont changé (comme `media_autoplay`) ;
+- démonstration `python3 -m mediabrowser` : `sort`, `sort_descending`,
+  `filter` dans `~/.config/mediabrowser/settings.json` (réponse 5 de
+  l'utilisateur).
+
+**W8 — Champ « Nom du fichier »** (TextCtrl, libellé avant lui, placé
+APRÈS la liste des fichiers, avant Type de fichiers) : on tape un nom puis
+Entrée (`TE_PROCESS_ENTER`) :
+- nom d'un dossier de la liste (sans casse) : dossier ouvert ; « .. » :
+  dossier parent ; un chemin (« / » dedans, « ~ » au début) vers un
+  dossier : ouvert ;
+- nom d'un fichier de la liste : curseur dessus, focus rendu à la liste
+  (Orca lit la ligne) ; pas de validation directe (Entrée sur la liste ou
+  Ok le fait ; accepté par l'utilisateur, à confirmer à l'essai) ;
+- début de nom seulement : curseur sur la première ligne qui commence par
+  lui ;
+- motif avec * ou ? (`fnmatch`, sans casse, léger : réponse 1) : toutes
+  les lignes qui y répondent sont sélectionnées (« * »), curseur sur la
+  première, annonce « 3 éléments sélectionnés » ;
+- rien ne répond : bip, « Aucun fichier : voix » ; le champ garde son texte.
+Dans ce champ, lettres, Espace, flèches, Retour arrière et F2 restent au
+texte ; seules les touches Ctrl de pré-écoute (Ctrl+Espace, Ctrl+P,
+Ctrl+B, Ctrl+L) et F5 y sont prises.
+
+**W9 — Portée exclue** : tempo des fichiers audio, Sortie Matériel,
+échange du presse-papier avec Caja, recherche dans l'aide F1 (Suites de
+l'étape 22, inchangées) ; pas de colonnes taille / date dans les lignes
+(Orca lirait tout à chaque ligne ; accepté par l'utilisateur, à revoir à
+l'essai si besoin).
+
+**W10 — Appli et aide.** `ui/mw_media.py` passe et garde tri et filtre
+(W7) ; aide F1 (`docs/shortcuts.md`, section Insérer un media) : nouvelles
+touches, < / > et Shift+W retirés ; SPECS.
+
+### Étapes
+
+23b1 tri, F5 et réglages gardés dans le paquet (listing, Trier par,
+`sort=` / `filter_label=`, démonstration) → 23c1 tests → 23d1 touches
+(Winamp W / X / C / V / B, Espace, Ctrl+Espace, Shift+Haut/Bas,
+Shift+lettre) → 23e1 tests → 23f1 champ « Nom du fichier » → 23g1 tests →
+23h1 appli (préférences, F1, SPECS) → 23i1 tests → 23j1 clôture.
+
+### Risques
+
+- Espace et lettres seules sur la ListBox GTK : vérifier par de vraies
+  touches qu'elles arrivent à EVT_CHAR_HOOK avant la recherche de GTK.
+- Shift+lettre : GetKeyCode donne la majuscule avec ou sans Shift ; le
+  test se fait sur ShiftDown (et pas sur GetUnicodeKey seul) ; Verr. Maj.
+  à vérifier à l'essai.
+- Lettres dans un wx.Choice fermé (Type de fichiers, Trier par) : GTK peut
+  y chercher une ligne ; le crochet du champ les prend avant.
+- Entrée dans le champ « Nom du fichier » : `TE_PROCESS_ENTER` ne doit pas
+  activer le bouton par défaut (Entrée cassée sur les boutons si le
+  crochet est posé sur le dialogue : crochet sur le champ seul).
+- Un `stat` par ligne : lent sur un gros dossier réseau ; mesuré à
+  l'essai (dossier de quelques milliers de fichiers).
