@@ -155,6 +155,7 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
             self._status.Bind(wx.EVT_CHAR_HOOK, lambda e: self._on_field_key(e, status=True))
             self._autoplay = wx.CheckBox(self, label="Lecture &automatique (Ctrl+B)")
             self._autoplay.SetValue(bool(autoplay))
+            self._autoplay.Bind(wx.EVT_CHECKBOX, lambda e: self._autoplay_changed())
             self._loop = wx.CheckBox(self, label="&Boucler (Ctrl+L)")
             self._loop.SetValue(bool(loop))
             self._loop.Bind(wx.EVT_CHECKBOX, lambda e: previewer.set_loop(self._loop.GetValue()))
@@ -169,6 +170,7 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
             self._volume.Bind(wx.EVT_CHAR_HOOK, self._on_field_key)
             previewer.set_loop(bool(loop))
             previewer.set_volume_db(db)
+            self._autoplay_changed()          # cochée : les flèches jouent dès l'ouverture
 
         filter_label = wx.StaticText(self, label="&Type de fichiers :")   # avant sa liste
         self._filter = wx.Choice(self, choices=[label for label, _k, _a in self._filters])
@@ -558,8 +560,20 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
         if self._autoplay is None:
             return self._refuse()
         self._autoplay.SetValue(not self._autoplay.GetValue())
+        self._autoplay_changed()
         self._announce("Lecture automatique : " + ("oui" if self._autoplay.GetValue() else "non"))
         return True
+
+    def _autoplay_changed(self):
+        """Case cochée (Ctrl+B, Espace, ouverture) : à l'arrêt, l'état retenu
+        passe en lecture — le media atteint par les flèches est joué sans
+        attendre Ctrl+Espace (essai de 22j1) ; un arrêt demandé ensuite
+        (Ctrl+P) l'arrête de nouveau."""
+        if self._autoplay.GetValue() and self._play_mode == self.STOPPED_MODE:
+            self._play_mode = self.PLAYING_MODE
+
+    def _autoplay_on(self):
+        return self._autoplay is not None and self._autoplay.GetValue()
 
     def toggle_loop(self):
         """Ctrl+L : case Boucler."""
@@ -617,7 +631,8 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
         if p.ended:
             p.ended = False
             p.stop()
-            self._play_mode = self.STOPPED_MODE
+            if not self._autoplay_on():       # Lecture automatique : le suivant jouera (22j1)
+                self._play_mode = self.STOPPED_MODE
             self._note = None
             self._announce("Fin")
         self.update_status()

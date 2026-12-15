@@ -318,6 +318,37 @@ Alt+X            Ouvrir l'explorateur (Projects, Preset, Kit, Patch, Sound, Banq
   Alt+U          Case « Un media par piste » : cochée, chaque media sur sa
                  piste, tous à la position ; décochée, bout à bout sur une
                  même piste (une chaîne par type)
+  Alt+O          Bouton Ok : comme Entrée
+  Pré-écoute (par la sortie de l'appli ; fichiers MIDI joués par la
+  soundfont GM des Préférences), depuis tous les champs :
+  Ctrl+Espace    Lecture / Pause du media au curseur
+  Ctrl+P         Lecture / Arrêt (l'arrêt ramène au début)
+  Shift+W        Lecture depuis le début
+  Droite/Gauche  Avancer / reculer de 1 s ; avec Ctrl : 5 s (pas dans la
+                 ligne d'état)
+  < / >          Media précédent / suivant (parmi les sélectionnés, sinon
+                 parmi les medias de la liste)
+  ( / )          Tempo d'un fichier MIDI : +5 / −5 BPM
+  Ctrl+B         Case « Lecture automatique » : dans l'état retenu (lecture
+                 ou pause), le media atteint par le curseur est joué
+  Ctrl+L         Case « Boucler »
+  Alt+V          Volume de la pré-écoute (−40 à +12 dB)
+  Alt+E          Ligne « État : » (« Play: 0:05 / 0:11 », ou le résultat de
+                 la dernière commande de fichiers)
+                 Lecture automatique, Boucler et Volume sont gardés d'une
+                 fois à l'autre ; la lecture du pattern est arrêtée à
+                 l'ouverture
+  Commandes de fichiers, sur la liste (sélection, sinon la ligne du
+  curseur, dossiers compris) :
+  Ctrl+C / Ctrl+X  Copier / couper ; Ctrl+V : coller dans le dossier
+                 courant (dans le même dossier : copie « voix_2.wav ») ;
+                 nom déjà pris dans un autre dossier : Remplacer (Fusionner
+                 pour un dossier), Garder les deux, Ignorer, Annuler, case
+                 « Pour tous les suivants »
+  Suppr          Mettre à la corbeille (confirmation, Oui par défaut ; disque
+                 sans corbeille, comme /tmp : refusé)
+  Shift+Suppr    Supprimer définitivement (confirmation, Non par défaut)
+  F2             Renommer (nom déjà pris, vide ou avec « / » : refusé)
   Alt+T          Type de fichiers : Medias, Audio, puis chaque format audio
                  (AIFF, FLAC, MP3, OGG, WAV, avec leurs extensions), MIDI,
                  Tous les fichiers (*.*). MP3 lu par libsndfile 1.1.0 et plus

@@ -22368,3 +22368,49 @@ pré-écoute (`_shutdown`, aussi à EVT_WINDOW_DESTROY). Rien de visible.
 - Mutations par lots de 8, sur secteur : 56, 54 tuées, 2 équivalentes
   (Pour tous retenu avec Annuler : l'opération s'arrête de toute façon ;
   `splitext` d'un nom commençant par un point le garde déjà entier).
+
+### Report de l'avenant (utilisateur, 2026-12-14)
+
+Les demandes de l'essai de 22h1 — champ « Nom du fichier », liste
+« Trier par » (Nom, Taille, Date, Extension, croissant / décroissant), F5
+pour relire le dossier, Shift+Haut/Bas pour sélectionner des fichiers qui
+se suivent — sont reportées à un autre chantier, avec les touches à une
+main façon Winamp (W, X, C, V, B) ; l'étape 22 se termine comme prévu.
+
+### Avancement 22j1 (implémentation — appli)
+
+- `ui/mw_media.py` : `make_preview(samplerate, soundfont)` (import tardif
+  de mediapreview ; soundfont absente : `find_soundfont()`) ;
+  `_media_previewer()` — Preview créée à la première ouverture et gardée
+  (soundfont chargée une fois ; changée aux Préférences : reprise),
+  None sans pilote ou sans paquet (navigateur sans transport) ;
+  à l'ouverture : lecture du pattern arrêtée (`_stop_playback_for_render`,
+  position gardée), `preview.mix_into` branché par
+  `Mixer.add_render_source`, retiré à la fermeture et media déchargé ;
+  navigateur avec `previewer`, `autoplay` / `loop` / `volume_db` des
+  préférences, `announce = _show_status` (barre d'état) ; boutons Ok +
+  Insérer + Annuler (Ok déjà là depuis 22f1) ; commandes de fichiers
+  actives.
+- `app_config.py` : `media_autoplay`, `media_loop` (défaut false),
+  `media_volume_db` (−40 à +12, défaut 0) ; écrits dans
+  `preferences.json` à la fermeture du navigateur s'ils ont changé
+  (`_save_media_settings`), pas dans le dialogue des Préférences.
+- `main_window._on_close` : `_media_preview_close()` (synthé libéré).
+- Aide F1 (`docs/shortcuts.md`) : pré-écoute, Ok, Volume, État,
+  commandes de fichiers. SPECS : mw_media, ligne de la Phase 9.
+- Faux navigateur des tests de l'étape 21 : lecture des trois réglages.
+- Premier essai de l'utilisateur (2026-12-15), retouches :
+  - Lecture automatique cochée (à l'ouverture, par Ctrl+B ou Espace sur la
+    case) : l'état retenu passe en lecture, le media atteint par les
+    flèches est joué sans attendre Ctrl+Espace ; un arrêt demandé (Ctrl+P)
+    l'arrête de nouveau ; « Fin » avec la case cochée : le media suivant
+    jouera (avant : à l'arrêt) ; tests de 22g1 ajustés ;
+  - dossier du navigateur gardé d'un lancement à l'autre : clé
+    `media_browser_dir` des préférences (pas `media_dir`, déjà prise par
+    le dossier des medias de l'appli), écrite à la fermeture du
+    navigateur ; départ : dossier de la session, sinon celui-là, sinon
+    celui du projet ; tests de l'étape 21 : préférences isolées.
+- Suite notée (essai de 22j1, chantier à part) : l'aide F1 se lit d'un
+  bloc, sans moyen d'aller à une section (« Insérer un media ») ; penser
+  à une recherche ou à une liste des sections.
+

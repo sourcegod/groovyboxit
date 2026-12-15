@@ -474,7 +474,14 @@ def test_cursor_move_schedules_autoplay_only_when_checked(make):
 def test_autoplay_follows_the_kept_state(make):
     dlg = make(autoplay=True)
     _at(dlg, "a.wav")
-    assert dlg.autoplay_now() is False and dlg.p.calls[2:] == []   # à l'arrêt : rien
+    _calls(dlg)
+    assert dlg._play_mode == PLAYING                         # cochée : jouée dès l'ouverture (22j1)
+    assert dlg.autoplay_now() and _calls(dlg) == [("load", "a.wav"), ("start",)]
+    _list_key(dlg, ord("P"), ctrl=True)                      # arrêt demandé
+    _calls(dlg)
+    _at(dlg, "b.wav")
+    assert dlg.autoplay_now() is False and _calls(dlg) == []       # après un arrêt : rien
+    _at(dlg, "a.wav")
     _list_key(dlg, wx.WXK_SPACE, ctrl=True)                  # lecture
     _calls(dlg)
     assert dlg.autoplay_now() is False and _calls(dlg) == []       # déjà joué
@@ -505,7 +512,7 @@ def test_autoplay_on_same_media_paused_plays_it(make):
 
 
 def test_end_announced_once_and_stops(make):
-    dlg = make(autoplay=True)
+    dlg = make(autoplay=False)
     _at(dlg, "a.wav")
     _list_key(dlg, wx.WXK_SPACE, ctrl=True)
     dlg.p.ended = True
@@ -516,6 +523,48 @@ def test_end_announced_once_and_stops(make):
     assert dlg.said == ["Fin"]
     _at(dlg, "b.wav")
     assert dlg.autoplay_now() is False                       # après la fin : à l'arrêt
+
+
+def test_autoplay_off_at_opening_waits_for_a_command(make):
+    dlg = make(autoplay=False)
+    _at(dlg, "a.wav")
+    assert dlg._play_mode == STOPPED and dlg.autoplay_now() is False
+
+
+def test_autoplay_checked_later_plays_with_the_arrows(make):
+    dlg = make(autoplay=False)
+    _list_key(dlg, ord("B"), ctrl=True)
+    assert dlg._play_mode == PLAYING
+    dlg2 = make(autoplay=False)
+    dlg2._autoplay.SetValue(True)                            # Espace sur la case
+    evt = wx.CommandEvent(wx.wxEVT_CHECKBOX, dlg2._autoplay.GetId())
+    evt.SetEventObject(dlg2._autoplay)
+    dlg2._autoplay.GetEventHandler().ProcessEvent(evt)
+    assert dlg2._play_mode == PLAYING
+    _at(dlg2, "b.wav")
+    _calls(dlg2)
+    assert dlg2.autoplay_now() and _calls(dlg2) == [("load", "b.wav"), ("start",)]
+
+
+def test_unchecking_keeps_the_mode(make):
+    dlg = make(autoplay=True)
+    _list_key(dlg, ord("B"), ctrl=True)
+    assert dlg._autoplay.GetValue() is False and dlg._play_mode == PLAYING
+    _at(dlg, "a.wav")
+    dlg._cursor_moved()
+    assert dlg._autoplay_call is None                        # case décochée : rien de programmé
+
+
+def test_end_with_autoplay_next_media_plays(make):
+    dlg = make(autoplay=True)
+    _at(dlg, "a.wav")
+    _list_key(dlg, wx.WXK_SPACE, ctrl=True)
+    dlg.p.ended = True
+    dlg.poll_preview()
+    assert dlg.said == ["Fin"] and dlg.p.state == STOPPED and dlg._play_mode == PLAYING
+    _at(dlg, "b.wav")
+    _calls(dlg)
+    assert dlg.autoplay_now() and _calls(dlg) == [("load", "b.wav"), ("start",)]
 
 
 def test_status_not_changed_under_focus(make):

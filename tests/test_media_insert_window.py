@@ -112,6 +112,9 @@ class FakeBrowser:
     def get_filter(self):  return self._filter
     def get_option(self):  return self._option
     def get_mode(self):    return FakeBrowser.answer.get("mode", MediaBrowserDialog.ENTER)
+    def get_autoplay(self):  return FakeBrowser.answer.get("autoplay", self.kw.get("autoplay"))
+    def get_loop(self):      return FakeBrowser.answer.get("loop", self.kw.get("loop"))
+    def get_volume_db(self): return FakeBrowser.answer.get("volume_db", self.kw.get("volume_db"))
 
     def get_entries(self):
         return [listing.Entry(os.path.basename(p), p, listing.kind_of(p))
@@ -146,6 +149,10 @@ def media(win, tmp_path, monkeypatch):
     monkeypatch.setattr(win, "_audio_dir", "")
     monkeypatch.setattr(win, "_media_browser_factory", FakeBrowser)
     monkeypatch.setattr(win, "_midi_insert_dialog_factory", FakeMidiDialog)
+    cfg = win._cfg                    # préférences à part : dossier et réglages écrits (22j1)
+    monkeypatch.setattr(cfg, "_prefs_path", str(tmp_path / "preferences.json"))
+    monkeypatch.setattr(cfg, "_prefs", {})
+    monkeypatch.setattr(cfg, "_data", dict(cfg._data))
     for name, value in (("_media_dir", None), ("_media_filter", 0),
                         ("_media_separate", True), ("_media_with_tempo", False)):
         monkeypatch.setattr(win, name, value, raising=False)

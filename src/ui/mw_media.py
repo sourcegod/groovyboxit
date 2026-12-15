@@ -9,6 +9,13 @@
     fichiers audio copiés en WAV dans le dossier des fichiers audios ;
     calcul dans media_insert (sans wx), appliqué au store, au pattern joué
     et au routeur ; un point d'Undo ; annonce.
+    Pré-écoute (Phase 9 étape 22j1, § 22a1 P10, P14) : Preview du paquet
+    mediapreview branchée sur le Mixer de l'appli (add_render_source)
+    pendant que le navigateur est ouvert, gardée d'une ouverture à l'autre
+    (soundfont chargée une fois), soundfont gm_soundfont ; lecture du
+    pattern arrêtée à l'ouverture ; Lecture automatique, Boucler et Volume
+    gardés dans preferences.json ; annonces du navigateur dans la barre
+    d'état ; commandes de fichiers du navigateur.
     Refus : ligne Master, enregistrement, piste courante gelée (quand le
     media y va), nombre maximum de pistes.
     Date: Sat, 12/12/2026
@@ -75,10 +82,21 @@ class _AudioInfo:
         return media_insert.AudioMedia(self.name, file, self.frames, self.samplerate)
 
 
+def make_preview(samplerate, soundfont):
+    """Preview de mediapreview (import tardif : paquet facultatif) ;
+    soundfont absente : celle trouvée sur le système."""
+    from mediapreview import Preview, find_soundfont
+    if not soundfont or not os.path.isfile(soundfont):
+        soundfont = find_soundfont()
+    return Preview(samplerate=samplerate, soundfont=soundfont)
+
+
 class MediaInsertMixin:
 
     _media_browser_factory = MediaBrowserDialog          # remplacés en test
     _midi_insert_dialog_factory = MidiInsertDialog
+    _media_preview_factory = staticmethod(make_preview)
+    _media_preview = None                                # gardée (22j1)
 
     # Derniers choix de la session (M2, M8, M12)
     _media_dir = None
@@ -99,9 +117,56 @@ class MediaInsertMixin:
         return self._track_count_refused(ACTION)
 
     def _media_start_dir(self):
+        """Dernier dossier de la session, sinon celui gardé dans les
+        préférences (22j1), sinon le dossier du projet."""
         project = getattr(self, "_project_path", None)
-        return listing.start_dir([self._media_dir,
+        return listing.start_dir([self._media_dir, self._cfg.media_browser_dir or None,
                                   os.path.dirname(project) if project else None])
+
+    def _media_previewer(self):
+        """Pré-écoute du navigateur, créée à la première ouverture puis
+        gardée ; None sans pilote audio ou sans mediapreview (le navigateur
+        marche alors sans transport)."""
+        driver = getattr(self, "_audio_driver", None)
+        if driver is None:
+            return None
+        soundfont = getattr(self, "_gm_soundfont", None)
+        if self._media_preview is None:
+            try:
+                self._media_preview = self._media_preview_factory(driver.samplerate, soundfont)
+            except Exception:                        # ImportError, numpy, soundfile…
+                return None
+        elif soundfont and os.path.isfile(soundfont):
+            self._media_preview.soundfont = soundfont   # changée aux Préférences
+        return self._media_preview
+
+    def _media_preview_close(self):
+        """Fermeture de l'appli : synthé de la pré-écoute libéré."""
+        if self._media_preview is not None:
+            self._media_preview.close()
+            self._media_preview = None
+
+    def _save_media_settings(self, folder, preview=None):
+        """Dossier du navigateur et réglages de la pré-écoute (autoplay,
+        loop, volume_db ; None : sans pré-écoute) dans preferences.json,
+        s'ils ont changé ; erreur d'écriture ignorée."""
+        cfg = self._cfg
+        values = {}
+        if folder and os.path.abspath(folder) != cfg.media_browser_dir:
+            values["media_browser_dir"] = os.path.abspath(folder)
+        if preview is not None:
+            autoplay, loop, volume_db = preview
+            for key, value, now in (("media_autoplay", bool(autoplay), cfg.media_autoplay),
+                                    ("media_loop", bool(loop), cfg.media_loop),
+                                    ("media_volume_db", int(volume_db), cfg.media_volume_db)):
+                if value != now:
+                    values[key] = value
+        if not values:
+            return
+        try:
+            cfg.save_preferences(values)
+        except OSError:
+            pass
 
     def _insert_media_dialog(self, before=None):
         """Insertion > Insérer un media…, Explorateur > Media : navigateur,
@@ -112,21 +177,39 @@ class MediaInsertMixin:
         if self._media_refused():
             return []
         kinds, formats = browser_types()
-        dlg = self._media_browser_factory(
-            self, start=self._media_start_dir(), kinds=kinds, formats=formats,
-            title="Insérer un media",
-            action_label="&Insérer", option_label="&Un media par piste",
-            option=self._media_separate, filter_index=self._media_filter,
-            bell=self._alert_beep)
+        self._stop_playback_for_render()               # P14 : pattern arrêté, position gardée
+        preview, source = self._media_previewer(), None
+        if preview is not None:
+            preview.unload()
+            source = preview.mix_into
+            self._audio_driver.add_render_source(source)
+        cfg = self._cfg
+        settings = None
         try:
-            ok = dlg.ShowModal() == wx.ID_OK
-            self._media_dir = dlg.get_dir()
-            self._media_filter = dlg.get_filter()
-            self._media_separate = bool(dlg.get_option())
-            entries = dlg.get_entries() if ok else []
-            on_current = dlg.get_mode() == MediaBrowserDialog.ENTER
+            dlg = self._media_browser_factory(
+                self, start=self._media_start_dir(), kinds=kinds, formats=formats,
+                title="Insérer un media",
+                action_label="&Insérer", option_label="&Un media par piste",
+                option=self._media_separate, filter_index=self._media_filter,
+                bell=self._alert_beep, previewer=preview,
+                autoplay=cfg.media_autoplay, loop=cfg.media_loop,
+                volume_db=cfg.media_volume_db, announce=self._show_status)
+            try:
+                ok = dlg.ShowModal() == wx.ID_OK
+                self._media_dir = dlg.get_dir()
+                self._media_filter = dlg.get_filter()
+                self._media_separate = bool(dlg.get_option())
+                entries = dlg.get_entries() if ok else []
+                on_current = dlg.get_mode() == MediaBrowserDialog.ENTER
+                if preview is not None:
+                    settings = (dlg.get_autoplay(), dlg.get_loop(), dlg.get_volume_db())
+            finally:
+                dlg.Destroy()
         finally:
-            dlg.Destroy()
+            if source is not None:
+                self._audio_driver.remove_render_source(source)
+                preview.unload()
+        self._save_media_settings(self._media_dir, settings)
         if not ok or not entries:
             self._show_status(f"{ACTION} annulée")
             return []

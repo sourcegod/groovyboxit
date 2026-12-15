@@ -635,6 +635,8 @@ class MainWindow(PatternMixin, SongMixin, ProjectMixin, TrackMixin, PadMixin,
         self._midi.close()
         if hasattr(self, "_monitor_stop_all"):        # monitoring (20d1)
             self._monitor_stop_all()
+        if hasattr(self, "_media_preview_close"):     # pré-écoute du navigateur (22j1)
+            self._media_preview_close()
         self._audio_driver.close()
         if self._bank_engine is not None:
             self._bank_engine.close()

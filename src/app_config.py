@@ -445,6 +445,36 @@ class AppConfig:
         l'Explorateur (à construire)."""
         return self._get_bool("explorer_autoplay", True)
 
+    # Pré-écoute du navigateur de medias (Phase 9 étape 22j1, § 22a1 P10) :
+    # réglages gardés d'une ouverture à l'autre, écrits à la fermeture du
+    # navigateur (pas dans le dialogue des Préférences)
+    MEDIA_VOLUME_MIN, MEDIA_VOLUME_MAX = -40, 12
+
+    @property
+    def media_autoplay(self):
+        """Clé "media_autoplay" (défaut false) : case Lecture automatique du
+        navigateur de medias."""
+        return self._get_bool("media_autoplay", False)
+
+    @property
+    def media_loop(self):
+        """Clé "media_loop" (défaut false) : case Boucler du navigateur."""
+        return self._get_bool("media_loop", False)
+
+    @property
+    def media_browser_dir(self):
+        """Clé "media_browser_dir" : dernier dossier du navigateur de medias
+        (absolu ; "~" développé), ou "" (essai de 22j1 : gardé d'un
+        lancement à l'autre ; à ne pas confondre avec media_dir)."""
+        value = self._get_str("media_browser_dir")
+        return os.path.expanduser(value) if value else ""
+
+    @property
+    def media_volume_db(self):
+        """Clé "media_volume_db" (−40 à +12, défaut 0) : volume de la
+        pré-écoute du navigateur, en dB."""
+        return self._get_int("media_volume_db", 0, self.MEDIA_VOLUME_MIN, self.MEDIA_VOLUME_MAX)
+
     # Nombre maximum de pistes d'un pattern (Phase 9 étape 15b1, § 15a D2)
     MAX_TRACKS_DEFAULT = 99
     MAX_TRACKS_LIMIT   = 999
