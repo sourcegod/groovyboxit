@@ -22414,3 +22414,17 @@ main façon Winamp (W, X, C, V, B) ; l'étape 22 se termine comme prévu.
   bloc, sans moyen d'aller à une section (« Insérer un media ») ; penser
   à une recherche ou à une liste des sections.
 
+### Avenant 22j2 (correctif — Solo d'une piste qui partage un canal de banque)
+
+- Trouvé à l'essai de 22j1 : deux pistes MIDI sur le même canal d'une
+  banque, Solo (exclusif ou non) de la seconde : on ne l'entend plus. Le
+  canal passe par le bus de la première piste qui le joue (§ 12a B2) ; en
+  Post-Fader (défaut), `bus_fader` mettait ce bus à 0 parce que la
+  première piste était hors solo, coupant tout le canal.
+- `TrackRouter._bus_audible` : le bus d'une piste muette ou hors solo
+  reste ouvert s'il porte un canal de banque joué aussi par une piste
+  entendue ; les notes de la piste muette ne sont toujours pas jouées
+  (`on_*_tape`). Vaut à l'écoute et à l'export (même `sync_bus_gains`).
+  Limite : les queues d'une note de la piste muette qui sonnait encore ne
+  sont pas coupées par le bus (le mode exclusif coupe déjà toutes les
+  notes à son entrée).

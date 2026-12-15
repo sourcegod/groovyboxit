@@ -896,10 +896,12 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
         audio, comme ses clips et son entrée ; courbe GM sinon, comme ses
         voix et le CC7), pan de piste (le pan global est la balance du mix,
         14b1), 0 si la piste est muette
-        ou hors solo (ses queues se taisent aussi, F6)."""
+        ou hors solo (ses queues se taisent aussi, F6) — sauf si son bus porte
+        un canal de banque partagé dont une autre piste est entendue
+        (_bus_audible, Phase 9 étape 22j2)."""
         if not self.post_fader(track_idx):
             return 1.0, 0
-        if not self._track_is_audible(track_idx):
+        if not self._bus_audible(track_idx):
             return 0.0, 0
         vol = self._track_volumes[track_idx] / 100.0
         kinds = getattr(self, "_track_kinds", None)
@@ -912,6 +914,22 @@ class TrackRouter(TrackMidiOutMixin, TrackAudioMixin, TrackLiveMixMixin):
         if kind != "audio":
             vol = gm_gain(vol)
         return vol, self._track_pans[track_idx]
+
+    def _bus_audible(self, track_idx):
+        """Vrai si le bus de la piste doit être entendu : la piste l'est, ou
+        son bus reçoit un canal de banque (B2 : la première piste du canal)
+        joué aussi par une piste entendue — Solo de la piste 2 qui partage le
+        canal de la piste 1 : le canal passe toujours par le bus de la piste
+        1, qui ne doit pas le couper (essai de 22j1). Les notes de la piste
+        muette, elles, ne sont pas jouées (on_*_tape)."""
+        if self._track_is_audible(track_idx):
+            return True
+        if self._chan_slot_of(track_idx) is None:
+            return False
+        channel = self._track_cur_channels[track_idx]
+        if self.channel_owner(channel) != track_idx:
+            return False
+        return any(self._track_is_audible(t) for t in self.channel_tracks(channel))
 
     def sync_bus_gains(self, driver=None, ramp=True):
         """Étage de volume des bus des pistes au niveau (pilote du gestionnaire
