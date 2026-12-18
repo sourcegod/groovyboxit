@@ -22966,3 +22966,145 @@ course dans une chaîne d'effets), 23i4 (tests), 23j1 (clôture).
   option, presse-papier avec Caja / Nautilus, aide F1 : aller à une
   section sans tout lire.
 
+
+## Phase 9 étape 24a1 — Insérer des mesures vides (plan)
+
+Demande de l'utilisateur du 2026-12-18 : comme « Insert Time/Measures »
+de Sonar, insérer du temps vide sur les pistes sélectionnées : leurs
+événements après le point d'insertion sont décalés vers la droite, la
+place libérée reste silencieuse ; un seul point d'Undo par insertion.
+Réponses de l'utilisateur : clips et notes qui traversent le point
+coupés (I4) ; cases « Décaler » dans le dialogue pour la carte de tempo,
+la boucle et les limiteurs, comme les cases « Slide » de Sonar (I5) ;
+« Ticks » = le pas de la grille (I2) ; ordre de Tab comme le dialogue de
+Sonar, position d'abord, et unités Secondes et Frames ajoutées
+(2026-12-19, relecture du plan) ; cases comme Sonar, avec les écarts
+dits en I4 et I6 (2026-12-19, après la recherche ci-dessous).
+
+Dialogue de Sonar (documentation de SONAR X3 et SONAR LE, « Insert
+Time/Measures dialog », « Inserting time or measures into a project »),
+dans cet ordre : « At Time » (position), « Insert » (nombre ; Measures,
+Seconds, Ticks, Frames), « Slide » : Events in Tracks, Markers,
+Meter/Key Changes, Tempo Changes. Sans sélection, tout le projet est
+décalé (tout coché) ; avec des pistes sélectionnées, seuls leurs
+événements le sont par défaut. La documentation ne dit rien des notes ni
+des clips qui traversent le point. Écarts retenus : Battements en plus ;
+Ticks = pas de la grille (le tick de Sonar est une fraction de noire) ;
+une seule signature par pattern, donc pas de case Meter/Key.
+
+### Décisions
+
+**I1 — Menu.** Insertion > « Insérer des me&sures vides… », juste après
+« Insérer un media… », fenêtre principale (comme lui) ; sans raccourci
+(Sonar n'en a pas) ; la lettre « s » est libre dans le menu Insertion.
+
+**I2 — Dialogue « Insérer des mesures vides »**, ordre de Tab comme dans
+Sonar (position, nombre, unité, cases) :
+1. « Position d'insertion » : liste des positions connues (ListBox, comme
+   le dialogue Sélection des limiteurs) — Position courante, Début du
+   pattern, Fin du pattern (après la dernière mesure : des mesures vides
+   ajoutées au bout), Limiteur gauche, Limiteur droit (exclu, donc le pas
+   après lui), Début de boucle, Fin de boucle, Personnalisé ;
+2. champ « Position (bar:beat:tick) » ; la liste remplit le champ, une
+   frappe dans le champ remet la liste sur « Personnalisé » ;
+3. « Nombre » : liste de valeurs courantes (1, 2, 3, 4, 6, 8, 12, 16, 24,
+   32, Personnalisé) ;
+4. champ « Nombre à insérer » (même mécanique ; entier ≥ 1) ;
+5. « Unités » : liste Mesures, Battements, Ticks, Secondes, Frames ;
+   défaut Mesures ; Ticks = pas de la grille (3e nombre de
+   « mesure:battement:tick ») ;
+6. trois cases « Décaler » (I6), comme « Slide » dans Sonar :
+   « Événements des pistes » (cochée par défaut), « Décaler la boucle et
+   les limiteurs » (les marqueurs de Sonar) et « Décaler les tempos »
+   (décochées par défaut) ;
+7. boutons Ok (par défaut) et Annuler ; Échap = Annuler ; Ctrl+P lecture
+   comme dans le dialogue des limiteurs ; nombre invalide ou nul : refus,
+   bip et message, le dialogue reste ouvert.
+- Crochets de touches sur les champs seulement (jamais sur le dialogue :
+  Entrée cassée sur les boutons, Phase 8).
+
+**I3 — Unités → pas.** Mesures : × pas par mesure ; Battements : × pas
+par battement ; Ticks : × 1. Secondes et Frames : durée convertie en pas
+à la carte de tempo à partir de P (tempo au point d'insertion, et ses
+changements s'il y en a dans la durée), arrondie au pas le plus proche,
+au moins 1 (les notes sont au pas ; le temps flottant des notes n'existe
+pas encore) ; Frames à 30 images par seconde (défaut de Sonar ; réglage
+de la cadence : une suite). L'annonce dit les pas obtenus (« 2 secondes =
+8 ticks »).
+
+**I4 — Pistes visées** : la sélection de pistes, sinon la piste courante
+(règle du TrackEditor, comme nos autres dialogues ; écart à Sonar, qui
+prend alors tout le projet) ; ligne Master : refusé ; enregistrement en
+cours : refusé ; une piste gelée parmi elles : refusé, en la nommant
+(son rendu ne suivrait plus) ; lecture du pattern arrêtée d'abord,
+position gardée (comme Insérer un media).
+
+**I5 — Décalage des événements** (case « Événements des pistes »
+cochée) de n pas au point P (en pas, de 0 à la fin du pattern) sur
+chaque piste visée :
+- tout événement à P ou après (notes, grille, CC, Program Change, Pitch
+  Bend, clips audio) : time + n ;
+- note qui commence avant P et finit après : raccourcie jusqu'à P (choix
+  de l'utilisateur : la place libérée est silencieuse) ;
+- clip audio qui traverse P : coupé en deux fenêtres sur le même fichier
+  (`start` / `length`, Phase 8 étape 14e3) ; la longueur de la 1re partie
+  vient de la durée de P − début à la carte de tempo (clips à vitesse
+  réelle, 14d1) ; la 2e partie commence à P + n ;
+- les autres pistes ne bougent pas.
+
+**I6 — Cases « Décaler »** (ce qui est à P ou après) ; « Événements des
+pistes » cochée par défaut, les deux autres décochées par défaut, quelles
+que soient les pistes visées (choix de l'utilisateur ; Sonar ne les coche
+que pour tout le projet) ; les trois décochées : Ok refusé (« Rien à
+décaler »), bip, le dialogue reste ouvert ; « Événements des pistes »
+décochée : seuls la boucle, les limiteurs et les tempos cochés bougent,
+le pattern s'allonge quand même (I7) :
+- tempos : changements de tempo à P ou après, + n ; le tempo de départ
+  ne change pas ; décochée : la carte reste en place (les événements
+  décalés jouent alors à d'autres tempos, comme dans Sonar) ;
+- boucle et limiteurs : début de boucle et limiteur gauche à P ou après,
+  fin de boucle et limiteur droit (exclus) après P : + n.
+
+**I7 — Longueur du pattern** : allongé jusqu'à contenir tout le temps
+inséré, en mesures entières : ceil((total + n) / pas par mesure) ; plus
+de MAX_BARS (999) mesures : refusé avant tout changement (bip, message).
+
+**I8 — Undo et annonce** : un seul point d'Undo par insertion (« Insérer
+2 mesures vides »), pris avant de toucher au pattern gardé et au pattern
+joué (comme Insérer un media) ; un Ctrl+Z rend tout (événements, clips
+coupés, tempos, boucle, limiteurs, longueur). Annonce : « 2 mesures
+vides insérées à 3:1:1 : pistes 1, 3 ; pattern de 10 mesures ».
+
+**I9 — Données sans wx** : nouveau module `src/time_insert.py` —
+`steps_for(unit, count, pattern, pos)` (I3), `plan_insert_time(pattern,
+pos, steps, tracks, shift_tempos, shift_marks, clip_frames)` (refus,
+nouvelle longueur, ce qui bouge) et `apply_insert_time(pattern, plan)` ;
+`clip_frames(payload)` donné par l'appli (taille et taux du fichier d'un
+clip sans `length`) ; testable sans fenêtre ; boucle et limiteurs rendus
+par le plan (ils vivent dans le pattern et dans le TrackEditor).
+
+**I10 — Aide et docs** : aide F1 (Insertion), SPECS (ligne Phase 9,
+arborescence, tests), changeLog à la clôture.
+
+**I11 — Portée exclue** : éditeur MIDI (une suite : la piste de
+l'éditeur) ; supprimer du temps (l'inverse, « Delete Time » de Sonar :
+une suite) ; cadence des frames réglable.
+
+### Étapes
+
+24b1 données (`time_insert.py`) → 24c1 tests → 24d1 dialogue, menu,
+appli, F1 (essai de l'utilisateur) → 24e1 tests → 24f1 clôture.
+
+### Risques
+
+- Coupure d'un clip : la durée en échantillons vient de la carte de
+  tempo au moment de la coupure ; un arrondi d'un échantillon ne doit
+  laisser ni trou ni doublon entre les deux parties (start + length).
+- Secondes et Frames arrondies au pas : une durée courte à tempo lent
+  peut donner moins d'un pas (au moins 1, annoncé).
+- Pattern joué et pattern gardé : appliquer le même plan aux deux
+  (identifiants des événements gardés pour ce qui ne bouge pas).
+- Limiteurs : ils vivent dans le TrackEditor et dans le projet (Undo) ;
+  vérifier que Ctrl+Z les rend.
+- Listes du dialogue : Orca doit annoncer les lignes (ListBox GTK,
+  curseur par `select_with_cursor`).
