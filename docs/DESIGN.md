@@ -22738,3 +22738,17 @@ Shift+lettre) → 23e1 tests → 23f1 champ « Nom du fichier » → 23g1 tests 
 - Tests de l'étape 22 ajustés (Espace sur la liste et les listes
   déroulantes, Ctrl+Espace = depuis le début, lettres seules prises par la
   recherche, Shift+5). Aide F1 : 23h1. Tests : 23e1.
+
+### Avancement 23e1 (tests de 23d1)
+
+- Nouveau `tests/test_mediabrowser_keys.py` (47 tests, dont deux gui) :
+  Espace et Ctrl+Espace selon le champ, sans pré-écoute ; Shift+Haut /
+  Shift+Bas (première frappe, avance, retour jusqu'à la ligne de départ,
+  nouvelle plage, sélection d'avant, bips, ancre oubliée) ; recherche par
+  lettre (début allongé, lettre répétée, délai, Shift+chiffre, rien
+  trouvé) ; vraies touches GTK.
+- Mutations par lots de 8, sur secteur : 37, 36 tuées (une après ajout
+  d'un test : ligne du curseur gardée quand elle répond au début allongé),
+  une équivalente (copie de la sélection d'avant à l'ancre : elle n'est
+  jamais modifiée en place, chaque plage la remplace par un nouvel
+  ensemble).
