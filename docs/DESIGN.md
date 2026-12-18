@@ -22838,3 +22838,19 @@ Shift+lettre) → 23e1 tests → 23f1 champ « Nom du fichier » → 23g1 tests 
 - Tests ajustés : `test_media_insert_window.py` (navigateur factice :
   `get_filter_label`, `get_sort` ; arguments du premier appel ; choix
   gardés après Annuler, par les préférences).
+
+### Avancement 23i1 (tests de 23h1)
+
+- Nouveau `tests/test_media_browse_prefs_app.py` (35 tests, gui) :
+  AppConfig (media_sort et ses valeurs invalides, media_sort_descending,
+  media_filter, MEDIA_SORTS = critères de `mediabrowser.listing`) ;
+  Insérer un media avec le navigateur factice (arguments, écriture de ce
+  qui a changé seulement, première ligne du filtre écrite "", après Ok,
+  avec la pré-écoute en un seul enregistrement) ; vrai navigateur,
+  ShowModal remplacé (choix repris à l'ouverture et au lancement
+  suivants, libellé inconnu → première ligne).
+- Reste de 23h1 retiré : la fixture `media` de
+  `test_media_insert_window.py` remettait `_media_filter`, qui n'existe
+  plus.
+- Mutations (lots de 8, sur secteur) : 18, toutes tuées.
+

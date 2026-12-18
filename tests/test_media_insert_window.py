@@ -156,7 +156,7 @@ def media(win, tmp_path, monkeypatch):
     monkeypatch.setattr(cfg, "_prefs_path", str(tmp_path / "preferences.json"))
     monkeypatch.setattr(cfg, "_prefs", {})
     monkeypatch.setattr(cfg, "_data", dict(cfg._data))
-    for name, value in (("_media_dir", None), ("_media_filter", 0),
+    for name, value in (("_media_dir", None),
                         ("_media_separate", True), ("_media_with_tempo", False)):
         monkeypatch.setattr(win, name, value, raising=False)
     monkeypatch.setattr(FakeBrowser, "seen", [])
