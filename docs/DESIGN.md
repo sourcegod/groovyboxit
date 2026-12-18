@@ -22869,3 +22869,24 @@ Shift+lettre) → 23e1 tests → 23f1 champ « Nom du fichier » → 23g1 tests 
   une limite de 10 s. Même vérification (sous-alimentations, données dans
   l'ordre) ; 0,5 à 0,6 s, même processeur chargé ; plus de test lent
   signalé sur deux passages Avancé.
+
+### Correctif 23i3 (course entre l'interface et le callback audio dans une chaîne d'effets)
+
+- Avertissement vu au niveau Avancé (une fois sur deux passages, sans
+  échec) : `AttributeError: 'NoneType' object has no attribute 'cur'` dans
+  `amplifier.process`, appelé par `Chain.process` depuis le callback audio
+  (étage Master).
+- Cause : le fil audio lit la chaîne (`slots = self._slots`) au début du
+  bloc ; si le fil de l'interface la remplace pendant ce bloc
+  (`track_effects.sync_chain` → `chain.load`, aussi `remove`, `close`), les
+  anciens effets sont fermés (`_close` : état None) alors que le fil audio
+  va encore les traiter. L'exception était avalée par cffi (le flux
+  continue) mais le bloc restait à moitié traité : un clic possible à
+  chaque changement d'effet pendant la lecture, sur les pistes comme sur
+  le Master. Code de l'appli, pas des tests.
+- Correctif : `Chain.process` lit l'état d'un effet une seule fois et
+  saute un effet déjà fermé pour ce bloc ; le bloc suivant passe par la
+  nouvelle chaîne. Pour le portage C : ne libérer les anciens effets
+  qu'après le bloc en cours.
+- Test (23i4) : un effet factice remplace la chaîne au milieu d'un bloc
+  (même AttributeError sans le correctif), avec et sans fondu de bypass.

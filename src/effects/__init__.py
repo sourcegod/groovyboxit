@@ -362,14 +362,20 @@ class Chain:
             dry = self._scratch("_dry", frames)
             dry[:] = block
         for slot in slots:
-            if slot.etype is None or (slot.cur == 0.0 and slot.tgt == 0.0):
+            # état lu une fois : le fil de l'interface peut remplacer la
+            # chaîne (load, remove, close) pendant ce bloc et fermer les
+            # anciens effets (état None) ; un effet fermé est sauté pour ce
+            # bloc (Phase 9 étape 23i3). En C : libérer les anciens effets
+            # seulement après le bloc en cours.
+            state = slot.state
+            if slot.etype is None or state is None or (slot.cur == 0.0 and slot.tgt == 0.0):
                 continue
             if slot.cur == slot.tgt:
-                slot.etype.process(slot.state, block, block)
+                slot.etype.process(state, block, block)
                 continue
             dry2 = self._scratch("_dry2", frames)
             dry2[:] = block
-            slot.etype.process(slot.state, block, block)
+            slot.etype.process(state, block, block)
             g, slot.cur = self._fade(slot.cur, slot.tgt, frames)
             block[:] = dry2 + (block - dry2) * g
         if chain_fading:
