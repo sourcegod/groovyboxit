@@ -319,11 +319,32 @@ Alt+X            Ouvrir l'explorateur (Projects, Preset, Kit, Patch, Sound, Banq
                  piste, tous à la position ; décochée, bout à bout sur une
                  même piste (une chaîne par type)
   Alt+O          Bouton Ok : comme Entrée
+  Shift+Bas/Haut Étendre la sélection : la 1re frappe sélectionne la ligne
+                 du curseur sans bouger ; en revenant, les lignes se
+                 désélectionnent jusqu'à celle de départ comprise
+  Lettre, chiffre  Recherche dans la liste : ligne suivante qui commence par
+                 ce caractère (sans casse) ; frappé vite (moins d'une
+                 seconde), allonge le début cherché ; rien : bip
+  F5             Relire la liste (« Liste relue : N élément(s) »)
+  Alt+R          Trier par : Nom, Taille, Date, Extension, en ordre croissant
+                 ou décroissant ; dossiers toujours en tête ; par Taille,
+                 taille totale des dossiers et taille affichée sur chaque
+                 ligne (« Drums/ (5,2 Go) »)
+  Alt+N          Nom du fichier : Entrée y va. Nom d'un dossier, « .. » ou
+                 chemin (« / », « ~ », relatif au dossier courant) : l'ouvre ;
+                 nom ou début de nom d'un fichier : curseur dessus ; motif
+                 avec * ? [ ] (comme « *.wav ») : sélectionne les lignes
+                 qui correspondent ; trouvé : retour à la liste ; rien :
+                 bip, « Aucun fichier : … »
   Pré-écoute (par la sortie de l'appli ; fichiers MIDI joués par la
   soundfont GM des Préférences), depuis tous les champs :
-  Ctrl+Espace    Lecture / Pause du media au curseur
+  Espace         Lecture / Pause du media au curseur (liste, Trier par,
+                 Type de fichiers, ligne d'état ; ailleurs : Ctrl+Espace)
+  Ctrl+Espace    Lecture depuis le début
   Ctrl+P         Lecture / Arrêt (l'arrêt ramène au début)
-  Shift+W        Lecture depuis le début
+                 Sur un dossier ou un fichier non media, Espace et Ctrl+P
+                 agissent sur le media qui joue (pour couper le son et mieux
+                 entendre le lecteur d'écran)
   Droite/Gauche  Avancer / reculer de 1 s ; avec Ctrl : 5 s (pas dans la
                  ligne d'état)
   < / >          Media précédent / suivant (parmi les sélectionnés, sinon
@@ -335,9 +356,9 @@ Alt+X            Ouvrir l'explorateur (Projects, Preset, Kit, Patch, Sound, Banq
   Alt+V          Volume de la pré-écoute (−40 à +12 dB)
   Alt+E          Ligne « État : » (« Play: 0:05 / 0:11 », ou le résultat de
                  la dernière commande de fichiers)
-                 Lecture automatique, Boucler et Volume sont gardés d'une
-                 fois à l'autre ; la lecture du pattern est arrêtée à
-                 l'ouverture
+                 Lecture automatique, Boucler, Volume, Trier par et Type de
+                 fichiers sont gardés d'une fois à l'autre ; la lecture du
+                 pattern est arrêtée à l'ouverture
   Commandes de fichiers, sur la liste (sélection, sinon la ligne du
   curseur, dossiers compris) :
   Ctrl+C / Ctrl+X  Copier / couper ; Ctrl+V : coller dans le dossier

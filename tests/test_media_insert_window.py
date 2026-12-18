@@ -102,14 +102,17 @@ class FakeBrowser:
         FakeBrowser.seen.append(kw)
         a = FakeBrowser.answer
         self._dir = a.get("dir", kw["start"])
-        self._filter = a.get("filter", kw["filter_index"])
+        self._filter = a.get("filter", kw["filter_label"] or "Medias (Audio, MIDI)")
+        self._sort = a.get("sort", (kw["sort"], kw["descending"]))      # 23h1
         self._option = a.get("option", kw["option"])
 
     def ShowModal(self):
         return wx.ID_OK if FakeBrowser.answer.get("ok", True) else wx.ID_CANCEL
 
     def get_dir(self):     return self._dir
-    def get_filter(self):  return self._filter
+    def get_filter_label(self):  return self._filter
+    def get_filter(self):  return 0 if self._filter == "Medias (Audio, MIDI)" else 1
+    def get_sort(self):    return self._sort
     def get_option(self):  return self._option
     def get_mode(self):    return FakeBrowser.answer.get("mode", MediaBrowserDialog.ENTER)
     def get_autoplay(self):  return FakeBrowser.answer.get("autoplay", self.kw.get("autoplay"))
@@ -250,19 +253,22 @@ def test_browser_arguments_first_time(win, media):
     assert kw["title"] == "Insérer un media"
     assert kw["action_label"] == "&Insérer"
     assert kw["option_label"] == "&Un media par piste"
-    assert kw["option"] is True and kw["filter_index"] == 0
+    assert kw["option"] is True and kw["filter_label"] is None             # première ligne (23h1)
+    assert (kw["sort"], kw["descending"]) == ("name", False)
     assert kw["kinds"][".mid"] == listing.MIDI and kw["kinds"][".wav"] == listing.AUDIO
     assert kw["formats"] == listing.AUDIO_FORMATS
     assert win.statuses[-1] == "Insertion de media annulée"
 
 
 def test_session_choices_kept_even_after_cancel(win, media):
-    FakeBrowser.answer = {"ok": False, "dir": str(media), "filter": 5, "option": False}
+    FakeBrowser.answer = {"ok": False, "dir": str(media), "filter": "MIDI", "option": False,
+                          "sort": ("size", True)}
     win._insert_media_dialog()
     FakeBrowser.answer = {"ok": False}
     win._insert_media_dialog()
     kw = FakeBrowser.seen[1]
-    assert (kw["start"], kw["filter_index"], kw["option"]) == (str(media), 5, False)
+    assert (kw["start"], kw["filter_label"], kw["option"]) == (str(media), "MIDI", False)
+    assert (kw["sort"], kw["descending"]) == ("size", True)                # préférences (23h1)
 
 
 def test_vanished_session_dir_falls_back_to_project_dir(win, media):

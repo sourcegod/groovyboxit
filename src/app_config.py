@@ -475,6 +475,28 @@ class AppConfig:
         pré-écoute du navigateur, en dB."""
         return self._get_int("media_volume_db", 0, self.MEDIA_VOLUME_MIN, self.MEDIA_VOLUME_MAX)
 
+    # Tri et type de fichiers du navigateur (Phase 9 étape 23h1, § 23a1 W7)
+    MEDIA_SORTS = ("name", "size", "date", "ext")
+
+    @property
+    def media_sort(self):
+        """Clé "media_sort" (name, size, date, ext ; défaut name) : tri de
+        la liste du navigateur de medias."""
+        value = self._get_str("media_sort")
+        return value if value in self.MEDIA_SORTS else "name"
+
+    @property
+    def media_sort_descending(self):
+        """Clé "media_sort_descending" (défaut false) : tri décroissant."""
+        return self._get_bool("media_sort_descending", False)
+
+    @property
+    def media_filter(self):
+        """Clé "media_filter" : libellé de la ligne de Type de fichiers
+        (« WAV (*.wav, …) ») ; "" : la première ligne. Gardé par son libellé :
+        la liste des filtres change avec les formats lus."""
+        return self._get_str("media_filter")
+
     # Nombre maximum de pistes d'un pattern (Phase 9 étape 15b1, § 15a D2)
     MAX_TRACKS_DEFAULT = 99
     MAX_TRACKS_LIMIT   = 999

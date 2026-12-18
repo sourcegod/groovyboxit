@@ -22816,3 +22816,25 @@ Shift+lettre) → 23e1 tests → 23f1 champ « Nom du fichier » → 23g1 tests 
 - Le test gui cache son dialogue avant la fin (destruction différée) ;
   le niveau Avancé a aussi révélé un test fragile de l'étape 19, corrigé
   à part (23f3).
+
+### Avancement 23h1 (appli : réglages gardés, aide F1)
+
+- `app_config.py` : clés `media_sort` (name, size, date, ext ; autre
+  valeur : name), `media_sort_descending` (défaut false), `media_filter`
+  (libellé de la ligne de Type de fichiers ; "" : la première ligne).
+- `ui/mw_media.py` : le navigateur reçoit `sort`, `descending` et
+  `filter_label` des préférences (W7) ; à la fermeture, Ok ou Annuler,
+  ils sont écrits s'ils ont changé, avec le dossier et la pré-écoute
+  (`_save_media_settings(folder, preview, browse)`). La première ligne
+  du filtre s'écrit "" (comme le défaut : rien d'écrit si elle n'a pas
+  changé). Le filtre de la session (`_media_filter`, un index) est
+  retiré : le libellé gardé fait foi, d'une ouverture et d'un lancement
+  à l'autre, même si la liste des formats change.
+- Aide F1 (`docs/shortcuts.md`, Insérer un media) : Shift+Bas / Haut,
+  recherche par lettre ou chiffre, F5, Trier par (Alt+R), Nom du fichier
+  (Alt+N), Espace (Lecture / Pause), Ctrl+Espace (depuis le début),
+  Espace et Ctrl+P hors d'un media ; Shift+W retiré ; Trier par et Type
+  de fichiers parmi les réglages gardés.
+- Tests ajustés : `test_media_insert_window.py` (navigateur factice :
+  `get_filter_label`, `get_sort` ; arguments du premier appel ; choix
+  gardés après Annuler, par les préférences).

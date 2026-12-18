@@ -100,7 +100,6 @@ class MediaInsertMixin:
 
     # Derniers choix de la session (M2, M8, M12)
     _media_dir = None
-    _media_filter = 0
     _media_separate = True
     _media_with_tempo = False
 
@@ -146,14 +145,23 @@ class MediaInsertMixin:
             self._media_preview.close()
             self._media_preview = None
 
-    def _save_media_settings(self, folder, preview=None):
-        """Dossier du navigateur et réglages de la pré-écoute (autoplay,
-        loop, volume_db ; None : sans pré-écoute) dans preferences.json,
-        s'ils ont changé ; erreur d'écriture ignorée."""
+    def _save_media_settings(self, folder, preview=None, browse=None):
+        """Dossier du navigateur, réglages de la pré-écoute (autoplay,
+        loop, volume_db ; None : sans pré-écoute) et de la liste (browse :
+        tri, décroissant, libellé du type de fichiers ; 23h1) dans
+        preferences.json, s'ils ont changé ; erreur d'écriture ignorée."""
         cfg = self._cfg
         values = {}
         if folder and os.path.abspath(folder) != cfg.media_browser_dir:
             values["media_browser_dir"] = os.path.abspath(folder)
+        if browse is not None:
+            sort, descending, filter_label = browse
+            for key, value, now in (("media_sort", str(sort), cfg.media_sort),
+                                    ("media_sort_descending", bool(descending),
+                                     cfg.media_sort_descending),
+                                    ("media_filter", str(filter_label), cfg.media_filter)):
+                if value != now:
+                    values[key] = value
         if preview is not None:
             autoplay, loop, volume_db = preview
             for key, value, now in (("media_autoplay", bool(autoplay), cfg.media_autoplay),
@@ -184,21 +192,23 @@ class MediaInsertMixin:
             source = preview.mix_into
             self._audio_driver.add_render_source(source)
         cfg = self._cfg
-        settings = None
+        settings = browse = None
         try:
             dlg = self._media_browser_factory(
                 self, start=self._media_start_dir(), kinds=kinds, formats=formats,
                 title="Insérer un media",
                 action_label="&Insérer", option_label="&Un media par piste",
-                option=self._media_separate, filter_index=self._media_filter,
+                option=self._media_separate, filter_label=cfg.media_filter or None,
+                sort=cfg.media_sort, descending=cfg.media_sort_descending,
                 bell=self._alert_beep, previewer=preview,
                 autoplay=cfg.media_autoplay, loop=cfg.media_loop,
                 volume_db=cfg.media_volume_db, announce=self._show_status)
             try:
                 ok = dlg.ShowModal() == wx.ID_OK
                 self._media_dir = dlg.get_dir()
-                self._media_filter = dlg.get_filter()
                 self._media_separate = bool(dlg.get_option())
+                browse = (*dlg.get_sort(),                               # 23h1 ; première
+                          dlg.get_filter_label() if dlg.get_filter() else "")   # ligne : ""
                 entries = dlg.get_entries() if ok else []
                 on_current = dlg.get_mode() == MediaBrowserDialog.ENTER
                 if preview is not None:
@@ -209,7 +219,7 @@ class MediaInsertMixin:
             if source is not None:
                 self._audio_driver.remove_render_source(source)
                 preview.unload()
-        self._save_media_settings(self._media_dir, settings)
+        self._save_media_settings(self._media_dir, settings, browse)
         if not ok or not entries:
             self._show_status(f"{ACTION} annulée")
             return []
