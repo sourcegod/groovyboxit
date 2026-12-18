@@ -45,7 +45,9 @@
       aux boutons) : Lecture / Pause du media au curseur (un autre media
       que celui chargé : chargé et joué depuis le début) ; Ctrl+Espace :
       depuis le début ; Ctrl+P : Lecture / Arrêt (les touches de Winamp,
-      essayées en 23d1, faisaient doublon : retirées) ;
+      essayées en 23d1, faisaient doublon : retirées) ; hors d'un media
+      (dossier, autre fichier, ligne d'état), Espace et Ctrl+P agissent
+      sur le media chargé qui joue ou est en pause (avenant 23f2) ;
     - Droite / Gauche : ±1 s, Ctrl+Droite / Gauche : ±5 s (bip au bout ;
       pas dans la ligne d'état, où elles lisent le texte) ;
     - < / > : media précédent / suivant parmi les medias sélectionnés (sans
@@ -824,15 +826,31 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
         self.update_status()
         return ok
 
+    def _loaded_sounding(self):
+        """Avenant 23f2 : la pré-écoute a un media chargé, en lecture ou en
+        pause, alors que le curseur n'est pas sur un media (dossier, autre
+        fichier, ligne d'état)."""
+        p = self._previewer
+        return (p is not None and self._cursor_media() is None and p.loaded
+                and p.state != self.STOPPED_MODE)
+
     def preview_toggle(self):
-        """Ctrl+Espace : Lecture / Pause du media au curseur."""
+        """Espace : Lecture / Pause du media au curseur ; hors d'un media,
+        Lecture / Pause du media chargé s'il joue ou est en pause (avenant
+        23f2 : couper le son de n'importe où pour mieux entendre le lecteur
+        d'écran)."""
+        if self._loaded_sounding():
+            return self._after_command(self._previewer.toggle())
         new = self._load_cursor()
         if new is None:
             return False
         return self._after_command(self._previewer.play() if new else self._previewer.toggle())
 
     def preview_toggle_stop(self):
-        """Ctrl+P : Lecture / Arrêt."""
+        """Ctrl+P : Lecture / Arrêt ; hors d'un media, arrêt du media chargé
+        s'il joue ou est en pause (avenant 23f2)."""
+        if self._loaded_sounding():
+            return self._after_command(self._previewer.stop())
         new = self._load_cursor()
         if new is None:
             return False

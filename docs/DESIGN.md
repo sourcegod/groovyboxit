@@ -22773,3 +22773,14 @@ Shift+lettre) → 23e1 tests → 23f1 champ « Nom du fichier » → 23g1 tests 
   motif, dossier).
 - Tests ajustés : imports permis (fnmatch), disposition et ordre de Tab.
   Aide F1 : 23h1. Tests : 23g1.
+
+### Avenant 23f2 (demande de l'utilisateur à l'essai de 23f1)
+
+- Hors d'un media (dossier, autre fichier, ligne d'état « Dossier
+  vide »), Espace et Ctrl+P agissaient seulement sur la ligne du curseur
+  (bip) : ils agissent maintenant sur le media chargé s'il joue ou est en
+  pause (`_loaded_sounding`) — Espace : Lecture / Pause ; Ctrl+P : arrêt
+  (état retenu « arrêté »). Couper le son de n'importe où, pour mieux
+  entendre le lecteur d'écran. Rien de chargé ou à l'arrêt : bip, comme
+  avant ; Ctrl+Espace hors d'un media : bip, comme avant. Vaut dans tous
+  les champs (même curseur de la liste), « Nom du fichier » compris.
