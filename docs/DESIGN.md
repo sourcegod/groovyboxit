@@ -22800,3 +22800,19 @@ Shift+lettre) → 23e1 tests → 23f1 champ « Nom du fichier » → 23g1 tests 
   champ) ; le code de l'appli n'est pas en cause. Trois passages Avancé
   verts de suite ensuite.
 
+### Avancement 23g1 (tests de 23f1 et 23f2)
+
+- Nouveau `tests/test_mediabrowser_name.py` (61 tests, dont un gui) :
+  disposition du champ ; `go_to_name` (dossiers, « .. », chemins, noms
+  exacts avant les débuts de nom, motifs, rien trouvé, champ vidé, focus,
+  ancre, Lecture automatique, EVT_TEXT_ENTER) ; crochet du champ ; avenant
+  23f2 (Espace et Ctrl+P hors d'un media) ; vraies touches GTK dans le
+  champ.
+- Mutations par lots de 8, sur secteur : 39, 36 tuées (une après
+  correction d'un test : un nom de fichier qui commence par un autre nom
+  exact), trois équivalentes (« / » à côté d'`os.sep`, égaux sous Linux ;
+  `normpath` déjà fait par `open_dir` ; `not shift` du crochet, déjà
+  refusé par `_transport_key` pour ces touches).
+- Le test gui cache son dialogue avant la fin (destruction différée) ;
+  le niveau Avancé a aussi révélé un test fragile de l'étape 19, corrigé
+  à part (23f3).
