@@ -79,6 +79,17 @@
     (filter_label=, get_filter_label() : gardé par son libellé, la liste
     des filtres changeant avec les formats lus) donnés et rendus à l'hôte.
 
+    Champ « Nom du fichier » (Phase 9 étape 23f1, § 23a1 W8), après la
+    liste : on tape puis Entrée — nom d'un dossier de la liste (sans
+    casse), « .. » ou chemin vers un dossier (« / » dedans, « ~ » au
+    début ; relatif : depuis le dossier courant) : ouvert, champ vidé ;
+    nom d'un fichier, ou début de nom : curseur dessus, focus à la liste ;
+    motif avec * ? [ (fnmatch, sans casse) : les lignes qui y répondent
+    deviennent la sélection, curseur sur la première (« 3 éléments
+    sélectionnés ») ; rien : bip, « Aucun fichier : voix », texte gardé.
+    Dans ce champ, les touches restent au texte, sauf Ctrl+Espace, Ctrl+P,
+    Ctrl+B, Ctrl+L et F5.
+
     Entrée sur une ListBox GTK n'arrive pas à EVT_CHAR_HOOK : elle passe par
     EVT_LISTBOX_DCLICK (comme le double clic). EVT_CHAR_HOOK est posé sur la
     liste seule : sur le dialogue, il casserait sous GTK l'activation des
@@ -86,6 +97,7 @@
     Date: Sat, 12/12/2026
     Author: Coolbrother
 """
+import fnmatch
 import os
 import time
 
@@ -213,6 +225,10 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
             previewer.set_volume_db(db)
             self._autoplay_changed()          # cochée : les flèches jouent dès l'ouverture
 
+        name_caption = wx.StaticText(self, label="&Nom du fichier :")      # après la liste (23f1)
+        self._name = wx.TextCtrl(self, style=wx.TE_PROCESS_ENTER)
+        self._name.Bind(wx.EVT_TEXT_ENTER, lambda e: self.go_to_name(self._name.GetValue()))
+        self._name.Bind(wx.EVT_CHAR_HOOK, self._on_name_key)
         filter_caption = wx.StaticText(self, label="&Type de fichiers :")   # avant sa liste
         self._filter = wx.Choice(self, choices=[label for label, _k, _a in self._filters])
         labels = [label for label, _k, _a in self._filters]
@@ -221,7 +237,9 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
         self._filter.SetSelection(max(0, min(int(filter_index), len(self._filters) - 1)))
         self._filter.Bind(wx.EVT_CHOICE, lambda e: self.set_filter(self._filter.GetSelection()))
         self._filter.Bind(wx.EVT_CHAR_HOOK, self._on_choice_key)
-        filter_caption.MoveAfterInTabOrder(self._list)    # liste, libellé, filtre (essai 22h1)
+        name_caption.MoveAfterInTabOrder(self._list)      # liste, Nom du fichier (23f1),
+        self._name.MoveAfterInTabOrder(name_caption)
+        filter_caption.MoveAfterInTabOrder(self._name)    # puis le filtre (essai 22h1)
         self._filter.MoveAfterInTabOrder(filter_caption)
 
         self._option = None
@@ -247,6 +265,9 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
         self.Bind(wx.EVT_CLOSE, self._on_cancel)
         self.Bind(wx.EVT_WINDOW_DESTROY, self._on_destroy)
 
+        name_box = wx.BoxSizer(wx.HORIZONTAL)
+        name_box.Add(name_caption, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
+        name_box.Add(self._name, 1)
         filter_box = wx.BoxSizer(wx.HORIZONTAL)
         filter_box.Add(filter_caption, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
         filter_box.Add(self._filter, 1)
@@ -257,6 +278,7 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
         vbox.Add(self._dir_text, 0, wx.EXPAND | wx.ALL, 8)
         vbox.Add(sort_box, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)   # avant la liste (23b1)
         vbox.Add(self._list, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 8)
+        vbox.Add(name_box, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)      # après la liste (23f1)
         vbox.Add(filter_box, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)   # après la liste (essai 22h1)
         if previewer is not None:
             status_box = wx.BoxSizer(wx.HORIZONTAL)
@@ -429,6 +451,73 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
         select_with_cursor(self._list, row)
         return True
 
+    PATTERN_CHARS = "*?["
+
+    def go_to_name(self, text):
+        """Entrée dans « Nom du fichier » (§ 23a1 W8) ; rend vrai si
+        quelque chose a été trouvé."""
+        text = text.strip()
+        if not text:
+            return self._refuse()
+        if text == "..":
+            if not self.go_up():
+                return False
+            self._name_done(clear=True)
+            return True
+        if os.sep in text or "/" in text or text.startswith("~"):
+            path = os.path.join(self._dir, os.path.expanduser(text))
+            if os.path.isdir(path) and self.open_dir(os.path.normpath(path)):
+                self._name_done(clear=True)
+                return True
+            return self._name_missing(text)
+        if any(c in text for c in self.PATTERN_CHARS):
+            return self._select_pattern(text)
+        wanted = text.casefold()
+        exact = next((i for i, e in enumerate(self._entries) if e.name.casefold() == wanted), None)
+        if exact is not None and self._entries[exact].is_dir:
+            if not self.open_dir(self._entries[exact].path):
+                return False
+            self._name_done(clear=True)
+            return True
+        if exact is None:
+            exact = next((i for i, e in enumerate(self._entries)
+                          if e.name.casefold().startswith(wanted)), None)
+        if exact is None:
+            return self._name_missing(text)
+        self._anchor = None
+        select_with_cursor(self._list, exact)
+        self._cursor_moved()
+        self._name_done()
+        return True
+
+    def _select_pattern(self, pattern):
+        """Motif (fnmatch, sans casse) : les lignes qui y répondent
+        deviennent la sélection, curseur sur la première, annoncé."""
+        pattern = pattern.casefold()
+        rows = [i for i, e in enumerate(self._entries)
+                if fnmatch.fnmatchcase(e.name.casefold(), pattern)]
+        if not rows:
+            return self._name_missing(pattern)
+        self._anchor = None
+        self._selected = {self._entries[i].path for i in rows}
+        self._select_beep()
+        self._relabel()
+        select_with_cursor(self._list, rows[0])
+        self._cursor_moved()
+        n = len(rows)
+        self._announce(f"{n} élément{'s' if n > 1 else ''} sélectionné{'s' if n > 1 else ''}")
+        self._name_done()
+        return True
+
+    def _name_missing(self, text):
+        return self._refuse(f"Aucun fichier : {text}")
+
+    def _name_done(self, clear=False):
+        """Trouvé : champ vidé (dossier ouvert) et focus à la liste."""
+        if clear:
+            self._name.ChangeValue("")
+        self._list.SetFocus()
+
     def go_up(self):
         """Retour arrière : dossier parent, curseur sur le dossier quitté ;
         à la racine : bip. Rend vrai si changé."""
@@ -504,6 +593,21 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
         if ord("A") <= key <= ord("Z") or (shift and ord("0") <= key <= ord("9")):
             return chr(key).lower()
         return None
+
+    NAME_CTRL_KEYS = (wx.WXK_SPACE, ord("P"), ord("B"), ord("L"))
+
+    def _on_name_key(self, event):
+        """Crochet de « Nom du fichier » (23f1) : les touches restent au
+        texte (lettres, Espace, flèches, Ctrl+flèches, Retour arrière…),
+        sauf F5 et les Ctrl de pré-écoute (Ctrl+Espace, Ctrl+P, Ctrl+B,
+        Ctrl+L)."""
+        key = event.GetKeyCode()
+        ctrl, shift, alt = event.ControlDown(), event.ShiftDown(), event.AltDown()
+        if key == wx.WXK_F5 and not (ctrl or shift or alt):
+            self.reload()
+        elif not (ctrl and not shift and not alt and key in self.NAME_CTRL_KEYS
+                  and self._transport_key(event, key, ctrl, shift)):
+            event.Skip()
 
     def _on_choice_key(self, event):
         """Crochet de Trier par et de Type de fichiers : comme les autres

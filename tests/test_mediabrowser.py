@@ -55,7 +55,8 @@ def test_package_imports_nothing_from_the_app():
     allowed = {"wx", "ctypes", "os", "re", "sys", "mediabrowser", "",
                "argparse", "json",                    # démonstration de 22f1
                "shutil", "time", "urllib", "send2trash",   # fileops (22h1 ; send2trash facultatif)
-               "subprocess"}                          # listing : du (essai de 23b1)
+               "subprocess",                          # listing : du (essai de 23b1)
+               "fnmatch"}                             # Nom du fichier : motifs (23f1)
     for name in sorted(os.listdir(PKG)):
         if name.endswith(".py"):
             for root, level in _imports(name):

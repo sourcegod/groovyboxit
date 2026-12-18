@@ -22752,3 +22752,24 @@ Shift+lettre) → 23e1 tests → 23f1 champ « Nom du fichier » → 23g1 tests 
   une équivalente (copie de la sélection d'avant à l'ancre : elle n'est
   jamais modifiée en place, chaque plage la remplace par un nouvel
   ensemble).
+
+### Avancement 23f1 (implémentation — champ « Nom du fichier »)
+
+- `MediaBrowserDialog` : champ « &Nom du fichier : » (TextCtrl,
+  `TE_PROCESS_ENTER`) après la liste, avant Type de fichiers (disposition
+  et ordre de Tab) ; Entrée → `go_to_name(texte)` : « .. » (parent),
+  chemin (« / » dedans ou « ~ » au début, relatif au dossier courant) vers
+  un dossier, nom exact d'un dossier de la liste (sans casse) : ouvert,
+  champ vidé ; nom exact d'un fichier, sinon première ligne qui commence
+  par le texte : curseur dessus ; motif avec * ? [ (`_select_pattern`,
+  `fnmatch` sans casse) : les lignes qui y répondent deviennent la
+  sélection, curseur sur la première, « 3 éléments sélectionnés » ; trouvé :
+  focus rendu à la liste (Lecture automatique comme une flèche) ; rien
+  (ou texte vide) : bip, « Aucun fichier : voix », texte gardé.
+- Crochet du champ (`_on_name_key`) : tout reste au texte sauf F5 et
+  Ctrl+Espace, Ctrl+P, Ctrl+B, Ctrl+L (Ctrl+flèches restent au texte).
+- Vérifié à vraies touches GTK sous Xvfb : lettres tapées, Ctrl+Espace
+  pris, Ctrl+Gauche au texte, Entrée qui n'active pas de bouton (nom,
+  motif, dossier).
+- Tests ajustés : imports permis (fnmatch), disposition et ordre de Tab.
+  Aide F1 : 23h1. Tests : 23g1.

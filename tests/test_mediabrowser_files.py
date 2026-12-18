@@ -1094,19 +1094,20 @@ def test_status_label_and_filter_after_the_list(make):
     labels = [w.GetLabel() for w in kids if isinstance(w, wx.StaticText)]
     assert "&État :" in labels
     i = kids.index(dlg._list)
-    assert kids[i + 1].GetLabel() == "&Type de fichiers :" and kids[i + 2] is dlg._filter
-    assert kids.index(dlg._status) > i + 2
+    assert kids[i + 1].GetLabel() == "&Nom du fichier :" and kids[i + 2] is dlg._name   # 23f1
+    assert kids[i + 3].GetLabel() == "&Type de fichiers :" and kids[i + 4] is dlg._filter
+    assert kids.index(dlg._status) > i + 4
     focusable = [w for w in kids if w.AcceptsFocus()]
-    assert focusable[:4] == [dlg._sort, dlg._list, dlg._filter, dlg._status]   # Trier par : 23b1
+    assert focusable[:5] == [dlg._sort, dlg._list, dlg._name, dlg._filter, dlg._status]
     sizer_items = [it.GetWindow() or it.GetSizer() for it in dlg.GetSizer().GetChildren()]
-    filter_row = sizer_items[sizer_items.index(dlg._list) + 1]
+    filter_row = sizer_items[sizer_items.index(dlg._list) + 2]
     assert isinstance(filter_row, wx.Sizer) and filter_row.GetItem(dlg._filter) is not None
 
 
 def test_filter_after_the_list_without_previewer(make):
     dlg = make()
     focusable = [w for w in dlg.GetChildren() if w.AcceptsFocus()]
-    assert focusable[:3] == [dlg._sort, dlg._list, dlg._filter]
+    assert focusable[:4] == [dlg._sort, dlg._list, dlg._name, dlg._filter]
 
 
 # ----------------------------------------------------------------------
