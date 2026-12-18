@@ -17,6 +17,48 @@ Rubriques :
 
 # Phase 9 — Interface
 
+## Phase 9 étape 23 — Tri, touches et nom du fichier du navigateur
+
+2026-12-18 · tag `Phase_9_Etape_23_Navigateur_Tri_Touches_Nom_Complet`
+
+### Ajouté
+- « Insérer un media » : liste « Trier par » (Alt+R) — Nom, Taille, Date,
+  Extension, croissant ou décroissant, dossiers en tête ; par Taille,
+  taille totale des dossiers et taille montrée sur chaque ligne
+  (« Drums/ (5,2 Go) »), utile pour faire le ménage.
+- Champ « Nom du fichier » (Alt+N) : Entrée ouvre un dossier, « .. » ou
+  un chemin (« / », « ~ », relatif), met le curseur sur un fichier par
+  son nom ou son début, ou sélectionne les fichiers d'un motif
+  (« *.wav ») ; rien trouvé : bip et « Aucun fichier : … ».
+- F5 relit la liste ; recherche par lettre ou chiffre dans la liste
+  (frappé vite, le début cherché s'allonge) ; Shift+Bas / Shift+Haut
+  étendent la sélection ligne par ligne.
+- Tri et type de fichiers gardés d'une fois à l'autre et d'un lancement
+  à l'autre.
+
+### Modifié
+- Espace = Lecture / Pause (liste, Trier par, Type de fichiers, ligne
+  d'état) ; Ctrl+Espace = lecture depuis le début (Shift+W retiré) ; sur
+  un dossier ou un fichier non media, Espace et Ctrl+P agissent sur le
+  media qui joue, pour couper le son et mieux entendre le lecteur
+  d'écran.
+- Après l'ouverture d'un dossier ou le retour au parent, Orca lit la
+  ligne du curseur ; aide F1 complétée.
+
+### Corrigé
+- Changer un effet pendant la lecture (piste ou Master) pouvait laisser
+  un bloc audio à moitié traité (clic possible).
+
+### Technique
+- `mediabrowser` : `listing.sort_entries`, `dir_sizes` (`du`, repli
+  Python), `size_text` ; préférences `media_sort`,
+  `media_sort_descending`, `media_filter` ; `effects.Chain.process` saute
+  un effet fermé pendant un remplacement de la chaîne.
+- Tests : `test_mediabrowser_sort.py`, `test_mediabrowser_keys.py`,
+  `test_mediabrowser_name.py`, `test_media_browse_prefs_app.py`, course
+  dans `test_effects.py` ; deux tests fragiles ou lents réparés
+  (`test_gtk_spin.py`, `test_mediapreview.py`).
+
 ## Phase 9 étape 22 — Pré-écoute et commandes de fichiers du navigateur
 
 2026-12-15 · tag `Phase_9_Etape_22_Preecoute_Commandes_Fichiers_Complet`

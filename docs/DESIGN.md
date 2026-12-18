@@ -22902,3 +22902,67 @@ Shift+lettre) → 23e1 tests → 23f1 champ « Nom du fichier » → 23g1 tests 
 - Mutations : 4, deux tuées ; deux équivalentes (état relu à la ligne
   suivante, sans code entre les deux lectures : seul un vrai changement
   de fil à cet instant les distinguerait).
+
+### Clôture de l'étape 23 (23j1)
+
+**Bilan** (2026-12-18, 7117 + 275 + 28 tests verts) : W2 — Espace
+Lecture / Pause (liste, Trier par, Type de fichiers, ligne d'état),
+Ctrl+Espace depuis le début, partout ; W3 — recherche par lettre ou
+chiffre dans la liste (sans casse, début allongé en moins d'une seconde) ;
+W4 — Shift+Haut / Shift+Bas : la 1re frappe sélectionne la ligne du
+curseur, le retour désélectionne jusqu'au départ ; W5 — F5 ; W6 — « Trier
+par » (Nom, Taille, Date, Extension, croissant / décroissant ; dossiers en
+tête ; par Taille, taille totale des dossiers par `du` et taille affichée
+sur chaque ligne) ; W7, W10 — tri et type de fichiers gardés (démonstration
+et préférences de l'appli, type gardé par son libellé), aide F1 ; W8 —
+champ « Nom du fichier » (dossier, « .. », chemins, nom ou début de nom,
+motifs * ? [ ]) ; avenant 23f2 — Espace et Ctrl+P hors d'un media
+agissent sur le media qui joue ; Orca relit la ligne du curseur après un
+changement de dossier.
+
+Écarts au plan : touches Winamp (W1 : W, X, C, V, B) retirées à l'essai
+de 23d1, doublon d'Espace et de Ctrl+Espace ; < / > gardés ; recherche par
+lettre seule (sans Shift) une fois les lettres libérées ; Espace aussi
+dans Trier par et Type de fichiers ; taille des dossiers par `du`
+(demande de l'utilisateur) et tailles des fichiers montrées ; relecture
+de la ligne pour Orca ; Shift+Bas / Haut repensé à l'essai ; avenant
+23f2 ; trois correctifs hors du navigateur trouvés par le niveau Avancé
+(23f3, 23i2, 23i3).
+
+**Commits** : 23a1 (plan), 23b1 (tri, F5, réglages gardés), 23c1
+(tests), 23d1 (touches), 23e1 (tests), 23f1 (Nom du fichier), 23f2
+(avenant : Espace et Ctrl+P hors d'un media), 23f3 (correctif du test
+fragile test_gtk_spin), 23g1 (tests), 23h1 (appli, F1), 23i1 (tests),
+23i2 (correctif du test lent de la pré-écoute), 23i3 (correctif de la
+course dans une chaîne d'effets), 23i4 (tests), 23j1 (clôture).
+
+**Leçons** :
+- Un plan de touches se juge à l'essai : les touches Winamp, prévues
+  pour une main, faisaient doublon une fois Espace libéré ; les retirer a
+  rendu la recherche par lettre simple.
+- Un outil du système (`du`) vaut mieux qu'un parcours Python pour la
+  taille d'un dossier (remarque de l'utilisateur).
+- GTK n'annonce pas un curseur remis sur la même ligne : le ramener
+  depuis une ligne voisine, après un délai, fait relire la ligne à Orca.
+- Un paramètre écrasé par une variable locale du même nom (`filter_label`
+  et la StaticText) : trouvé à l'essai, pas par les tests.
+- Un test qui suppose le focus doit le poser lui-même : une fenêtre
+  restée active d'un test précédent détournait `FindFocus` (23f3).
+- Une boucle de test sans pause dispute le GIL au fil qu'elle attend : le
+  test lent ne l'était qu'en parallèle (23i2).
+- Lire les avertissements du niveau Avancé : « Exception ignored from
+  cffi callback » cachait une vraie course de l'appli (23i3).
+- Scripts avec heredocs imbriqués : par bash, pas par zsh.
+
+**Essais de l'utilisateur** : 23b1 (trois essais), 23d1 (deux essais),
+23f1, 23f2, 23h1 : concluants.
+
+**Suites** :
+- barre de progression (ou tâche de fond) pour un long calcul de taille ;
+- portage C des effets : libérer les anciens effets après le bloc en
+  cours (23i3) ;
+- reportées de l'étape 22 : tempo ( / ) des fichiers audio, bouton
+  « Sortie Matériel », streaming par défaut dans l'appli, ffmpeg en
+  option, presse-papier avec Caja / Nautilus, aide F1 : aller à une
+  section sans tout lire.
+
