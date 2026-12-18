@@ -897,3 +897,43 @@ def test_check_value_one_param():
     with pytest.raises(KeyError):
         effects.check_value("reverb", "size", 1)
     assert "check_value" in effects.__all__
+
+
+# ----------------------------------------------------------------------
+# Chaîne remplacée pendant un bloc (Phase 9 étape 23i4, tests de 23i3 ; course trouvée au
+# niveau Avancé : AttributeError dans amplifier.process au callback audio)
+# ----------------------------------------------------------------------
+
+def _replacing_effect(chain, desc):
+    """Effet externe dont process remplace toute la chaîne (comme le fil de
+    l'interface : track_effects.sync_chain → chain.load) au milieu d'un bloc
+    que le fil audio traite."""
+    def _process(st, inp, out):
+        if not st["done"]:
+            st["done"] = True
+            chain.load(desc)
+        out[:] = inp
+    return effects.EffectType("remplace", "Remplace", "audio", [],
+                              lambda sr, ch, p: {"done": False}, _process)
+
+
+@pytest.mark.parametrize("fading", [False, True])
+def test_chain_replaced_during_a_block_skips_closed_effects(fading):
+    chain = effects.Chain(SR, 1)
+    effects.register(_replacing_effect(chain, [{"name": "amplifier", "params": {"db": 6.0}}]),
+                     replace=True)
+    try:
+        chain.load([{"name": "remplace"}, {"name": "amplifier", "params": {"db": -6.0}}])
+        if fading:
+            chain.set_effect_bypass(1, True)               # fondu en cours sur l'Amplifier
+        old_amp = chain._slots[1]
+        x = np.ones((64, 1), np.float32)
+        chain.process(x)                                   # sans AttributeError
+        assert old_amp.state is None                       # fermé par load
+        assert np.allclose(x, 1.0)                         # effet fermé : sauté pour ce bloc
+        assert chain.names() == ["amplifier"]
+        y = np.ones((64, 1), np.float32)
+        chain.process(y)                                   # bloc suivant : la nouvelle chaîne
+        assert np.allclose(y, 10 ** (6 / 20), atol=1e-4)
+    finally:
+        effects.unregister("remplace")

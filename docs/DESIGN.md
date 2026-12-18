@@ -22890,3 +22890,15 @@ Shift+lettre) → 23e1 tests → 23f1 champ « Nom du fichier » → 23g1 tests 
   qu'après le bloc en cours.
 - Test (23i4) : un effet factice remplace la chaîne au milieu d'un bloc
   (même AttributeError sans le correctif), avec et sans fondu de bypass.
+
+### Avancement 23i4 (tests de 23i3)
+
+- `test_effects.py` : test_chain_replaced_during_a_block_skips_closed_effects
+  (avec et sans fondu de bypass, 2 tests) : un effet externe factice
+  remplace la chaîne au milieu d'un bloc comme le fil de l'interface ;
+  sans erreur, l'Amplifier fermé est sauté pour ce bloc, le bloc suivant
+  passe par la nouvelle chaîne. Sans le correctif : la même
+  AttributeError que l'avertissement du niveau Avancé.
+- Mutations : 4, deux tuées ; deux équivalentes (état relu à la ligne
+  suivante, sans code entre les deux lectures : seul un vrai changement
+  de fil à cet instant les distinguerait).
