@@ -22650,3 +22650,48 @@ Shift+lettre) → 23e1 tests → 23f1 champ « Nom du fichier » → 23g1 tests 
   crochet est posé sur le dialogue : crochet sur le champ seul).
 - Un `stat` par ligne : lent sur un gros dossier réseau ; mesuré à
   l'essai (dossier de quelques milliers de fichiers).
+
+### Avancement 23b1 (implémentation — tri, F5, réglages gardés)
+
+- `listing.py` : `SORTS` (NAME, SIZE, DATE, EXT), `sort_entries(entries,
+  sort, descending)` (dossiers en tête ; par Nom et par Date ils suivent
+  le critère et le sens, par Taille et par Extension restent par nom ; à
+  égalité, tri naturel du nom), `extension(nom)` ; `Entry` gagne `size` et
+  `mtime` (lus par `DirEntry.stat()`, 0 si illisibles) ;
+  `list_dir(…, sort=, descending=)`.
+- `MediaBrowserDialog(sort=, descending=, filter_label=)` : liste
+  « T&rier par : » (8 lignes, « Nom (croissant) »…) entre le dossier
+  courant et la liste des fichiers (disposition et ordre de Tab) ;
+  `set_sort`, `get_sort()` → (critère, décroissant) ; filtre donné par son
+  libellé (inconnu : `filter_index`), `get_filter_label()` ; F5 dans la
+  liste et les autres champs : `reload()` (« Liste relue : 12 éléments »,
+  sélection gardée pour les lignes encore là, curseur sur le même nom,
+  sinon la même ligne bornée ; changer de filtre garde l'ancien repli :
+  la première ligne).
+- Démonstration : `sort`, `sort_descending`, `filter` dans
+  `settings.json`, écrits même sans pré-écoute.
+- Tests de l'étape 21-22 ajustés (démonstration : filtre par libellé, tri ;
+  ordre de Tab avec Trier par). Appli : 23h1. Tests : 23c1.
+- Premier essai de l'utilisateur (2026-12-16), retouches :
+  - le type de fichiers n'était pas repris au lancement suivant : dans le
+    constructeur, le paramètre `filter_label` était écrasé par le libellé
+    « Type de fichiers » (même nom de variable), renommé ;
+  - écart à W6 (demande de l'utilisateur) : par Taille, les dossiers
+    suivent aussi le critère et le sens, par leur taille totale
+    (sous-dossiers et fichiers cachés compris), montrée dans la ligne
+    (« Drums/ (5,2 Go) », `listing.size_text`) ; calculée seulement par
+    Taille, par un seul appel à `du -s -b` pour tous les dossiers (rapide,
+    suggestion de l'utilisateur), repli en Python si du manque (Windows)
+    ou échoue (`listing.dir_sizes`) ; environ 1 s pour /home/com (50 Go).
+- Second essai (2026-12-16), retouches :
+  - par Taille, la taille des fichiers est montrée aussi (« voix.wav
+    (3,2 Mo) ») : utile pour faire le ménage sur un disque ;
+  - après Entrée ou Retour arrière sur un dossier, Orca lisait le titre de
+    la fenêtre (changé avec le dossier) et pas la première ligne : 250 ms
+    plus tard (`REANNOUNCE_MS`), `reannounce()` porte le curseur GTK sur
+    une ligne voisine puis le ramène (un curseur remis sur la même ligne
+    n'est pas annoncé par GTK) ; liste avec le focus et deux lignes au
+    moins ; aucun événement wx (Lecture automatique non déclenchée) ;
+    appel arrêté dans `_shutdown` ;
+  - suite notée : barre de progression pour un long calcul de taille,
+    comme le rendu en tâche de fond (étape 20).

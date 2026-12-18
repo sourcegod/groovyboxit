@@ -57,6 +57,17 @@
     F2 : renommer ; un nom déjà pris est demandé (Remplacer, Garder les
     deux, Ignorer, Pour tous).
 
+    Tri et relecture (Phase 9 étape 23b1, § 23a1 W5-W7) : liste « Trier
+    par » avant la liste des fichiers (Nom, Taille, Date, Extension,
+    croissant / décroissant ; dossiers en tête ; par Taille, taille
+    totale des dossiers calculée par du, tailles montrées, « Drums/ (5,2
+    Go) », « voix.wav (3,2 Mo) ») ; après un changement de dossier, la
+    ligne du curseur rendue à Orca (reannounce) ; F5, dans la liste et les
+    autres champs : dossier relu (« Liste relue : 12 éléments »), sélection
+    et curseur gardés ; tri (sort=, descending=, get_sort()) et filtre
+    (filter_label=, get_filter_label() : gardé par son libellé, la liste
+    des filtres changeant avec les formats lus) donnés et rendus à l'hôte.
+
     Entrée sur une ListBox GTK n'arrive pas à EVT_CHAR_HOOK : elle passe par
     EVT_LISTBOX_DCLICK (comme le double clic). EVT_CHAR_HOOK est posé sur la
     liste seule : sur le dialogue, il casserait sous GTK l'activation des
@@ -78,6 +89,7 @@ TYPE_LABELS = {listing.AUDIO: "Audio", listing.MIDI: "MIDI"}
 VOLUME_DB = tuple(range(-40, 13))            # lignes du champ Volume (dB)
 AUTOPLAY_MS = 300                            # Lecture automatique : délai sans mouvement
 STATUS_MS = 200                              # ligne d'état et fin du media sondées
+REANNOUNCE_MS = 250                          # ligne du curseur rendue à Orca après un changement de dossier (23b1)
 
 
 def volume_line(db):
@@ -99,7 +111,8 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
                  action_label="&Insérer", option_label=None, option=False,
                  filter_index=0, bell=None, select_beep=None, ok_label="&Ok",
                  previewer=None, autoplay=False, loop=False, volume_db=0, announce=None,
-                 file_commands=True, clipboard=None, file_ui=None):
+                 file_commands=True, clipboard=None, file_ui=None,
+                 sort=listing.NAME, descending=False, filter_label=None):
         """start : dossier de départ (absent : dossier personnel) ; kinds :
         {extension: type} des medias (listing.DEFAULT_KINDS) ; formats :
         [(libellé, extensions)] proposés un par un dans le filtre
@@ -116,13 +129,18 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
         cases et du volume (l'hôte les garde) ; announce(texte) : annonce de
         l'hôte (barre d'état…) ; file_commands : commandes de fichiers
         (22h1 ; False : leurs touches passent à GTK) ; clipboard, file_ui :
-        presse-papier et questions (remplacés en test)."""
+        presse-papier et questions (remplacés en test) ; sort, descending :
+        tri (listing.SORTS ; inconnu : Nom croissant) ; filter_label :
+        ligne de Type de fichiers donnée par son libellé (inconnu ou None :
+        filter_index) — 23b1."""
         super().__init__(parent, title=title,
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self._base_title = title
         self._kinds = listing.DEFAULT_KINDS if kinds is None else dict(kinds)
         self._formats = listing.AUDIO_FORMATS if formats is None else tuple(formats)
         self._filters = self._make_filters()
+        self._sorts = [(key, desc, f"{label} ({'décroissant' if desc else 'croissant'})")
+                       for key, label in listing.SORTS for desc in (False, True)]
         self._bell = bell or wx.Bell
         self._select_beep = select_beep or wx.Bell
         self._dir = None
@@ -134,6 +152,7 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
         self._previewer = previewer
         self._announce = announce or (lambda text: None)
         self._autoplay_call = None
+        self._reannounce_call = None          # essai de 23b1
         self._timer = None
         self._play_mode = self.STOPPED_MODE   # état retenu (Lecture automatique)
         self._file_commands = bool(file_commands)
@@ -142,6 +161,12 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
         self._ui = file_ui or FileDialogsUI(self)
 
         self._dir_text = wx.StaticText(self, label="")
+        sort_label = wx.StaticText(self, label="T&rier par :")       # avant sa liste et la liste (23b1)
+        self._sort = wx.Choice(self, choices=[label for _k, _d, label in self._sorts])
+        self._sort.SetSelection(next((i for i, (k, d, _l) in enumerate(self._sorts)
+                                      if k == sort and d == bool(descending)), 0))
+        self._sort.Bind(wx.EVT_CHOICE, lambda e: self.set_sort(self._sort.GetSelection()))
+        self._sort.Bind(wx.EVT_CHAR_HOOK, self._on_field_key)
         self._list = wx.ListBox(self, style=wx.LB_SINGLE, size=(460, 300))
         self._list.Bind(wx.EVT_CHAR_HOOK, self._on_list_key)
         self._list.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self.activate(self._list.GetSelection()))
@@ -172,13 +197,16 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
             previewer.set_volume_db(db)
             self._autoplay_changed()          # cochée : les flèches jouent dès l'ouverture
 
-        filter_label = wx.StaticText(self, label="&Type de fichiers :")   # avant sa liste
+        filter_caption = wx.StaticText(self, label="&Type de fichiers :")   # avant sa liste
         self._filter = wx.Choice(self, choices=[label for label, _k, _a in self._filters])
+        labels = [label for label, _k, _a in self._filters]
+        if filter_label in labels:
+            filter_index = labels.index(filter_label)
         self._filter.SetSelection(max(0, min(int(filter_index), len(self._filters) - 1)))
         self._filter.Bind(wx.EVT_CHOICE, lambda e: self.set_filter(self._filter.GetSelection()))
         self._filter.Bind(wx.EVT_CHAR_HOOK, self._on_field_key)
-        filter_label.MoveAfterInTabOrder(self._list)      # liste, libellé, filtre (essai 22h1)
-        self._filter.MoveAfterInTabOrder(filter_label)
+        filter_caption.MoveAfterInTabOrder(self._list)    # liste, libellé, filtre (essai 22h1)
+        self._filter.MoveAfterInTabOrder(filter_caption)
 
         self._option = None
         if option_label is not None:
@@ -204,10 +232,14 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
         self.Bind(wx.EVT_WINDOW_DESTROY, self._on_destroy)
 
         filter_box = wx.BoxSizer(wx.HORIZONTAL)
-        filter_box.Add(filter_label, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
+        filter_box.Add(filter_caption, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
         filter_box.Add(self._filter, 1)
+        sort_box = wx.BoxSizer(wx.HORIZONTAL)
+        sort_box.Add(sort_label, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
+        sort_box.Add(self._sort, 1)
         vbox = wx.BoxSizer(wx.VERTICAL)
         vbox.Add(self._dir_text, 0, wx.EXPAND | wx.ALL, 8)
+        vbox.Add(sort_box, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)   # avant la liste (23b1)
         vbox.Add(self._list, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 8)
         vbox.Add(filter_box, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)   # après la liste (essai 22h1)
         if previewer is not None:
@@ -270,17 +302,60 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
         index = max(0, min(int(index), len(self._filters) - 1))
         if self._filter.GetSelection() != index:
             self._filter.SetSelection(index)
-        entry = self._entry(self._list.GetSelection())
-        keep = set(self._selected)
-        if self.open_dir(self._dir, focus_name=entry.name if entry else None):
-            shown = {e.path for e in self._entries}
-            self._selected = keep & shown
-            self._relabel()
+        self._reopen()
         return True
 
     def get_filter(self):
         """Ligne de Type de fichiers (à retenir pour la prochaine ouverture)."""
         return self._filter.GetSelection()
+
+    def get_filter_label(self):
+        """Libellé de la ligne de Type de fichiers (gardé par l'hôte, 23b1)."""
+        return self._filters[self._filter.GetSelection()][0]
+
+    # ------------------------------------------------------------------
+    # Tri et relecture (Phase 9 étape 23b1)
+    # ------------------------------------------------------------------
+
+    def set_sort(self, index):
+        """Choisit la ligne index de Trier par ; liste retriée, sélection et
+        curseur gardés."""
+        index = max(0, min(int(index), len(self._sorts) - 1))
+        if self._sort.GetSelection() != index:
+            self._sort.SetSelection(index)
+        self._reopen()
+        return True
+
+    def get_sort(self):
+        """(critère, décroissant) : listing.NAME, SIZE, DATE ou EXT."""
+        key, desc, _label = self._sorts[self._sort.GetSelection()]
+        return key, desc
+
+    def reload(self):
+        """F5 : dossier relu, sélection gardée pour les lignes encore là,
+        curseur sur le même nom (sinon la même ligne, bornée) ; annoncé.
+        Dossier devenu illisible : bip."""
+        if not self._reopen(same_row=True):
+            return False
+        n = len(self._entries)
+        self._announce(f"Liste relue : {n} élément{'s' if n > 1 else ''}")
+        return True
+
+    def _reopen(self, same_row=False):
+        """Dossier courant relu (filtre ou tri changé, F5) : sélection
+        gardée pour les lignes encore montrées, curseur sur le même nom,
+        sinon sur la première ligne (same_row, F5 : la même ligne,
+        bornée). Rend vrai si relu."""
+        row = self._list.GetSelection()
+        entry = self._entry(row)
+        keep = set(self._selected)
+        if not self.open_dir(self._dir, focus_name=entry.name if entry else None):
+            return False
+        self._selected = keep & {e.path for e in self._entries}
+        if same_row and entry is not None and all(e.name != entry.name for e in self._entries):
+            select_with_cursor(self._list, max(0, min(row, self._list.GetCount() - 1)))
+        self._relabel()
+        return True
 
     # ------------------------------------------------------------------
     # Dossier
@@ -292,7 +367,8 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
         (sauf au premier dossier : liste vide). Rend vrai si ouvert."""
         _label, kinds, all_files = self._filters[self._filter.GetSelection()]
         try:
-            entries = listing.list_dir(path, kinds, all_files)
+            sort, descending = self.get_sort()
+            entries = listing.list_dir(path, kinds, all_files, sort, descending)
             empty = not entries and listing.is_empty(path)
         except OSError:
             self._bell()
@@ -305,12 +381,35 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
         if self._autoplay_call is not None:  # le son continue (troisième essai de 22f1)
             self._autoplay_call.Stop()
             self._autoplay_call = None
+        moved = self._dir is not None and os.path.abspath(path) != self._dir
         self._dir = os.path.abspath(path)
         self._entries = entries
         self._empty_line = self.EMPTY_DIR if empty else self.NO_MATCH
         self._selected = set()
         row = next((i for i, e in enumerate(entries) if e.name == focus_name), 0)
         self._refresh(row)
+        if moved:
+            self._schedule_reannounce()
+        return True
+
+    def _schedule_reannounce(self):
+        """Essai de 23b1 : après Entrée ou Retour arrière sur un dossier,
+        Orca lisait le titre de la fenêtre (changé) et pas la ligne du
+        curseur ; REANNOUNCE_MS plus tard, la ligne lui est rendue."""
+        if self._reannounce_call is not None:
+            self._reannounce_call.Stop()
+        self._reannounce_call = wx.CallLater(REANNOUNCE_MS, self.reannounce)
+
+    def reannounce(self):
+        """Curseur porté sur une ligne voisine puis ramené (GTK n'annonce pas
+        un curseur remis sur la même ligne) ; seulement si la liste a le
+        focus et au moins deux lignes. Rend vrai si fait."""
+        self._reannounce_call = None
+        row, count = self._list.GetSelection(), self._list.GetCount()
+        if row == wx.NOT_FOUND or count < 2 or not self._list.HasFocus():
+            return False
+        select_with_cursor(self._list, row + 1 if row + 1 < count else row - 1)
+        select_with_cursor(self._list, row)
         return True
 
     def go_up(self):
@@ -330,8 +429,13 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
         select_with_cursor(self._list, max(0, min(row, self._list.GetCount() - 1)))
 
     def line(self, entry):
+        """« * Drums/ » ; tri par Taille : « Drums/ (5,2 Go) » (taille
+        totale), « voix.wav (3,2 Mo) » (essais de 23b1)."""
         mark = "* " if entry.path in self._selected else "  "
-        return mark + (entry.name + self.DIR_SUFFIX if entry.is_dir else entry.name)
+        text = mark + entry.name + (self.DIR_SUFFIX if entry.is_dir else "")
+        if self.get_sort()[0] == listing.SIZE:          # fichiers aussi (second essai de 23b1)
+            text += f" ({listing.size_text(entry.size)})"
+        return text
 
     def lines(self):
         return [self.line(e) for e in self._entries] or [self._empty_line]
@@ -355,6 +459,9 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
         if key == wx.WXK_BACK and not (ctrl or shift or alt):
             self.go_up()
             return
+        if key == wx.WXK_F5 and not (ctrl or shift or alt):
+            self.reload()
+            return
         if not alt and self._file_commands and self._file_key(key, ctrl, shift):
             return
         if not alt and self._transport_key(event, key, ctrl, shift):
@@ -363,7 +470,11 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
 
     def _on_field_key(self, event, status=False):
         """Crochet clavier des autres champs (pas des boutons) : touches de
-        pré-écoute ; status : la ligne d'état garde ses flèches."""
+        pré-écoute et F5 ; status : la ligne d'état garde ses flèches."""
+        if (event.GetKeyCode() == wx.WXK_F5 and not (event.AltDown() or event.ControlDown()
+                                                       or event.ShiftDown())):
+            self.reload()
+            return
         if event.AltDown() or not self._transport_key(
                 event, event.GetKeyCode(), event.ControlDown(), event.ShiftDown(), status):
             event.Skip()
@@ -667,6 +778,9 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
         if self._timer is not None:
             self._timer.Stop()
             self._timer = None
+        if self._reannounce_call is not None:
+            self._reannounce_call.Stop()
+            self._reannounce_call = None
         self.stop_preview()
 
     def Destroy(self):

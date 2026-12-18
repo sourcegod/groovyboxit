@@ -880,9 +880,10 @@ def test_settings_path_follows_xdg(monkeypatch, tmp_path):
 
 def test_settings_load_and_save(tmp_path):
     path = str(tmp_path / "x" / "settings.json")
-    assert demo.load_settings(path) == {"autoplay": False, "loop": False, "volume_db": 0}
+    base = {"sort": "name", "sort_descending": False, "filter": ""}
+    assert demo.load_settings(path) == {"autoplay": False, "loop": False, "volume_db": 0, **base}
     demo.save_settings({"autoplay": True, "loop": False, "volume_db": -6}, path)
-    assert demo.load_settings(path) == {"autoplay": True, "loop": False, "volume_db": -6}
+    assert demo.load_settings(path) == {"autoplay": True, "loop": False, "volume_db": -6, **base}
     with open(path, "w") as f:
         f.write("pas du json")
     assert demo.load_settings(path)["volume_db"] == 0
@@ -891,7 +892,7 @@ def test_settings_load_and_save(tmp_path):
     assert demo.load_settings(path)["autoplay"] is False
     with open(path, "w") as f:
         json.dump({"loop": True, "autre": 1}, f)
-    assert demo.load_settings(path) == {"autoplay": False, "loop": True, "volume_db": 0}
+    assert demo.load_settings(path) == {"autoplay": False, "loop": True, "volume_db": 0, **base}
 
 
 def test_save_settings_failure_is_silent(tmp_path):
@@ -970,8 +971,11 @@ class FakeDialog:
     def get_dir(self):
         return "/m"
 
-    def get_filter(self):
-        return 2
+    def get_filter_label(self):
+        return "MIDI"
+
+    def get_sort(self):
+        return "date", True
 
     def get_mode(self):
         return "enter"
@@ -1022,9 +1026,14 @@ def test_demo_with_preview_keeps_settings(monkeypatch, tmp_path):
     first, second = FakeDialog.made
     assert first.start == "/d" and first.kw["autoplay"] is True and first.kw["volume_db"] == 3
     assert first.kw["action_label"] is None and isinstance(first.kw["previewer"], P)
-    assert second.start == "/m" and second.kw["filter_index"] == 2
+    assert first.kw["filter_label"] is None and first.kw["sort"] == "name"
+    assert first.kw["descending"] is False
+    assert second.start == "/m" and second.kw["filter_label"] == "MIDI"
+    assert second.kw["sort"] == "date" and second.kw["descending"] is True
     assert second.kw["autoplay"] is True and second.kw["loop"] is True and second.kw["volume_db"] == -6
-    assert demo.load_settings(settings) == {"autoplay": False, "loop": True, "volume_db": -6}
+    assert demo.load_settings(settings) == {"autoplay": False, "loop": True, "volume_db": -6,
+                                            "sort": "date", "sort_descending": True,
+                                            "filter": "MIDI"}
     assert text.getvalue() == "Fin\nenter\n  /m/a.wav\nFin\n"
     assert events == ["output stopped", "preview closed"]
 
@@ -1038,7 +1047,10 @@ def test_demo_device_by_name(monkeypatch, tmp_path):
     demo.main(["prog", "--device", "pulse"], out=io.StringIO(),
               previewer_factory=lambda sf2, dev, out: seen.append(dev) or (None, None),
               settings_file=str(tmp_path / "s.json"))
-    assert seen == ["pulse"] and not os.path.exists(tmp_path / "s.json")   # sans pré-écoute
+    assert seen == ["pulse"]
+    with open(tmp_path / "s.json") as f:                 # sans pré-écoute : tri et filtre seuls (23b1)
+        assert json.load(f) == {"autoplay": False, "loop": False, "volume_db": 0,
+                                "sort": "date", "sort_descending": True, "filter": "MIDI"}
 
 
 # ----------------------------------------------------------------------

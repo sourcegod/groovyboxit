@@ -54,7 +54,8 @@ def _imports(name):
 def test_package_imports_nothing_from_the_app():
     allowed = {"wx", "ctypes", "os", "re", "sys", "mediabrowser", "",
                "argparse", "json",                    # démonstration de 22f1
-               "shutil", "time", "urllib", "send2trash"}   # fileops (22h1 ; send2trash facultatif)
+               "shutil", "time", "urllib", "send2trash",   # fileops (22h1 ; send2trash facultatif)
+               "subprocess"}                          # listing : du (essai de 23b1)
     for name in sorted(os.listdir(PKG)):
         if name.endswith(".py"):
             for root, level in _imports(name):
@@ -63,7 +64,7 @@ def test_package_imports_nothing_from_the_app():
 
 
 def test_listing_has_no_wx():
-    assert {root for root, _l in _imports("listing.py")} <= {"os", "re"}
+    assert {root for root, _l in _imports("listing.py")} <= {"os", "re", "shutil", "subprocess"}
 
 
 def test_exports():
@@ -761,12 +762,12 @@ def test_demo_loop(monkeypatch, capsys, media, tmp_path):
             calls.append("app destroyed")
 
     class FakeDialog:
-        results = [(wx.ID_OK, "enter", ["/m/a.wav", "/m/b.mid"], False, 2, "/m"),
-                   (wx.ID_CANCEL, None, [], True, 1, "/n")]
+        results = [(wx.ID_OK, "enter", ["/m/a.wav", "/m/b.mid"], False, "MIDI", "/m"),
+                   (wx.ID_CANCEL, None, [], True, "Audio", "/n")]
 
-        def __init__(self, parent, start, title, action_label, filter_index, previewer,
+        def __init__(self, parent, start, title, action_label, filter_label, previewer,
                      **kw):
-            calls.append((start, filter_index, action_label, previewer))
+            calls.append((start, filter_label, action_label, previewer))
             self.r = FakeDialog.results.pop(0)
 
         def ShowModal(self):
@@ -781,8 +782,11 @@ def test_demo_loop(monkeypatch, capsys, media, tmp_path):
         def get_option(self):
             return self.r[3]
 
-        def get_filter(self):
+        def get_filter_label(self):
             return self.r[4]
+
+        def get_sort(self):
+            return "size", True
 
         def get_dir(self):
             return self.r[5]
@@ -794,8 +798,8 @@ def test_demo_loop(monkeypatch, capsys, media, tmp_path):
     monkeypatch.setattr(demo, "MediaBrowserDialog", FakeDialog)
     assert demo.main(["prog", media], previewer_factory=lambda *a: (None, None),
                      settings_file=str(tmp_path / "s.json")) == 0
-    assert calls == [("app", False), (media, 0, None, None), "destroyed",
-                     ("/m", 2, None, None), "destroyed", "app destroyed"]
+    assert calls == [("app", False), (media, None, None, None), "destroyed",
+                     ("/m", "MIDI", None, None), "destroyed", "app destroyed"]
     assert capsys.readouterr().out == "enter\n  /m/a.wav\n  /m/b.mid\n"
 
 
@@ -813,7 +817,10 @@ def test_demo_without_folder_starts_at_none(monkeypatch):
         def get_dir(self):
             return None
 
-        get_option = get_filter = get_dir
+        get_option = get_filter_label = get_dir
+
+        def get_sort(self):
+            return "name", False
 
         def Destroy(self):
             pass

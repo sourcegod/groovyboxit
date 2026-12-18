@@ -10,7 +10,8 @@
     dans le même dossier, avec le même type de fichiers ; Annuler ou Échap
     termine. Les annonces de la pré-écoute (« Fin », refus) sont écrites
     dans le terminal. Lecture automatique, Boucler et le volume sont gardés
-    dans ~/.config/mediabrowser/settings.json.
+    dans ~/.config/mediabrowser/settings.json, avec le tri et le type de
+    fichiers (Phase 9 étape 23b1, § 23a1 W7 ; le type par son libellé).
     Date: Sat, 12/12/2026
     Author: Coolbrother
 """
@@ -23,7 +24,8 @@ import wx
 
 from mediabrowser import MediaBrowserDialog
 
-SETTINGS_DEFAULTS = {"autoplay": False, "loop": False, "volume_db": 0}
+SETTINGS_DEFAULTS = {"autoplay": False, "loop": False, "volume_db": 0,
+                     "sort": "name", "sort_descending": False, "filter": ""}
 
 
 def settings_path():
@@ -91,19 +93,24 @@ def main(argv, out=None, previewer_factory=make_previewer, settings_file=None):
     app = wx.App(False)
     preview, output = previewer_factory(args.soundfont, device, out)
     settings = load_settings(settings_file)
-    start, filter_index = args.dossier, 0
+    start = args.dossier
     while True:
         dlg = MediaBrowserDialog(None, start=start, title="mediabrowser — démonstration",
-                                 action_label=None, filter_index=filter_index,
+                                 action_label=None, filter_label=settings["filter"] or None,
+                                 sort=settings["sort"],
+                                 descending=bool(settings["sort_descending"]),
                                  previewer=preview, autoplay=settings["autoplay"],
                                  loop=settings["loop"], volume_db=settings["volume_db"],
                                  announce=announce)
         ok = dlg.ShowModal() == wx.ID_OK
-        start, filter_index = dlg.get_dir(), dlg.get_filter()
+        start = dlg.get_dir()
+        sort, descending = dlg.get_sort()
+        settings = dict(settings, sort=sort, sort_descending=descending,
+                        filter=dlg.get_filter_label())
         if preview is not None:
-            settings = {"autoplay": dlg.get_autoplay(), "loop": dlg.get_loop(),
-                        "volume_db": dlg.get_volume_db()}
-            save_settings(settings, settings_file)
+            settings.update(autoplay=dlg.get_autoplay(), loop=dlg.get_loop(),
+                            volume_db=dlg.get_volume_db())
+        save_settings(settings, settings_file)
         if ok:
             print(dlg.get_mode(), file=out)
             for path in dlg.get_paths():
