@@ -228,10 +228,20 @@ def test_goto_dialog(frame, sheet):
 # Vraie fenêtre principale
 # ---------------------------------------------------------------------------
 
-def test_down_in_bpm_field_raises_the_tempo_and_can_be_undone(win, sheet):
+def _focus_field(win, ctrl, monkeypatch):
+    """Focus sur le champ, tel que le voit le KeyManager de la fenêtre
+    (wx.Window.FindFocus) : une fenêtre restée active d'un test précédent
+    du même processus (destruction différée) le lui cachait, et il prenait
+    alors la flèche avant GTK — échec au hasard de l'ordre des tests,
+    trouvé en Phase 9 étape 23g1."""
     win.Show()
-    win._bpm_ctrl.SetFocus()
+    ctrl.SetFocus()
     _yield(10)
+    monkeypatch.setattr(wx.Window, "FindFocus", staticmethod(lambda: ctrl))
+
+
+def test_down_in_bpm_field_raises_the_tempo_and_can_be_undone(win, sheet, monkeypatch):
+    _focus_field(win, win._bpm_ctrl, monkeypatch)
     bpm = win._player.bpm
     _press(win._bpm_ctrl, DOWN)
     assert win._bpm_ctrl.GetValue() == bpm + 1
@@ -240,14 +250,12 @@ def test_down_in_bpm_field_raises_the_tempo_and_can_be_undone(win, sheet):
     assert round(win._player.bpm) == bpm
 
 
-def test_down_in_pad_volume_field_raises_the_pad_volume(win, sheet):
-    win.Show()
+def test_down_in_pad_volume_field_raises_the_pad_volume(win, sheet, monkeypatch):
     vm = win._player.voice_manager
     sp = win._vol_ctrls[2]
     vm.set_volume(2, 50)
     sp.SetValue(50)
-    sp.SetFocus()
-    _yield(10)
+    _focus_field(win, sp, monkeypatch)
     _press(sp, DOWN)
     assert vm.get_voice(2).volume == 51
     _press(sp, UP)

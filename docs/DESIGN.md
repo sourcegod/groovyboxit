@@ -22784,3 +22784,19 @@ Shift+lettre) → 23e1 tests → 23f1 champ « Nom du fichier » → 23g1 tests 
   entendre le lecteur d'écran. Rien de chargé ou à l'arrêt : bip, comme
   avant ; Ctrl+Espace hors d'un media : bip, comme avant. Vaut dans tous
   les champs (même curseur de la liste), « Nom du fichier » compris.
+
+### Correctif 23f3 (test fragile de l'étape 19 : test_gtk_spin)
+
+- Trouvé au niveau Avancé de 23g1 : `test_gtk_spin.py`, Bas / Haut dans le
+  champ BPM ou dans le Vol d'un pad de la vraie fenêtre principale,
+  échouait au hasard de l'ordre des tests (4 passages sur 7), jamais seul
+  ni sous une forte charge du processeur. Cause vérifiée : le KeyManager
+  de la fenêtre choisit l'action selon `wx.Window.FindFocus()` ; quand une
+  fenêtre d'un test précédent du même processus restait active (sa
+  destruction attend un temps mort), le champ n'était pas vu comme ayant
+  le focus et la flèche était prise avant GTK (valeur inchangée).
+- Les deux tests posent maintenant eux-mêmes la condition qu'ils
+  supposent (`_focus_field` : focus demandé, puis `FindFocus` rendu au
+  champ) ; le code de l'appli n'est pas en cause. Trois passages Avancé
+  verts de suite ensuite.
+
