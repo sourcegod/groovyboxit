@@ -22695,3 +22695,16 @@ Shift+lettre) → 23e1 tests → 23f1 champ « Nom du fichier » → 23g1 tests 
     appel arrêté dans `_shutdown` ;
   - suite notée : barre de progression pour un long calcul de taille,
     comme le rendu en tâche de fond (étape 20).
+
+### Avancement 23c1 (tests de 23b1)
+
+- Nouveau `tests/test_mediabrowser_sort.py` (50 tests, dont deux gui) :
+  listing sans wx (les quatre tris dans les deux sens, dossiers en tête,
+  égalités, extension sans casse, tailles et dates des entrées, taille
+  des dossiers seulement par Taille, `dir_sizes` par du et ses replis,
+  `size_text`) ; dialogue non affiché (Trier par, tailles montrées,
+  filtre par son libellé, F5 et `reload`, touches de la liste et des
+  champs, `reannounce`, disposition) ; vraies touches GTK (F5) et
+  `reannounce` sans événement wx.
+- Mutations par lots de 8, sur secteur : 43 (listing, dialogue,
+  démonstration), toutes tuées.
