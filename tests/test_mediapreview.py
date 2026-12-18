@@ -508,13 +508,20 @@ def test_slow_disk_gives_underruns_but_data_in_order(wav, monkeypatch):
             time.sleep(0.004)
             return real(*a, **k)
         monkeypatch.setattr(s._file, "read", slow)
-        got_parts = []
-        while sum(len(g) for g in got_parts) < 20000:
+        # Rythme d'un callback audio (1 ms entre deux lectures, 512 trames
+        # demandées : bien plus que le disque lent n'en donne) ; sans pause,
+        # la boucle disputait le GIL au fil de lecture et le test passait de
+        # 0,5 s à plus de 3 s en parallèle (Phase 9 étape 23i2).
+        n, got_parts, total = 8000, [], 0
+        deadline = time.monotonic() + 10
+        while total < n and time.monotonic() < deadline:
             out, got = s.read(512)
             got_parts.append(out[:got])
-        y = np.concatenate(got_parts)[:20000]
+            total += got
+            time.sleep(0.001)
+        y = np.concatenate(got_parts)[:n]
         assert s.underruns > 0
-        assert np.array_equal(y, data[:20000])
+        assert np.array_equal(y, data[:n])
     finally:
         rd.close()
 

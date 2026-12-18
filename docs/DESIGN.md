@@ -22854,3 +22854,18 @@ Shift+lettre) → 23e1 tests → 23f1 champ « Nom du fichier » → 23g1 tests 
   plus.
 - Mutations (lots de 8, sur secteur) : 18, toutes tuées.
 
+
+### Correctif 23i2 (test lent de la pré-écoute)
+
+- `test_mediapreview.py::test_slow_disk_gives_underruns_but_data_in_order`
+  (étape 22) : 0,5 s seul, mais 2,5 à 3,2 s au niveau Avancé, signalé à
+  chaque passage par le garde-fou des tests lents depuis 23e1. Cause : la
+  boucle qui lit le flux tournait sans pause et disputait le GIL au fil de
+  lecture du disque volontairement lent (4 ms par bloc), d'autant plus
+  que les autres processus chargeaient le processeur.
+- La boucle lit maintenant au rythme d'un callback audio (1 ms entre deux
+  lectures de 512 trames, toujours bien plus que ce que le disque donne :
+  sous-alimentations garanties), sur 8000 trames au lieu de 20000, avec
+  une limite de 10 s. Même vérification (sous-alimentations, données dans
+  l'ordre) ; 0,5 à 0,6 s, même processeur chargé ; plus de test lent
+  signalé sur deux passages Avancé.
