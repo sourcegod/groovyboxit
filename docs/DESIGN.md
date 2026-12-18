@@ -23137,3 +23137,21 @@ appli, F1 (essai de l'utilisateur) → 24e1 tests → 24f1 clôture.
   nouveau si c'est la nouvelle fin ; case décochée : boucle inchangée,
   une fin absente suit la nouvelle fin du pattern.
 
+
+### Avancement 24c1 (tests de 24b1)
+
+- Nouveau `tests/test_time_insert.py` (76 tests, sans fenêtre) :
+  steps_for, refus, longueur, comptes, décalage de tous les types,
+  notes raccourcies, entête de banque, clips coupés (fenêtres, carte de
+  tempo, cas limites), tempos, boucle et limiteurs, même plan sur deux
+  patterns.
+- Deux attentes de test corrigées (pas le module) : 3 s depuis 0 avec un
+  tempo doublé à 16 = 24 pas ; fin de boucle « fin du pattern » décalée
+  de 4 pas = 68 dans un pattern arrondi à 80 (elle redevient « fin du
+  pattern » quand on insère des mesures entières).
+- Mutations (lots de 8, sur secteur) : 42 ; 38 tuées, dont 7 après ajout
+  de tests (fractions arrondies, 999 mesures permises, début de boucle à
+  0, reste d'un clip « jusqu'à la fin du fichier », clip juste avant le
+  point, note finie au point) ; 4 équivalentes : NaN (round lève déjà
+  ValueError), longueur < 2 et taux ≤ 0 (la coupure est déjà refusée),
+  `p == 0` de l'entête (elle est toujours à 0).
