@@ -23108,3 +23108,32 @@ appli, F1 (essai de l'utilisateur) → 24e1 tests → 24f1 clôture.
   vérifier que Ctrl+Z les rend.
 - Listes du dialogue : Orca doit annoncer les lignes (ListBox GTK,
   curseur par `select_with_cursor`).
+
+### Avancement 24b1 (données — `src/time_insert.py`)
+
+- `steps_for(pattern, unit, count, pos, start_bpm)` (I3) : Mesures,
+  Battements, Ticks ; Secondes et Frames (`FRAMES_PER_SECOND` = 30) par
+  la carte de tempo depuis le point, arrondies, au moins 1 ; unité
+  inconnue ou nombre < 1 : ValueError.
+- `plan_insert_time(...)` → `InsertPlan` : refus (« Nombre à insérer
+  nul », « Position hors du pattern », « Rien à décaler », « Aucune
+  piste », « Plus de 999 mesures ») avant tout changement ; longueur
+  (I7), tempos, boucle, limiteurs (I6), comptes `moved`, `notes_cut`,
+  `clips_cut` pour l'annonce. `clip_info(payload)` → (trames, taux) donné
+  par l'appli ; absent ou en erreur : le clip n'est pas coupé.
+- `apply_insert_time(pattern, plan)` : même plan appliqué au pattern
+  gardé puis au pattern joué ; événements décalés recréés (nouvel id ;
+  ceux qui ne bougent pas gardent le leur), donc sans risque si les deux
+  patterns partageaient des événements ; nouvelles listes posées sous le
+  verrou (comme `media_insert.apply_plan`) ; limiteurs posés par
+  l'appelant (TrackEditor).
+- Clip coupé : 1re partie de `round(durée × taux)` trames, 2e partie
+  `start + first`, `length − first` : ni trou ni doublon.
+- Ajout au plan (I5), à confirmer à l'essai : quand P = 0, l'entête de
+  banque (Program Change, CC0, CC32 à 1.1.1) reste à 1.1.1 — c'est le
+  réglage de la piste, la décaler ferait jouer le début sans son son.
+- Boucle, case cochée : début absent (début du pattern) décalé seulement
+  si P = 0 ; fin absente (fin du pattern) : ancienne fin + n, absente à
+  nouveau si c'est la nouvelle fin ; case décochée : boucle inchangée,
+  une fin absente suit la nouvelle fin du pattern.
+

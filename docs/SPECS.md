@@ -64,6 +64,7 @@ groovyboxit/
 │   ├── track_editor.py   # TrackEditor : sélection multi-pistes, limiteurs, clipboard
 │   ├── track_effects.py  # Chaîne d'effets d'une piste (données) : défaut, normalize, sync_chain vers effects.Chain (Phase 9 étape 11d1)
 │   ├── media_insert.py   # Insérer un media (données, sans wx) : plan_insert, apply_plan, merge_tempos (Phase 9 étape 21d1)
+│   ├── time_insert.py    # Insérer des mesures vides (données, sans wx) : steps_for, plan_insert_time, apply_insert_time (Phase 9 étape 24b1)
 │   ├── track_freeze.py   # Gel des pistes (données) : contenu mis de côté, normalize, clips mis de côté repointés (Phase 9 étape 16d1)
 │   ├── track_router.py   # Routage piste→slot→SynthEngine, dispatch audio
 │   ├── undo_manager.py   # UndoManager : historique annulations/rétablissements
