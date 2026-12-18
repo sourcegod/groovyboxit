@@ -606,11 +606,13 @@ def test_keys_taken(make, trash_bin):
 def test_other_keys_left(make):
     dlg = make()
     for code, kw in ((ord("C"), {"ctrl": True, "shift": True}), (ord("V"), {"ctrl": True, "shift": True}),
-                     (ord("C"), {}), (wx.WXK_DELETE, {"ctrl": True}), (wx.WXK_F2, {"shift": True}),
+                     (ord("C"), {"alt": True}), (wx.WXK_DELETE, {"ctrl": True}), (wx.WXK_F2, {"shift": True}),
                      (wx.WXK_F2, {"ctrl": True}), (wx.WXK_DELETE, {"alt": True}),
                      (ord("C"), {"ctrl": True, "alt": True})):
         assert _list_key(dlg, code, **kw), (code, kw)
     assert dlg.ui.calls == [] and dlg.board.get() == (False, []) and dlg.said == []
+    _list_key(dlg, ord("C"))                                 # C seul : recherche (23d1), pas copier
+    assert dlg.board.get() == (False, [])
 
 
 def test_file_commands_off(make, tree):

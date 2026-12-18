@@ -15,6 +15,15 @@
     - Shift+Espace : sélectionne / désélectionne la ligne du curseur,
       dossier ou fichier, comme un navigateur de fichiers (select_beep à
       l'ajout, comme la sélection des pistes de GroovyboxIt) ;
+    - Shift+Haut / Shift+Bas (23d1, § 23a1 W4) : lignes qui se suivent ;
+      la première sélectionne la ligne du curseur (sans bouger), les
+      suivantes avancent en sélectionnant, revenir en arrière désélectionne
+      (jusqu'à la ligne de départ comprise) ; une autre touche ou un
+      changement de dossier recommence ;
+    - lettre (Shift ou non) ou Shift+chiffre (23d1, W3) : ligne suivante
+      dont le nom commence par ce qui est tapé, sans casse ; lettres à
+      moins d'une seconde : le début s'allonge ; même lettre répétée :
+      ligne suivante ;
     - Ctrl+A : toutes les lignes ; Ctrl+Shift+A : aucune ;
     - changer de dossier vide la sélection.
     Liste « Type de fichiers » (essai de 21b1) : tous les medias, chaque
@@ -31,10 +40,12 @@
     pré-écoute (previewer=, par exemple mediapreview.Preview ; le paquet ne
     l'importe pas), dans tous les champs du dialogue (pas sur les boutons :
     un crochet clavier y casserait Entrée sous GTK) — essai de 22f1 :
-    - Ctrl+Espace : Lecture / Pause du media au curseur (un autre media que
-      celui chargé : chargé et joué depuis le début ; Espace reste aux
-      cases et aux boutons) ; Ctrl+P : Lecture / Arrêt ; Shift+W : depuis
-      le début ;
+    - Espace (Phase 9 étape 23d1, § 23a1 W2 ; liste, ligne d'état, Trier
+      par et Type de fichiers ; ailleurs il reste aux cases, au Volume et
+      aux boutons) : Lecture / Pause du media au curseur (un autre media
+      que celui chargé : chargé et joué depuis le début) ; Ctrl+Espace :
+      depuis le début ; Ctrl+P : Lecture / Arrêt (les touches de Winamp,
+      essayées en 23d1, faisaient doublon : retirées) ;
     - Droite / Gauche : ±1 s, Ctrl+Droite / Gauche : ±5 s (bip au bout ;
       pas dans la ligne d'état, où elles lisent le texte) ;
     - < / > : media précédent / suivant parmi les medias sélectionnés (sans
@@ -76,6 +87,7 @@
     Author: Coolbrother
 """
 import os
+import time
 
 import wx
 
@@ -87,6 +99,7 @@ from .gtk_cursor import select_with_cursor
 
 TYPE_LABELS = {listing.AUDIO: "Audio", listing.MIDI: "MIDI"}
 VOLUME_DB = tuple(range(-40, 13))            # lignes du champ Volume (dB)
+SEARCH_DELAY = 1.0                           # Shift+lettre : le début s'allonge (s, 23d1)
 AUTOPLAY_MS = 300                            # Lecture automatique : délai sans mouvement
 STATUS_MS = 200                              # ligne d'état et fin du media sondées
 REANNOUNCE_MS = 250                          # ligne du curseur rendue à Orca après un changement de dossier (23b1)
@@ -158,6 +171,9 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
         self._file_commands = bool(file_commands)
         self._clipboard = clipboard or fileops.CLIPBOARD
         self._note = None                     # résultat d'une opération de fichiers (22h1)
+        self._anchor = None                   # Shift+Haut/Bas : (ligne, sélection d'avant, sens) — 23d1
+        self._search = ""                     # Shift+lettre : début tapé (23d1)
+        self._search_time = 0.0
         self._ui = file_ui or FileDialogsUI(self)
 
         self._dir_text = wx.StaticText(self, label="")
@@ -166,7 +182,7 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
         self._sort.SetSelection(next((i for i, (k, d, _l) in enumerate(self._sorts)
                                       if k == sort and d == bool(descending)), 0))
         self._sort.Bind(wx.EVT_CHOICE, lambda e: self.set_sort(self._sort.GetSelection()))
-        self._sort.Bind(wx.EVT_CHAR_HOOK, self._on_field_key)
+        self._sort.Bind(wx.EVT_CHAR_HOOK, self._on_choice_key)
         self._list = wx.ListBox(self, style=wx.LB_SINGLE, size=(460, 300))
         self._list.Bind(wx.EVT_CHAR_HOOK, self._on_list_key)
         self._list.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self.activate(self._list.GetSelection()))
@@ -204,7 +220,7 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
             filter_index = labels.index(filter_label)
         self._filter.SetSelection(max(0, min(int(filter_index), len(self._filters) - 1)))
         self._filter.Bind(wx.EVT_CHOICE, lambda e: self.set_filter(self._filter.GetSelection()))
-        self._filter.Bind(wx.EVT_CHAR_HOOK, self._on_field_key)
+        self._filter.Bind(wx.EVT_CHAR_HOOK, self._on_choice_key)
         filter_caption.MoveAfterInTabOrder(self._list)    # liste, libellé, filtre (essai 22h1)
         self._filter.MoveAfterInTabOrder(filter_caption)
 
@@ -386,6 +402,7 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
         self._entries = entries
         self._empty_line = self.EMPTY_DIR if empty else self.NO_MATCH
         self._selected = set()
+        self._anchor = None
         row = next((i for i, e in enumerate(entries) if e.name == focus_name), 0)
         self._refresh(row)
         if moved:
@@ -444,9 +461,20 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
     # Clavier de la liste
     # ------------------------------------------------------------------
 
+    MODIFIER_KEYS = (wx.WXK_SHIFT, wx.WXK_CONTROL, wx.WXK_ALT, wx.WXK_RAW_CONTROL,
+                     wx.WXK_WINDOWS_LEFT, wx.WXK_WINDOWS_RIGHT, wx.WXK_CAPITAL)
+
     def _on_list_key(self, event):
         key = event.GetKeyCode()
         ctrl, shift, alt = event.ControlDown(), event.ShiftDown(), event.AltDown()
+        if key in (wx.WXK_UP, wx.WXK_DOWN) and shift and not ctrl and not alt:
+            self.extend_selection(-1 if key == wx.WXK_UP else +1)
+            return
+        if key not in self.MODIFIER_KEYS:
+            self._anchor = None               # toute autre touche oublie l'ancre (W4)
+        if not ctrl and not alt and self._search_char(key, shift) is not None:
+            self.search(self._search_char(key, shift))
+            return
         if key == wx.WXK_SPACE and shift and not ctrl and not alt:
             self.toggle(self._list.GetSelection())
             return
@@ -464,11 +492,25 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
             return
         if not alt and self._file_commands and self._file_key(key, ctrl, shift):
             return
-        if not alt and self._transport_key(event, key, ctrl, shift):
+        if not alt and self._transport_key(event, key, ctrl, shift, space=True):
             return
         event.Skip()
 
-    def _on_field_key(self, event, status=False):
+    @staticmethod
+    def _search_char(key, shift):
+        """Caractère cherché : lettre (avec ou sans Shift), chiffre avec
+        Shift (sans Shift, la touche 5 est la parenthesis « ( » du tempo en
+        AZERTY) ; en minuscule ; None sinon."""
+        if ord("A") <= key <= ord("Z") or (shift and ord("0") <= key <= ord("9")):
+            return chr(key).lower()
+        return None
+
+    def _on_choice_key(self, event):
+        """Crochet de Trier par et de Type de fichiers : comme les autres
+        champs, Espace en plus (Lecture / Pause, essai de 23d1)."""
+        self._on_field_key(event, space=True)
+
+    def _on_field_key(self, event, status=False, space=False):
         """Crochet clavier des autres champs (pas des boutons) : touches de
         pré-écoute et F5 ; status : la ligne d'état garde ses flèches."""
         if (event.GetKeyCode() == wx.WXK_F5 and not (event.AltDown() or event.ControlDown()
@@ -476,17 +518,19 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
             self.reload()
             return
         if event.AltDown() or not self._transport_key(
-                event, event.GetKeyCode(), event.ControlDown(), event.ShiftDown(), status):
+                event, event.GetKeyCode(), event.ControlDown(), event.ShiftDown(), status,
+                space=status or space):
             event.Skip()
 
-    def _transport_key(self, event, key, ctrl, shift, status=False):
-        """Touches de pré-écoute (§ 22a1 P4, essai de 22f1) ; vrai si la
-        touche est prise."""
+    def _transport_key(self, event, key, ctrl, shift, status=False, space=False):
+        """Touches de pré-écoute (§ 22a1 P4, essai de 22f1 ; § 23a1 W2) ;
+        space : Espace pris (liste, ligne d'état, Trier par, Type de
+        fichiers) ; vrai si la touche est prise."""
         uni = event.GetUnicodeKey()
         if key == wx.WXK_SPACE and ctrl and not shift:
-            self.preview_toggle()
-        elif key == ord("W") and shift and not ctrl:
             self.preview_start()
+        elif key == wx.WXK_SPACE and space and not ctrl and not shift:
+            self.preview_toggle()
         elif key == ord("P") and ctrl and not shift:
             self.preview_toggle_stop()
         elif key in (wx.WXK_RIGHT, wx.WXK_LEFT) and not shift and not status:
@@ -552,6 +596,83 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
         self._relabel()
         return True
 
+    def extend_selection(self, direction):
+        """Shift+Haut / Shift+Bas (direction -1 / +1 ; § 23a1 W4, essai de
+        23d1). La première sélectionne la ligne du curseur sans bouger (Orca
+        la relit avec son « * ») et retient le sens ; dans ce sens, le
+        curseur avance et la ligne atteinte est sélectionnée ; dans l'autre,
+        la ligne du curseur est désélectionnée et le curseur recule, jusqu'à
+        la ligne de départ, dont la désélection termine la plage. La
+        sélection d'avant la plage est gardée. Bip au bout de la liste ou
+        sur la ligne d'état ; select_beep à chaque ligne ajoutée. Rend vrai
+        si quelque chose a changé."""
+        cur = self._list.GetSelection()
+        if not self._entries or not 0 <= cur < len(self._entries):
+            self._bell()
+            return False
+        if self._anchor is None:
+            self._anchor = (cur, set(self._selected), direction)
+            return self._set_range(cur, cur, cur)
+        start, base, sense = self._anchor
+        if direction == sense:
+            new = cur + direction
+            if not 0 <= new < len(self._entries):
+                self._bell()
+                return False
+            return self._set_range(start, new, new)
+        if cur == start:                       # retour sur la ligne de départ
+            self._anchor = None
+            before = self._selected
+            self._selected = set(base)
+            changed = before != self._selected
+            self._list.SetString(cur, self.line(self._entries[cur]))
+            select_with_cursor(self._list, cur)
+            return changed
+        return self._set_range(start, cur + direction, cur + direction)
+
+    def _set_range(self, start, end, cursor):
+        """Sélection = celle d'avant la plage + les lignes start..end ;
+        curseur sur cursor (Lecture automatique s'il a bougé)."""
+        base = self._anchor[1]
+        lo, hi = min(start, end), max(start, end)
+        before = self._selected
+        self._selected = base | {e.path for e in self._entries[lo:hi + 1]}
+        if self._selected - before:
+            self._select_beep()
+        moved = cursor != self._list.GetSelection()
+        self._relabel()
+        select_with_cursor(self._list, cursor)
+        if moved:
+            self._cursor_moved()
+        return True
+
+    def search(self, char, now=None):
+        """Shift+lettre (§ 23a1 W3) : ligne suivante (après le curseur, en
+        reprenant au début) dont le nom commence par le début tapé, sans
+        casse ; à moins de SEARCH_DELAY de la précédente, la lettre allonge
+        le début, sauf la même lettre répétée qui passe à la ligne suivante
+        qui commence par elle. Aucune : bip. Rend vrai si trouvé."""
+        now = time.monotonic() if now is None else now
+        if now - self._search_time > SEARCH_DELAY:
+            self._search = ""
+        self._search_time = now
+        self._search += char.casefold()
+        n = len(self._entries)
+        cur = self._list.GetSelection()
+        cur = 0 if cur == wx.NOT_FOUND else cur
+        if len(set(self._search)) == 1:          # une lettre, ou la même répétée
+            prefix, start = self._search[0], cur + 1
+        else:
+            prefix, start = self._search, cur
+        for k in range(n):
+            row = (start + k) % n
+            if self._entries[row].name.casefold().startswith(prefix):
+                select_with_cursor(self._list, row)
+                self._cursor_moved()
+                return True
+        self._bell()
+        return False
+
     def _relabel(self):
         row = self._list.GetSelection()
         for i, entry in enumerate(self._entries):
@@ -615,7 +736,7 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
                                    else self._previewer.toggle_stop())
 
     def preview_start(self):
-        """Shift+W : lecture depuis le début."""
+        """Ctrl+Espace : lecture depuis le début (23d1 ; avant : Shift+W)."""
         if self._load_cursor() is None:
             return False
         return self._after_command(self._previewer.play_from_start())

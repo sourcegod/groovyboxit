@@ -22708,3 +22708,33 @@ Shift+lettre) → 23e1 tests → 23f1 champ « Nom du fichier » → 23g1 tests 
   `reannounce` sans événement wx.
 - Mutations par lots de 8, sur secteur : 43 (listing, dialogue,
   démonstration), toutes tuées.
+
+### Avancement 23d1 (implémentation — touches)
+
+- Espace (W2) : Lecture / Pause sur la liste, la ligne d'état et, après
+  l'essai, sur Trier par et Type de fichiers (`_on_choice_key`) ; laissé
+  aux cases, au Volume et aux boutons ; Ctrl+Espace : depuis le début ;
+  Shift+W retiré ; Ctrl+P inchangé.
+- Shift+Haut / Shift+Bas (W4, revu à l'essai) : `extend_selection` — la
+  première sélectionne la ligne du curseur sans bouger (Orca la relit
+  avec son « * ») et retient le sens ; dans ce sens, le curseur avance et
+  sélectionne ; dans l'autre, il désélectionne la ligne du curseur et
+  recule, jusqu'à la ligne de départ dont la désélection termine la
+  plage ; la sélection d'avant est gardée ; toute autre touche (sauf les
+  modificateurs) et un changement de dossier recommencent ; bip au bout ;
+  Lecture automatique quand le curseur bouge.
+- Recherche (W3, revu à l'essai) : `search` sur une lettre, avec ou sans
+  Shift, et sur Shift+chiffre (la touche 5 seule reste la « ( » du tempo
+  en AZERTY) ; début tapé à moins de `SEARCH_DELAY` = 1 s ; même lettre
+  répétée : ligne suivante ; bip si aucune.
+- Écart au plan (essai de l'utilisateur, 2026-12-18) : les touches de
+  Winamp (W1 : W / X / C / V / B), implémentées puis essayées, faisaient
+  doublon avec Espace et Ctrl+Espace : retirées avant tout commit ; < / >
+  gardés pour le media précédent / suivant ; les lettres reviennent à la
+  recherche, en minuscule.
+- Vérifié à vraies touches GTK sous Xvfb : Espace, Ctrl+Espace,
+  Shift+Bas / Shift+Haut (sélection, retour, ligne de départ), lettres
+  de recherche, sur la liste.
+- Tests de l'étape 22 ajustés (Espace sur la liste et les listes
+  déroulantes, Ctrl+Espace = depuis le début, lettres seules prises par la
+  recherche, Shift+5). Aide F1 : 23h1. Tests : 23e1.

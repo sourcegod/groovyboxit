@@ -201,7 +201,7 @@ def test_without_previewer_no_fields_and_keys_beep(make, media):
     assert dlg._status is None and dlg._autoplay is None and dlg._volume is None
     assert (dlg.get_autoplay(), dlg.get_loop(), dlg.get_volume_db()) == (None, None, None)
     _at(dlg, "a.wav")
-    for code, kw in ((wx.WXK_SPACE, {"ctrl": True}), (ord("W"), {"shift": True}),
+    for code, kw in ((wx.WXK_SPACE, {"ctrl": True}), (wx.WXK_SPACE, {}),
                      (ord("P"), {"ctrl": True}), (wx.WXK_RIGHT, {}), (wx.WXK_LEFT, {"ctrl": True}),
                      (ord(">"), {}), (ord("<"), {}), (ord("("), {}), (ord(")"), {}),
                      (ord("B"), {"ctrl": True}), (ord("L"), {"ctrl": True})):
@@ -269,29 +269,36 @@ def test_ok_button_present_or_not(make):
 # Lecture / Pause / Arrêt / début
 # ----------------------------------------------------------------------
 
-def test_ctrl_space_play_pause_and_other_media(make):
+def test_space_play_pause_and_other_media(make):
     dlg = make()
     _calls(dlg)
     _at(dlg, "a.wav")
-    assert not _list_key(dlg, wx.WXK_SPACE, ctrl=True)
+    assert not _list_key(dlg, wx.WXK_SPACE)
     assert _calls(dlg) == [("load", "a.wav"), ("play",)] and dlg._play_mode == PLAYING
     assert dlg._status.GetValue() == "playing: a.wav"
-    _list_key(dlg, wx.WXK_SPACE, ctrl=True)
+    _list_key(dlg, wx.WXK_SPACE)
     assert _calls(dlg) == [("toggle",)] and dlg._play_mode == PAUSED
-    _list_key(dlg, wx.WXK_SPACE, ctrl=True)
+    _list_key(dlg, wx.WXK_SPACE)
     assert _calls(dlg) == [("toggle",)] and dlg._play_mode == PLAYING
     _at(dlg, "c.mid")
-    _list_key(dlg, wx.WXK_SPACE, ctrl=True)
+    _list_key(dlg, wx.WXK_SPACE)
     assert _calls(dlg) == [("load", "c.mid"), ("play",)]
     assert dlg.beeps == []
 
 
-def test_plain_space_left_to_gtk(make):
+def test_space_taken_on_list_left_to_fields(make):
     dlg = make()
     _at(dlg, "a.wav")
-    assert _list_key(dlg, wx.WXK_SPACE)
-    assert _field_key(dlg, dlg._loop, wx.WXK_SPACE)
-    assert dlg.p.calls == [("loop", False), ("volume", 0)] and dlg.beeps == []
+    _calls(dlg)
+    assert _field_key(dlg, dlg._loop, wx.WXK_SPACE)          # case : Espace la coche (23d1 W2)
+    assert _field_key(dlg, dlg._autoplay, wx.WXK_SPACE)
+    assert _field_key(dlg, dlg._volume, wx.WXK_SPACE)
+    assert _calls(dlg) == [] and dlg.beeps == []
+    assert not _list_key(dlg, wx.WXK_SPACE)
+    assert _calls(dlg) == [("load", "a.wav"), ("play",)]
+    assert not _field_key(dlg, dlg._filter, wx.WXK_SPACE)    # listes déroulantes : Lecture / Pause (essai de 23d1)
+    assert not _field_key(dlg, dlg._sort, wx.WXK_SPACE)
+    assert _calls(dlg) == [("toggle",), ("toggle",)]
 
 
 def test_ctrl_p_play_stop(make):
@@ -304,15 +311,17 @@ def test_ctrl_p_play_stop(make):
     assert _calls(dlg) == [("toggle_stop",)] and dlg._play_mode == STOPPED
 
 
-def test_shift_w_from_start(make):
+def test_ctrl_space_from_start(make):
     dlg = make()
     _calls(dlg)
     _at(dlg, "a.wav")
-    assert not _list_key(dlg, ord("W"), shift=True)
+    assert not _list_key(dlg, wx.WXK_SPACE, ctrl=True)
     assert _calls(dlg) == [("load", "a.wav"), ("start",)] and dlg._play_mode == PLAYING
-    _list_key(dlg, ord("W"), shift=True)
+    _list_key(dlg, wx.WXK_SPACE, ctrl=True)
     assert _calls(dlg) == [("start",)]
-    assert _list_key(dlg, ord("W"))                          # W seul : laissé
+    assert _list_key(dlg, wx.WXK_SPACE, ctrl=True, shift=True)     # laissé
+    _list_key(dlg, ord("W"), shift=True)                     # Shift+W : recherche, plus « depuis le début »
+    assert _calls(dlg) == []
 
 
 def test_not_a_media_refused(make):
@@ -322,7 +331,7 @@ def test_not_a_media_refused(make):
             dlg.set_filter(len(dlg._filters) - 1)            # Tous les fichiers
         _at(dlg, name)
         for code, kw in ((wx.WXK_SPACE, {"ctrl": True}), (ord("P"), {"ctrl": True}),
-                         (ord("W"), {"shift": True})):
+                         (wx.WXK_SPACE, {})):
             assert not _list_key(dlg, code, **kw)
     assert dlg.p.calls[2:] == [] and len(dlg.beeps) == 6 and dlg.said == []
 
@@ -331,7 +340,7 @@ def test_load_refused_beeps_and_announces(make):
     dlg = make()
     dlg.p.refuse_load = {"c.mid"}
     _at(dlg, "c.mid")
-    _list_key(dlg, wx.WXK_SPACE, ctrl=True)
+    _list_key(dlg, wx.WXK_SPACE)
     assert dlg.beeps == ["bell"] and dlg.said == ["illisible"]
     assert _calls(dlg)[-1] == ("load", "c.mid") and dlg._play_mode == STOPPED
 
@@ -339,10 +348,10 @@ def test_load_refused_beeps_and_announces(make):
 def test_same_media_not_reloaded_unless_unloaded(make):
     dlg = make()
     _at(dlg, "a.wav")
-    _list_key(dlg, ord("W"), shift=True)
+    _list_key(dlg, wx.WXK_SPACE, ctrl=True)
     dlg.p.dropped = True                                     # déchargé, même chemin
     _calls(dlg)
-    _list_key(dlg, ord("W"), shift=True)
+    _list_key(dlg, wx.WXK_SPACE, ctrl=True)
     assert _calls(dlg) == [("load", "a.wav"), ("start",)]
 
 
@@ -355,7 +364,7 @@ def test_seek_steps(make):
     _at(dlg, "a.wav")
     assert not _list_key(dlg, wx.WXK_RIGHT)
     assert dlg.beeps == ["bell"] and dlg.p.calls[2:] == []    # rien de chargé
-    _list_key(dlg, wx.WXK_SPACE, ctrl=True)
+    _list_key(dlg, wx.WXK_SPACE)
     _calls(dlg)
     _list_key(dlg, wx.WXK_RIGHT)
     _list_key(dlg, wx.WXK_RIGHT, ctrl=True)
@@ -369,7 +378,7 @@ def test_seek_steps(make):
 def test_seek_refused(make):
     dlg = make()
     _at(dlg, "a.wav")
-    _list_key(dlg, wx.WXK_SPACE, ctrl=True)
+    _list_key(dlg, wx.WXK_SPACE)
     dlg.p.seek_ok = False
     dlg.p.error = "ancienne erreur"                          # d'une commande d'avant
     _list_key(dlg, wx.WXK_RIGHT)
@@ -422,7 +431,7 @@ def test_tempo_keys(make):
     _at(dlg, "c.mid")
     assert not _list_key(dlg, ord("5"), uni=ord("("))
     assert dlg.beeps == ["bell"]                             # rien de chargé
-    _list_key(dlg, wx.WXK_SPACE, ctrl=True)
+    _list_key(dlg, wx.WXK_SPACE)
     _calls(dlg)
     _list_key(dlg, ord("5"), uni=ord("("))                   # ( sur un clavier AZERTY
     _list_key(dlg, ord("("))
@@ -430,10 +439,11 @@ def test_tempo_keys(make):
     _list_key(dlg, ord(")"), uni=ord(")"))
     assert _calls(dlg) == [("tempo", 5)] * 3 + [("tempo", -5)]
     assert dlg.said == ["BPM: 117"] * 4
-    assert _list_key(dlg, ord("5"), shift=True)              # Shift+5 : laissé
+    assert not _list_key(dlg, ord("5"), shift=True)          # Shift+5 : recherche de « 5 » (23d1)
+    assert dlg.beeps == ["bell"] * 2 and _calls(dlg) == []   # aucun nom : bip, pas de tempo
     dlg.p.tempo_result, dlg.p.tempo_error = None, "tempo : fichiers MIDI seulement"
     _list_key(dlg, ord(")"), uni=ord(")"))
-    assert dlg.beeps == ["bell"] * 2 and dlg.said[-1] == "tempo : fichiers MIDI seulement"
+    assert dlg.beeps == ["bell"] * 3 and dlg.said[-1] == "tempo : fichiers MIDI seulement"
 
 
 # ----------------------------------------------------------------------
@@ -482,12 +492,12 @@ def test_autoplay_follows_the_kept_state(make):
     _at(dlg, "b.wav")
     assert dlg.autoplay_now() is False and _calls(dlg) == []       # après un arrêt : rien
     _at(dlg, "a.wav")
-    _list_key(dlg, wx.WXK_SPACE, ctrl=True)                  # lecture
+    _list_key(dlg, wx.WXK_SPACE)                  # lecture
     _calls(dlg)
     assert dlg.autoplay_now() is False and _calls(dlg) == []       # déjà joué
     _at(dlg, "b.wav")
     assert dlg.autoplay_now() and _calls(dlg) == [("load", "b.wav"), ("start",)]
-    _list_key(dlg, wx.WXK_SPACE, ctrl=True)                  # pause
+    _list_key(dlg, wx.WXK_SPACE)                  # pause
     _calls(dlg)
     _at(dlg, "c.mid")
     assert dlg.autoplay_now() and _calls(dlg) == [("load", "c.mid"), ("start",)]
@@ -505,8 +515,8 @@ def test_autoplay_follows_the_kept_state(make):
 def test_autoplay_on_same_media_paused_plays_it(make):
     dlg = make(autoplay=True)
     _at(dlg, "a.wav")
-    _list_key(dlg, wx.WXK_SPACE, ctrl=True)
-    _list_key(dlg, wx.WXK_SPACE, ctrl=True)                  # pause
+    _list_key(dlg, wx.WXK_SPACE)
+    _list_key(dlg, wx.WXK_SPACE)                  # pause
     _calls(dlg)
     assert dlg.autoplay_now() and _calls(dlg) == [("start",)]
 
@@ -514,7 +524,7 @@ def test_autoplay_on_same_media_paused_plays_it(make):
 def test_end_announced_once_and_stops(make):
     dlg = make(autoplay=False)
     _at(dlg, "a.wav")
-    _list_key(dlg, wx.WXK_SPACE, ctrl=True)
+    _list_key(dlg, wx.WXK_SPACE)
     dlg.p.ended = True
     dlg.poll_preview()
     assert dlg.said == ["Fin"] and dlg.p.ended is False and dlg.p.state == STOPPED
@@ -558,7 +568,7 @@ def test_unchecking_keeps_the_mode(make):
 def test_end_with_autoplay_next_media_plays(make):
     dlg = make(autoplay=True)
     _at(dlg, "a.wav")
-    _list_key(dlg, wx.WXK_SPACE, ctrl=True)
+    _list_key(dlg, wx.WXK_SPACE)
     dlg.p.ended = True
     dlg.poll_preview()
     assert dlg.said == ["Fin"] and dlg.p.state == STOPPED and dlg._play_mode == PLAYING
@@ -571,14 +581,14 @@ def test_status_not_changed_under_focus(make):
     dlg = make()
     _at(dlg, "a.wav")
     dlg._status.HasFocus = lambda: True
-    _list_key(dlg, wx.WXK_SPACE, ctrl=True)
+    _list_key(dlg, wx.WXK_SPACE)
     assert dlg._status.GetValue() == "Aucun media"           # Orca ne le relit pas
     evt = wx.FocusEvent(wx.wxEVT_SET_FOCUS, dlg._status.GetId())
     evt.SetEventObject(dlg._status)
     dlg._status.GetEventHandler().ProcessEvent(evt)          # relu en y entrant
     assert dlg._status.GetValue() == "playing: a.wav"
     dlg._status.HasFocus = lambda: False
-    _list_key(dlg, wx.WXK_SPACE, ctrl=True)
+    _list_key(dlg, wx.WXK_SPACE)
     assert dlg._status.GetValue() == "paused: a.wav"
     assert dialog_mod.STATUS_MS == 200
 
@@ -589,10 +599,10 @@ def test_status_not_changed_under_focus(make):
 
 def _fields(dlg):
     return {"autoplay": dlg._autoplay, "loop": dlg._loop, "volume": dlg._volume,
-            "filtre": dlg._filter, "case": dlg._option}
+            "filtre": dlg._filter, "tri": dlg._sort, "case": dlg._option}
 
 
-@pytest.mark.parametrize("name", ["autoplay", "loop", "volume", "filtre", "case"])
+@pytest.mark.parametrize("name", ["autoplay", "loop", "volume", "filtre", "tri", "case"])
 def test_keys_from_every_field(make, name):
     dlg = make(option_label="&Un media par piste")
     field = _fields(dlg)[name]
@@ -600,11 +610,14 @@ def test_keys_from_every_field(make, name):
     _calls(dlg)
     assert not _field_key(dlg, field, wx.WXK_SPACE, ctrl=True)
     assert not _field_key(dlg, field, wx.WXK_RIGHT, ctrl=True)
-    assert not _field_key(dlg, field, ord("W"), shift=True)
+    assert not _field_key(dlg, field, ord(">"), uni=ord(">"))
     assert not _field_key(dlg, field, ord("L"), ctrl=True)
-    assert _calls(dlg) == [("load", "a.wav"), ("play",), ("forward", 5.0), ("start",),
-                           ("loop", True)]
-    assert _field_key(dlg, field, wx.WXK_SPACE)              # Espace : au champ
+    assert _calls(dlg) == [("load", "a.wav"), ("start",), ("forward", 5.0), ("load", "b.wav"),
+                           ("start",), ("loop", True)]
+    assert _field_key(dlg, field, ord("W"))                  # lettres : au champ
+    assert _field_key(dlg, field, ord("W"), shift=True)
+    # Espace : au champ, sauf les listes déroulantes (Lecture / Pause, essai de 23d1)
+    assert _field_key(dlg, field, wx.WXK_SPACE) == (name not in ("filtre", "tri"))
     assert _field_key(dlg, field, ord("A"), ctrl=True)
     assert _field_key(dlg, field, wx.WXK_RIGHT, alt=True)
     assert _field_key(dlg, field, wx.WXK_DOWN)
@@ -613,14 +626,16 @@ def test_keys_from_every_field(make, name):
 def test_status_line_keeps_its_arrows(make):
     dlg = make()
     _at(dlg, "a.wav")
-    _list_key(dlg, wx.WXK_SPACE, ctrl=True)
+    _list_key(dlg, wx.WXK_SPACE)
     _calls(dlg)
     for code, kw in ((wx.WXK_RIGHT, {}), (wx.WXK_LEFT, {}), (wx.WXK_RIGHT, {"ctrl": True}),
                      (wx.WXK_LEFT, {"ctrl": True})):
         assert _field_key(dlg, dlg._status, code, **kw)
     assert not _field_key(dlg, dlg._status, wx.WXK_SPACE, ctrl=True)
     assert not _field_key(dlg, dlg._status, ord(">"))       # les autres touches : prises
-    assert _calls(dlg) == [("toggle",), ("load", "b.wav"), ("start",)] and dlg.beeps == []
+    assert not _field_key(dlg, dlg._status, wx.WXK_SPACE)   # Espace aussi (23d1 W2)
+    assert _calls(dlg) == [("start",), ("load", "b.wav"), ("start",), ("toggle",)]
+    assert dlg.beeps == []
 
 
 def test_buttons_have_no_key_hook(make):
@@ -638,7 +653,7 @@ def test_buttons_have_no_key_hook(make):
 def test_folder_change_keeps_the_sound(make, media):
     dlg = make(autoplay=True)
     _at(dlg, "a.wav")
-    _list_key(dlg, wx.WXK_SPACE, ctrl=True)
+    _list_key(dlg, wx.WXK_SPACE)
     dlg._cursor_moved()
     pending = dlg._autoplay_call
     _calls(dlg)
@@ -655,7 +670,7 @@ def test_folder_change_keeps_the_sound(make, media):
 def test_validation_stops_the_preview(make):
     dlg = make(autoplay=True)
     _at(dlg, "a.wav")
-    _list_key(dlg, wx.WXK_SPACE, ctrl=True)
+    _list_key(dlg, wx.WXK_SPACE)
     dlg._cursor_moved()
     pending = dlg._autoplay_call
     _calls(dlg)
@@ -674,7 +689,7 @@ def test_stop_preview_without_media_does_nothing(make):
 def test_cancel_and_close_stop_the_preview(make):
     dlg = make()
     _at(dlg, "a.wav")
-    _list_key(dlg, wx.WXK_SPACE, ctrl=True)
+    _list_key(dlg, wx.WXK_SPACE)
     _calls(dlg)
     evt = wx.CommandEvent(wx.wxEVT_BUTTON, wx.ID_CANCEL)
     dlg._on_cancel(evt)
@@ -854,7 +869,7 @@ def test_dialog_with_a_real_preview(tmp_path, wav, make):
     dlg = make(previewer=p, start=str(tmp_path), volume_db=-6)
     assert p.volume_db == -6
     _at(dlg, "un.wav")
-    _list_key(dlg, wx.WXK_SPACE, ctrl=True)
+    _list_key(dlg, wx.WXK_SPACE)
     assert p.state == PLAYING and dlg._status.GetValue() == "Play: 0:00 / 0:03"
     _list_key(dlg, wx.WXK_RIGHT)
     _list_key(dlg, wx.WXK_RIGHT)
@@ -1058,7 +1073,7 @@ def test_demo_device_by_name(monkeypatch, tmp_path):
 # ----------------------------------------------------------------------
 
 GDK_KEY_PRESS, SHIFT, CONTROL = 8, 1, 4
-K_SPACE, K_W, K_RIGHT = 0x20, 0x57, 0xff53
+K_SPACE, K_RIGHT = 0x20, 0xff53
 
 
 def _flush(n=10):
@@ -1094,7 +1109,7 @@ def test_real_keys_on_list_checkbox_and_status(shown):
     dlg._loop.SetFocus()
     _flush()
     _calls(dlg)
-    send_real_key(_gtk(dlg._loop), GDK_KEY_PRESS, K_W, SHIFT)
+    send_real_key(_gtk(dlg._loop), GDK_KEY_PRESS, K_SPACE, CONTROL)   # Ctrl+Espace : début
     _flush()
     assert _calls(dlg) == [("start",)]
     dlg._status.SetFocus()

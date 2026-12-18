@@ -594,9 +594,9 @@ def test_keys_shift_space_ctrl_a_backspace(make, media):
 def test_other_keys_left_to_gtk(make, media):
     dlg = make()
     dlg._list.SetSelection(_row(dlg, "b.MID"))
-    for kw in ({"code": wx.WXK_SPACE}, {"code": wx.WXK_SPACE, "ctrl": True, "shift": True},
+    for kw in ({"code": wx.WXK_SPACE, "ctrl": True, "shift": True},
                {"code": wx.WXK_SPACE, "alt": True, "shift": True},
-               {"code": ord("A")}, {"code": ord("A"), "ctrl": True, "alt": True},
+               {"code": ord("A"), "ctrl": True, "alt": True}, {"code": ord("A"), "alt": True},
                {"code": wx.WXK_BACK, "shift": True}, {"code": wx.WXK_BACK, "ctrl": True},
                {"code": wx.WXK_BACK, "alt": True}, {"code": wx.WXK_DOWN},
                {"code": wx.WXK_RETURN}):
