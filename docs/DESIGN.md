@@ -23284,3 +23284,57 @@ appli, F1 (essai de l'utilisateur) → 24e1 tests → 24f1 clôture.
   tests : enregistrement lancé pendant l'attente, Skip au focus des
   slots) ; une équivalente : `old` par défaut dans `_go_to_track`,
   puisque `_track_follow_now` remet déjà la piste d'avant.
+
+### Clôture de l'étape 24 (24f1)
+
+**Bilan** (2026-12-19, 7306 + 275 + 28 tests verts) : I1 — Insertion >
+« Insérer des mesures vides… » après Insérer un media ; I2 — dialogue
+dans l'ordre de Sonar (positions connues et champ Position, Nombre en
+liste et champ, Unités, cases Événements des pistes, Boucle et
+limiteurs, Tempos ; Entrée = Ok, Ctrl+P) ; I3 — Mesures, Battements,
+Ticks, Secondes et Frames en pas, par la carte de tempo ; I4 — pistes
+sélectionnées, sinon la courante ; I5 — événements décalés, notes et
+clips coupés à la position, entête de banque gardée au début ; I6 —
+boucle, limiteurs et tempos décalés au choix ; I7 — pattern allongé (999
+mesures au plus) ; I8 — un point d'Undo, annonce accordée ; I9 — données
+sans wx (`time_insert.py`) ; I10 — aide F1, SPECS. Avenants : 24d2 —
+Shift+Haut / Shift+Bas des pistes comme le navigateur de medias ; 24d4 —
+navigation des pistes lue par Orca à chaque frappe (suivi différé,
+curseur GTK).
+
+Écarts au plan : ordre de Tab et unités Secondes / Frames demandés avant
+le code (recherche sur le dialogue de Sonar) ; sans sélection, piste
+courante (et non tout le projet comme Sonar) ; Program Change gardé à
+1.1.1 (ajouté à l'essai de 24d1) ; deux avenants d'accessibilité (24d2,
+24d4) et un correctif d'accord (24d3) trouvé par les tests.
+
+**Commits** : 24a1 (plan), 24b1 (données), 24c1 (tests), 24d1
+(dialogue, menu, appli, F1), 24d2 (avenant : Shift+Haut / Bas des
+pistes), 24d3 (correctif : accord de l'annonce), 24e1 (tests), 24d4
+(avenant : navigation fluide des pistes), 24e2 (tests), 24f1 (clôture).
+
+**Leçons** :
+- Chercher le dialogue de référence (Sonar) avant d'écrire le plan : les
+  champs, l'ordre et les défauts en sortent, et les écarts deviennent
+  des choix.
+- Orca suit le curseur GTK, pas la sélection : `SetSelection` seul le
+  laisse muet ; tout autre changement à l'écran pendant le défilement
+  (curseur d'une autre liste) le fait taire. Recette dans § Avenant 24d4.
+- Le suivi différé d'une liste demande un « flush » partout où l'état
+  doit être à jour : autre touche, perte du focus, fermeture.
+- Les tests d'annonce trouvent ce que l'oreille laisse passer (accord du
+  participe, 24d3).
+- Un monkeypatch rendu après la fixture qui l'utilise casse son nettoyage
+  : `monkeypatch.context()` dans le test.
+
+**Essais de l'utilisateur** : 24d1, 24d2, 24d3, 24d4 (deux essais) :
+concluants.
+
+**Suites** :
+- éditeur MIDI : insérer du temps sur la piste de l'éditeur ;
+- supprimer du temps (« Delete Time » de Sonar) ;
+- cadence des frames réglable ;
+- appliquer la recette des listes GTK aux autres listes de la fenêtre
+  (pads, patterns, slots) si l'utilisateur y entend le même silence ;
+- reportées de l'étape 23 : barre de progression du calcul de taille,
+  libération des effets après le bloc en C, suites de l'étape 22.

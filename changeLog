@@ -17,6 +17,46 @@ Rubriques :
 
 # Phase 9 — Interface
 
+## Phase 9 étape 24 — Insérer des mesures vides
+
+2026-12-19 · tag `Phase_9_Etape_24_Inserer_Mesures_Vides_Complet`
+
+### Ajouté
+- Insertion > « Insérer des mesures vides… » (après Insérer un media),
+  comme « Insert Time/Measures » de Sonar : les événements des pistes à
+  partir de la position sont décalés vers la droite, la place libérée
+  reste silencieuse, le pattern s'allonge ; un seul Undo rend tout.
+- Dialogue : position connue (position courante, début ou fin du
+  pattern, limiteurs, boucle) ou tapée en mesure:temps:tick ; nombre en
+  liste ou tapé ; unités Mesures, Battements, Ticks, Secondes, Frames
+  (30 par seconde, selon la carte de tempo) ; cases « Événements des
+  pistes » (cochée), « Décaler la boucle et les limiteurs », « Décaler
+  les tempos » ; Entrée valide depuis une liste ou un champ, Ctrl+P joue.
+- Pistes visées : la sélection, sinon la piste courante. Une note ou un
+  clip audio qui traverse la position est coupé ; l'entête de banque
+  reste au début.
+
+### Modifié
+- Liste des pistes : Haut / Bas ne font bouger que la liste, Orca lit
+  chaque piste ; la grille, le slot, le son et la ligne d'état suivent un
+  quart de seconde après l'arrêt, ou tout de suite à la touche suivante.
+- Shift+Haut / Shift+Bas comme dans le navigateur de medias : la 1re
+  frappe sélectionne la piste du curseur sans bouger, le retour
+  désélectionne jusqu'à la piste de départ comprise, la sélection d'avant
+  est gardée ; Orca lit chaque piste, « Sélection vide » à la fin.
+
+### Corrigé
+- Accord de l'annonce : « 1 battement vide inséré », « 2 mesures vides
+  insérées ».
+
+### Technique
+- Nouveaux `src/time_insert.py` (plan et application, sans wx),
+  `ui/dialogs_insert_time.py`, `ui/mw_insert_time.py` ;
+  `TrackEditor.extend` ; suivi différé de la piste (`_track_nav`,
+  `TRACK_FOLLOW_MS`) ; recette des listes GTK lues par Orca dans DESIGN ;
+  tests `test_time_insert.py`, `test_insert_time_window.py`,
+  `test_track_list_nav.py`.
+
 ## Phase 9 étape 23 — Tri, touches et nom du fichier du navigateur
 
 2026-12-18 · tag `Phase_9_Etape_23_Navigateur_Tri_Touches_Nom_Complet`
