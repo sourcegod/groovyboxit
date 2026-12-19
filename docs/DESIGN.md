@@ -23215,3 +23215,19 @@ appli, F1 (essai de l'utilisateur) → 24e1 tests → 24f1 clôture.
   insérée / insérées pour les mesures, les secondes et les frames
   (`MASCULINE` dans `ui/mw_insert_time.py`).
 - Essai de l'utilisateur (2026-12-19) : concluant.
+
+### Avancement 24e1 (tests de 24d1, 24d2 et 24d3)
+
+- Nouveau `tests/test_insert_time_window.py` (90 tests, gui) : vrai
+  dialogue (ordre de Tab, libellés, valeurs, listes liées, refus, Entrée
+  dans une liste, Ctrl+P, aucun crochet sur le dialogue, vraies touches
+  GTK), menu, appli avec dialogue factice (refus, pistes, deux patterns,
+  un Undo qui rend tout, tempos, boucle, limiteurs, clips, annonces),
+  TrackEditor.extend et vraies touches Shift+Haut / Shift+Bas.
+- Sous GTK, le groupe de boutons met Annuler avant Ok dans l'ordre de
+  Tab (convention de la plateforme ; entendu ainsi à l'essai) ; Entrée
+  dans un champ n'active le bouton par défaut que dans un dialogue modal
+  (vérifié à l'essai de 24d1, pas par une vraie touche dans les tests).
+- Mutations (lots de 8, sur secteur) : 37 ; 36 tuées (3 après ajout de
+  tests : Ok par défaut, player prévenu des tempos, ticks des Frames) ;
+  une équivalente (piste courante remise à la même valeur).
