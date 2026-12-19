@@ -23207,3 +23207,11 @@ appli, F1 (essai de l'utilisateur) → 24e1 tests → 24f1 clôture.
   (`test_track_editor.py`, `test_sixteen_tracks.py`, `test_master_track.py` :
   la 1re frappe sur la dernière piste la sélectionne, la 2e bipe).
 - Essai de l'utilisateur (2026-12-19) : concluant.
+
+### Correctif 24d3 (accord de l'annonce, trouvé par les tests de 24e1)
+
+- « 1 battement vide insérée » : le participe ne s'accordait qu'au
+  féminin. Maintenant inséré / insérés pour les battements et les ticks,
+  insérée / insérées pour les mesures, les secondes et les frames
+  (`MASCULINE` dans `ui/mw_insert_time.py`).
+- Essai de l'utilisateur (2026-12-19) : concluant.

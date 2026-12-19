@@ -19,6 +19,8 @@ from .dialogs_insert_time import InsertTimeDialog
 from .mw_media import _tracks_text
 
 ACTION = "Insertion de mesures vides"
+# unités au masculin (le reste au féminin : mesure, seconde, frame) — 24d3
+MASCULINE = (time_insert.BEATS, time_insert.TICKS)
 
 
 class InsertTimeMixin:
@@ -113,7 +115,7 @@ class InsertTimeMixin:
         """« 2 mesures vides insérées à 3:1:1 : pistes 1, 3 ; pattern de 10
         mesures » (+ ticks obtenus pour Secondes / Frames, coupes)."""
         what = f"{count} {unit_label} vide{'s' if count > 1 else ''}"
-        verb = "insérée" + ("s" if count > 1 else "")
+        verb = "inséré" + ("" if unit in MASCULINE else "e") + ("s" if count > 1 else "")
         msg = f"{what} {verb} à {self._tempo_pos_str(plan.pos)}"
         if plan.events:
             msg += f" : {_tracks_text(plan.tracks)}"
