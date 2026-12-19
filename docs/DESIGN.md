@@ -23338,3 +23338,56 @@ concluants.
   (pads, patterns, slots) si l'utilisateur y entend le même silence ;
 - reportées de l'étape 23 : barre de progression du calcul de taille,
   libération des effets après le bloc en C, suites de l'étape 22.
+
+
+## Phase 9 étape 25a1 — Insérer des mesures vides dans l'éditeur MIDI (plan)
+
+Demande de l'utilisateur du 2026-12-19, suite de l'étape 24 (I11) :
+« Insérer des mesures vides… » aussi depuis l'éditeur MIDI, sur la piste
+de l'éditeur. L'éditeur travaille déjà sur les données de la fenêtre
+principale (player, pattern joué, Undo, limiteurs, piste courante) ;
+l'insertion rafraîchit déjà l'éditeur ouvert. Il manque l'accès et le
+retour à l'éditeur.
+
+**E1 — Menu.** Insertion > « Insérer des me&sures vides… » actif dans la
+fenêtre principale et l'éditeur MIDI (`windows=PM`). Aucun raccourci,
+comme dans la fenêtre principale.
+
+**E2 — Pistes visées** : la piste de l'éditeur seule
+(`_player._cur_track`), même si des pistes sont sélectionnées dans la
+fenêtre principale (choix de l'utilisateur : dans l'éditeur, la sélection
+porte sur des événements ; la piste de l'éditeur est celle qu'on voit).
+
+**E3 — Dialogue** : le même `InsertTimeDialog`, ouvert avec l'éditeur
+pour parent (focus rendu à l'éditeur) ; « Position courante » = curseur
+de l'éditeur, qui est la position du player ; limiteurs et boucle du
+pattern comme dans la fenêtre principale ; les trois cases aux mêmes
+défauts.
+
+**E4 — Refus** : pendant l'enregistrement et sur une piste gelée, comme
+dans la fenêtre principale (annonce et bip dans l'éditeur). La ligne
+Master de la fenêtre principale ne compte pas : la piste de l'éditeur est
+toujours une vraie piste.
+
+**E5 — Annonce et rafraîchissement** : annonces (annulée, refus,
+compte rendu) sur la ligne d'état de l'éditeur ; liste des événements
+rafraîchie (déjà fait par `_insert_time`), curseur gardé sur la même
+position.
+
+**E6 — Code** : `InsertTimeMixin._insert_time_dialog(parent=None,
+status=None, tracks=None)` et `_insert_time(..., tracks=None,
+status=None)`, comme `_import_midi(parent=, status=)` et
+`_tempo_dialog(parent=)` ; sans argument, comportement de l'étape 24
+inchangé. L'éditeur reçoit `_insert_time_dialog()` (dans un mixin `mew_`
+existant), qui appelle celui de la fenêtre principale avec
+`parent=self, status=self._set_status, tracks=[piste de l'éditeur]`.
+
+**E7 — Aide et docs** : aide F1 de l'éditeur, SPECS (ligne Phase 9),
+compte des éléments grisés de l'éditeur dans `test_menu_bar.py`.
+
+**E8 — Portée exclue** : sélection d'événements de l'éditeur comme
+position ou comme durée ; « Delete Time » (une suite de l'étape 24).
+
+### Étapes
+
+25b1 implémentation (essai de l'utilisateur) → 25c1 tests → 25d1 clôture.
