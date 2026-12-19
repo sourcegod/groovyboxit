@@ -605,8 +605,10 @@ Mixer > Effets Pré-Fader
   Ctrl+Shift+A     Désélectionner tout + réinitialiser les limiteurs
   Shift+Espace     Ajouter / retirer la piste courante de la sélection (bip à l'ajout)
                    Permet la sélection non-adjacente (ex. pistes 1, 3, 7)
-  Shift+↑          Étendre la sélection vers la piste du dessus (pistes adjacentes)
-  Shift+↓          Étendre la sélection vers la piste du dessous (pistes adjacentes)
+  Shift+↑ / Shift+↓  Étendre la sélection (pistes adjacentes) : la 1re frappe
+                   sélectionne la piste du curseur sans bouger ; en revenant,
+                   les pistes se désélectionnent jusqu'à celle de départ
+                   comprise ; la sélection d'avant est gardée
   ↑ / ↓           Naviguer entre les pistes (la sélection multi-pistes est préservée)
 
   -- Limiteurs temporels (in/out points) --

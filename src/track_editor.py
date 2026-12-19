@@ -48,6 +48,7 @@ class TrackEditor:
         self._event_clipboard = None        # _EventClipboard (niveau note) ou None
         self._lim_left        = None        # limiteur gauche (step 0-based, ou None)
         self._lim_right       = None        # limiteur droit  (step 0-based, ou None)
+        self._anchor          = None        # Shift+Haut/Bas : [départ, sélection d'avant, sens, curseur, sélection] (24d2)
 
     # ------------------------------------------------------------------
     # Sélection de pistes
@@ -72,32 +73,47 @@ class TrackEditor:
         else:
             self._sel_tracks.add(track_idx)
 
-    def extend_up(self, cur_track):
-        """Shift+↑ : étend la sélection vers la piste du dessus.
+    def extend(self, cur_track, direction, num_tracks):
+        """Shift+Haut / Shift+Bas (direction -1 / +1), comme le navigateur de
+        medias (Phase 9 étape 24d2, avenant de l'essai de 24d1 ; modèle de
+        23d1). La première frappe sélectionne la piste du curseur sans bouger
+        et retient le sens ; dans ce sens, le curseur avance et la piste
+        atteinte est sélectionnée ; dans l'autre, la piste du curseur est
+        désélectionnée et le curseur recule, jusqu'à la piste de départ, dont
+        la désélection termine la plage. La sélection d'avant la plage est
+        gardée. La plage est oubliée si le curseur ou la sélection ont changé
+        entre-temps (autre touche). Rend (piste du curseur, ok) ; ok faux :
+        bout de la liste (bip)."""
+        a = self._anchor
+        if a is not None and (a[3] != cur_track or a[4] != self._sel_tracks):
+            a = self._anchor = None
+        if a is None:
+            base = set(self._sel_tracks)
+            self._anchor = [cur_track, base, direction, cur_track, None]
+            return self._set_range(cur_track, cur_track), True
+        start, base, sense = a[0], a[1], a[2]
+        if direction == sense:
+            new = cur_track + direction
+            if not 0 <= new < num_tracks:
+                return cur_track, False
+            return self._set_range(start, new), True
+        if cur_track == start:                  # retour sur la piste de départ
+            self._anchor = None
+            self._sel_tracks = set(base)
+            return cur_track, True
+        return self._set_range(start, cur_track + direction), True
 
-        Initialise la sélection sur cur_track si elle était vide.
-        Retourne le nouvel indice focus, ou cur_track si déjà en haut.
-        """
-        if cur_track <= 0:
-            return cur_track
-        if not self._sel_tracks:
-            self._sel_tracks.add(cur_track)
-        new_track = cur_track - 1
-        self._sel_tracks.add(new_track)
-        return new_track
+    def _set_range(self, start, end):
+        """Sélection = celle d'avant la plage + les pistes start..end ;
+        curseur sur end (retourné) ; plage retenue avec son état."""
+        lo, hi = min(start, end), max(start, end)
+        self._sel_tracks = set(self._anchor[1]) | set(range(lo, hi + 1))
+        self._anchor[3], self._anchor[4] = end, set(self._sel_tracks)
+        return end
 
-    def extend_down(self, cur_track, num_tracks):
-        """Shift+↓ : étend la sélection vers la piste du dessous.
-
-        Retourne le nouvel indice focus, ou cur_track si déjà en bas.
-        """
-        if cur_track >= num_tracks - 1:
-            return cur_track
-        if not self._sel_tracks:
-            self._sel_tracks.add(cur_track)
-        new_track = cur_track + 1
-        self._sel_tracks.add(new_track)
-        return new_track
+    def reset_anchor(self):
+        """Plage de Shift+Haut / Shift+Bas oubliée (autre déplacement)."""
+        self._anchor = None
 
     def has_multi_selection(self):
         return len(self._sel_tracks) > 1

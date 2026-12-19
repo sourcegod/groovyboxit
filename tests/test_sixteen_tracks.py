@@ -195,8 +195,9 @@ def test_router_accepts_track_16_settings():
 
 def test_selection_extends_down_to_track_16_and_stops():
     te = TrackEditor()
-    assert te.extend_down(14, N) == 15
-    assert te.extend_down(15, N) == 15
+    assert te.extend(14, 1, N) == (14, True)          # 1re frappe : sans bouger (24d2)
+    assert te.extend(14, 1, N) == (15, True)
+    assert te.extend(15, 1, N) == (15, False)
     te.select_all(N)
     assert te._sel_tracks == set(range(N))
     print("  sélection : Shift+↓ jusqu'à la piste 16, Ctrl+A sur 16 pistes : OK")

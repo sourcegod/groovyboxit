@@ -114,32 +114,33 @@ def test_has_multi_selection():
     assert te.has_multi_selection()
 
 
-def test_extend_up_basic():
+def test_extend_up_first_press_selects_current_without_moving():
     te = TrackEditor()
-    new = te.extend_up(2)
-    assert new == 1
+    assert te.extend(2, -1, 4) == (2, True)
+    assert te._sel_tracks == {2}
+    assert te.extend(2, -1, 4) == (1, True)
     assert te._sel_tracks == {1, 2}
 
 
 def test_extend_up_at_top():
     te = TrackEditor()
-    new = te.extend_up(0)
-    assert new == 0
-    assert te._sel_tracks == set()
+    te.extend(0, -1, 4)
+    assert te.extend(0, -1, 4) == (0, False)
+    assert te._sel_tracks == {0}
 
 
 def test_extend_down_basic():
     te = TrackEditor()
-    new = te.extend_down(1, 4)
-    assert new == 2
+    te.extend(1, 1, 4)
+    assert te.extend(1, 1, 4) == (2, True)
     assert te._sel_tracks == {1, 2}
 
 
 def test_extend_down_at_bottom():
     te = TrackEditor()
-    new = te.extend_down(3, 4)
-    assert new == 3
-    assert te._sel_tracks == set()
+    te.extend(3, 1, 4)
+    assert te.extend(3, 1, 4) == (3, False)
+    assert te._sel_tracks == {3}
 
 
 def test_get_effective_tracks_empty():

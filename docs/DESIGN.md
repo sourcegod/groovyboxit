@@ -23187,3 +23187,23 @@ appli, F1 (essai de l'utilisateur) → 24e1 tests → 24f1 clôture.
   Échap / Ctrl+P, entête de banque gardée à 1.1.1 — ajout au plan
   confirmé —, aide F1). Demande d'avenant : la sélection des pistes par
   Shift+Haut / Shift+Bas, sur le modèle du navigateur de medias (23d1).
+
+### Avenant 24d2 (demande de l'utilisateur à l'essai de 24d1)
+
+- Sélection des pistes par Shift+Haut / Shift+Bas dans la liste des
+  pistes, sur le modèle du navigateur de medias (23d1) :
+  `TrackEditor.extend(cur, direction, n)` — la 1re frappe sélectionne la
+  piste du curseur sans bouger et retient le sens ; dans ce sens, le
+  curseur avance et sélectionne ; dans l'autre, il désélectionne la piste
+  du curseur et recule, jusqu'à la piste de départ, dont la désélection
+  termine la plage ; la sélection d'avant la plage est gardée ; bip au
+  bout. Avant : la 1re frappe sélectionnait deux pistes et le retour ne
+  désélectionnait rien.
+- Plage oubliée quand le curseur ou la sélection ont changé (Ctrl+Entrée,
+  Ctrl+A…) et sur Haut / Bas sans Shift (`reset_anchor`) ; annonce
+  « Sélection: Pistes 2, 3 », « Sélection vide » quand tout est
+  désélectionné.
+- `extend_up` / `extend_down` remplacées ; tests ajustés
+  (`test_track_editor.py`, `test_sixteen_tracks.py`, `test_master_track.py` :
+  la 1re frappe sur la dernière piste la sélectionne, la 2e bipe).
+- Essai de l'utilisateur (2026-12-19) : concluant.

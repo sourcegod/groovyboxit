@@ -141,23 +141,25 @@ class NavigationHandler:
                 cur = win._player._cur_track
                 n   = getattr(win._router, "num_tracks", win._track_list.GetCount())  # sans la Master
                 te  = win._track_editor
-                if key == wx.WXK_UP:
-                    new_track = te.extend_up(cur)
-                else:
-                    new_track = te.extend_down(cur, n)
-                if new_track == cur:
+                # comme le navigateur de medias (Phase 9 étape 24d2) : la
+                # 1re frappe sélectionne la piste du curseur sans bouger, le
+                # retour désélectionne jusqu'à la piste de départ comprise
+                new_track, ok = te.extend(cur, -1 if key == wx.WXK_UP else 1, n)
+                if not ok:
                     wx.Bell()
                 else:
-                    win._player._cur_track = new_track
-                    win._track_list.SetSelection(new_track)
+                    if new_track != cur:
+                        win._player._cur_track = new_track
+                        win._track_list.SetSelection(new_track)
                     win._refresh_track_list()
                     sel = sorted(te._sel_tracks)
                     win._show_status(
                         f"Sélection: Piste{'s' if len(sel) > 1 else ''} "
-                        f"{', '.join(str(i + 1) for i in sel)}"
+                        f"{', '.join(str(i + 1) for i in sel)}" if sel else "Sélection vide"
                     )
                 return True
             if on_track_list and key in (wx.WXK_UP, wx.WXK_DOWN):
+                win._track_editor.reset_anchor()       # plage de Shift+flèche oubliée (24d2)
                 cur = win._track_list.GetSelection()
                 n   = win._track_list.GetCount()
                 at_limit = (key == wx.WXK_UP  and cur <= 0) or \

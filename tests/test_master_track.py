@@ -247,6 +247,9 @@ def test_shift_down_selection_stops_before_master(win, monkeypatch):
     win._track_list.SetSelection(15)
     bells = []
     monkeypatch.setattr(wx, "Bell", lambda: bells.append(1))
+    _key(win, monkeypatch, wx.WXK_DOWN, shift=True)      # 1re frappe : piste 16 sélectionnée (24d2)
+    assert win._player._cur_track == 15 and bells == []
+    assert win._track_editor._sel_tracks == {15}
     _key(win, monkeypatch, wx.WXK_DOWN, shift=True)
     assert win._player._cur_track == 15
     assert bells == [1]
