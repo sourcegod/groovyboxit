@@ -485,6 +485,9 @@ class _FakeFlatSelectWindow:
     _select_move_down_flat = mew.MidiEditorWindow._select_move_down_flat
     _toggle_note_selection = mew.MidiEditorWindow._toggle_note_selection
     _navigate_to           = mew.MidiEditorWindow._navigate_to
+    _select_move_flat      = mew.MidiEditorWindow._select_move_flat        # 25b3
+    _extend_selection      = mew.MidiEditorWindow._extend_selection
+    _apply_selection       = mew.MidiEditorWindow._apply_selection
 
     def _announce_later(self, fn, *args):        # annonce différée (25b2) : immédiate ici
         fn(*args)
@@ -531,9 +534,14 @@ def test_select_move_down_flat_first_press_selects_current_without_moving(sync_c
 
 
 def test_select_move_down_flat_extends_after_anchor(sync_call_after):
-    win = _FakeFlatSelectWindow(n_events=3, cur_idx=0, selected={0})
+    # modèle de la liste des pistes (25b3) : la 1re frappe prend la ligne du
+    # curseur sans bouger, la 2e avance ; départ déjà sélectionné : la plage
+    # désélectionne
+    win = _FakeFlatSelectWindow(n_events=3, cur_idx=0, selected={0, 1})
     win._select_move_down_flat()
-    assert win._selected_indices == {0, 1}
+    assert win._selected_indices == {1} and win._midi_editor._cur_idx == 0
+    win._select_move_down_flat()
+    assert win._selected_indices == set()
     assert win._midi_editor._cur_idx == 1
 
 
@@ -553,9 +561,10 @@ def test_select_move_up_flat_first_press_selects_current_without_moving(sync_cal
 
 
 def test_select_move_up_flat_extends_after_anchor(sync_call_after):
-    win = _FakeFlatSelectWindow(n_events=3, cur_idx=2, selected={2})
+    win = _FakeFlatSelectWindow(n_events=3, cur_idx=2, selected={0})
+    win._select_move_up_flat()                  # 1re frappe : ligne du curseur (25b3)
     win._select_move_up_flat()
-    assert win._selected_indices == {1, 2}
+    assert win._selected_indices == {0, 1, 2}
     assert win._midi_editor._cur_idx == 1
 
 
@@ -663,11 +672,17 @@ class _FakeNavKeyEvent:
 
 
 class _FakeVkLb:
-    def __init__(self, has_focus=False):
-        self._has_focus = has_focus
+    def __init__(self, has_focus=False, sel=1, count=3):
+        self._has_focus, self._sel, self._count = has_focus, sel, count
 
     def HasFocus(self):
         return self._has_focus
+
+    def GetSelection(self):                      # ligne du milieu : pas de borne (25b3)
+        return self._sel
+
+    def GetCount(self):
+        return self._count
 
 
 class _FakeNavWindow:
@@ -681,6 +696,7 @@ class _FakeNavWindow:
     def __init__(self, view_mode, vk_focus=False):
         self._parent    = _FakeKeyParent()
         self._vk_lb     = _FakeVkLb(vk_focus)
+        self._event_lb  = _FakeVkLb()
         self._view_mode = view_mode
         self.up_in_group_calls   = 0
         self.down_in_group_calls = 0
@@ -1423,3 +1439,18 @@ def test_event_note_name_of_a_grid_note_is_the_played_note():
     assert win._event_note_name(ev) == midi_to_note_name(48)
     assert midi_to_note_name(48) in win._event_label_notes(ev)
     assert midi_to_note_name(36) not in win._event_label_notes(ev)
+
+
+def test_select_flat_reverse_deselects_cursor_line_first(sync_call_after):
+    # scénario de l'utilisateur (avenant 25b3) : Shift+Bas sur la 2e ligne,
+    # puis 3e, 4e ; Shift+Haut désélectionne la 4e sans bouger, puis la 3e…
+    win = _FakeFlatSelectWindow(n_events=6, cur_idx=1)
+    for _ in range(3):
+        win._select_move_down_flat()
+    assert win._selected_indices == {1, 2, 3} and win._midi_editor._cur_idx == 3
+    win._select_move_up_flat()
+    assert win._selected_indices == {1, 2} and win._midi_editor._cur_idx == 3
+    win._select_move_up_flat()
+    assert win._selected_indices == {1} and win._midi_editor._cur_idx == 2
+    win._select_move_up_flat()
+    assert win._selected_indices == set() and win._midi_editor._cur_idx == 1

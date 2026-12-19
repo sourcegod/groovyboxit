@@ -6,6 +6,21 @@ from . import menu_bar
 class KeymapMixin:
     """MidiEditorWindow — dispatch clavier (_on_key)."""
 
+    def _switch_view_mode(self, mode, message):
+        """Ctrl+1 / Ctrl+2. La sélection de l'autre mode est effacée avec
+        les limiteurs qu'elle avait posés (Phase 9 étape 25b3, régression
+        vue à l'essai) : sinon la nouvelle liste, bornée par ces limiteurs,
+        ne montrait plus que les événements sélectionnés. Sans sélection,
+        les limiteurs posés par l'utilisateur sont gardés."""
+        cleared = bool(self._selected_indices)
+        if cleared:
+            self._clear_selection()
+        self._sel_anchor = None
+        self._view_mode = mode
+        self._parent._midi_editor_view_mode = mode
+        self._refresh()
+        self._set_status(message + (", sélection effacée" if cleared else ""))
+
     def _on_key(self, evt):
         key   = evt.GetKeyCode()
         ukey  = evt.GetUnicodeKey()
@@ -23,6 +38,10 @@ class KeymapMixin:
             self.Close()
             return
 
+        # flèche sans Shift : plage de Shift+flèche oubliée (Phase 9 étape 25b3)
+        if not shift and key in (wx.WXK_UP, wx.WXK_DOWN, wx.WXK_LEFT, wx.WXK_RIGHT):
+            self._sel_anchor = None
+
         # Alt+Shift+P : Préférences (Phase 8 étape 10d1, même raccourci que
         # la fenêtre principale), avant les autres usages de P
         if not ctrl and shift and alt and (ukey in (ord('p'), ord('P')) or key == ord('P')):
@@ -36,18 +55,12 @@ class KeymapMixin:
 
         # Ctrl+1 : mode notes de la piste courante
         if ctrl and not shift and (ukey == ord('1') or key == ord('1')):
-            self._view_mode = self.MODE_NOTES
-            self._parent._midi_editor_view_mode = self.MODE_NOTES
-            self._refresh()
-            self._set_status("Mode : Notes de la piste courante")
+            self._switch_view_mode(self.MODE_NOTES, "Mode : Notes de la piste courante")
             return
 
         # Ctrl+2 : mode tous les événements
         if ctrl and not shift and (ukey == ord('2') or key == ord('2')):
-            self._view_mode = self.MODE_ALL
-            self._parent._midi_editor_view_mode = self.MODE_ALL
-            self._refresh()
-            self._set_status("Mode : Tous les événements MIDI")
+            self._switch_view_mode(self.MODE_ALL, "Mode : Tous les événements MIDI")
             return
 
         # ←/→ : navigation entre groupes temporels — MODE_NOTES uniquement ;
@@ -86,15 +99,19 @@ class KeymapMixin:
         # Haut/Bas reste dans l'accord, Gauche/Droite change de groupe) —
         # annoncée via le canal de secours _set_status (cf. SPECS.md
         # accessibilité).
-        if not ctrl and not shift and key == wx.WXK_UP:
-            if self._vk_lb.HasFocus() or self._view_mode == self.MODE_ALL:
-                evt.Skip()
-            else:
+        # Bip aux bornes des listes natives (Phase 9 étape 25b3, comme la
+        # liste des pistes) : GTK ne bouge pas et reste muet.
+        if not ctrl and not shift and key in (wx.WXK_UP, wx.WXK_DOWN):
+            native = self._vk_lb.HasFocus() or self._view_mode == self.MODE_ALL
+            if native:
+                lb = self._vk_lb if self._vk_lb.HasFocus() else self._event_lb
+                cur, n = lb.GetSelection(), lb.GetCount()
+                if (key == wx.WXK_UP and cur <= 0) or (key == wx.WXK_DOWN and cur >= n - 1):
+                    wx.Bell()
+                else:
+                    evt.Skip()
+            elif key == wx.WXK_UP:
                 self._move_up_in_group()
-            return
-        if not ctrl and not shift and key == wx.WXK_DOWN:
-            if self._vk_lb.HasFocus() or self._view_mode == self.MODE_ALL:
-                evt.Skip()
             else:
                 self._move_down_in_group()
             return
@@ -113,6 +130,14 @@ class KeymapMixin:
                 self._select_move_down_flat()
             else:
                 self._select_move_down()
+            return
+
+        # Shift+Espace : ajouter / retirer la ligne du curseur (Phase 9
+        # étape 25b3, comme la liste des pistes), avant le transport partagé
+        # (Espace = lecture) ; le clavier virtuel garde sa touche
+        if (not ctrl and shift and not alt and key == wx.WXK_SPACE
+                and not self._vk_lb.HasFocus()):
+            self._toggle_cursor_selection()
             return
 
         # Ctrl+A : sélectionner tout

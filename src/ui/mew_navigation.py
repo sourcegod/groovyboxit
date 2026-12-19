@@ -71,6 +71,7 @@ class NavigationMixin:
             self._group_entry = len(group) > 1
             self._announce_later(self._announce_group, nxt)
         else:
+            wx.Bell()                                 # borne (25b3)
             self._set_status("Dernier groupe")
 
     def _move_left(self):
@@ -86,10 +87,11 @@ class NavigationMixin:
             self._group_entry = len(group) > 1
             self._announce_later(self._announce_group, prv)
         else:
+            wx.Bell()
             self._set_status("Premier groupe")
 
     def _move_down_in_group(self):
-        """↓ : note suivante dans l'accord courant ; joue et annonce toujours."""
+        """↓ : note suivante dans l'accord courant ; joue et annonce ; bip sur la dernière (25b3)."""
         if not self._events:
             return
         cur   = self._midi_editor._cur_idx
@@ -101,16 +103,16 @@ class NavigationMixin:
             self._group_entry = False
         else:
             pos = group.index(cur) if cur in group else 0
-            if pos < len(group) - 1:
-                target = group[pos + 1]
-                self._navigate_to(target)
-            else:
-                target = group[-1]
+            if pos >= len(group) - 1:
+                wx.Bell()                             # dernière note de l'accord (25b3)
+                return
+            target = group[pos + 1]
+            self._navigate_to(target)
         self._play_single_at(target)
         self._announce_later(self._announce_note, target)
 
     def _move_up_in_group(self):
-        """↑ : note précédente dans l'accord courant ; joue et annonce toujours."""
+        """↑ : note précédente dans l'accord courant ; joue et annonce ; bip sur la première (25b3)."""
         if not self._events:
             return
         cur   = self._midi_editor._cur_idx
@@ -122,10 +124,10 @@ class NavigationMixin:
             self._group_entry = False
         else:
             pos = group.index(cur) if cur in group else 0
-            if pos > 0:
-                target = group[pos - 1]
-                self._navigate_to(target)
-            else:
-                target = group[0]
+            if pos <= 0:
+                wx.Bell()                             # première note de l'accord (25b3)
+                return
+            target = group[pos - 1]
+            self._navigate_to(target)
         self._play_single_at(target)
         self._announce_later(self._announce_note, target)

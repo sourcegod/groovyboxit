@@ -754,6 +754,8 @@ Alt+Shift+T      Dialogue Tempo, comme la fenêtre principale
   -- Modes d'affichage --
   Ctrl+1         Afficher les notes de la piste courante seulement (mode sauvegardé)
   Ctrl+2         Afficher tous les événements MIDI du pattern (mode sauvegardé)
+                 Ctrl+1 / Ctrl+2 effacent la sélection et les limiteurs
+                 qu'elle avait posés (sans sélection, les limiteurs restent)
 
   -- Navigation dans la liste --
   ←/→            Aller et jouer la note ou groupe temporel précédent / suivant
@@ -766,9 +768,18 @@ Alt+Shift+T      Dialogue Tempo, comme la fenêtre principale
   -- Sélection --
   Ctrl+A         Sélectionner tous les événements affichés
   Ctrl+Shift+A   Désélectionner tout
-  Shift+←        Sélectionner/désélectionner le groupe et aller au précédent (joue le groupe)
-  Shift+→        Sélectionner/désélectionner le groupe et aller au suivant (joue le groupe)
-  Shift+↑/↓      Sélectionner / désélectionner la note individuelle dans l'accord
+  Shift+← / →    Étendre la sélection de groupe en groupe (mode Notes ; joue le groupe)
+  Shift+↑ / ↓    Étendre la sélection de note en note dans l'accord (mode Notes),
+                 d'événement en événement (mode Tous les événements)
+                 La 1re frappe, ou un changement de sens, agit sur la ligne
+                 du curseur sans bouger : la sélectionne, ou la désélectionne
+                 si elle l'était ; dans le même sens, le curseur avance et
+                 fait de même sur chaque ligne atteinte (ex. Shift+Bas sur
+                 les lignes 2, 3, 4, puis Shift+Haut désélectionne la 4,
+                 puis la 3…) ; la sélection d'avant est gardée ; une flèche
+                 sans Shift recommence. Bip aux bornes de chaque liste.
+  Shift+Espace   Ajouter / retirer la ligne du curseur de la sélection
+                 (sélection non adjacente, comme la liste des pistes)
   Alt+Shift+F    Ouvrir le dialog de filtre d'événements (type, note, vélocité, pitch
                  bend, position ; Ok/Appliquer/Ajouter/Supprimer/Réinitialiser la
                  sélection/Effacer le filtre — le dernier état est mémorisé en session)

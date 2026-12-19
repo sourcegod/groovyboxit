@@ -23431,3 +23431,56 @@ position ou comme durée ; « Delete Time » (une suite de l'étape 24).
   suite : bip aux bornes de chaque liste de l'éditeur (comme la liste des
   pistes) ; Shift+flèches de l'éditeur au modèle de sélection de la liste
   des pistes → avenant 25b3.
+
+### Avenant 25b3 (bips aux bornes et sélection de l'éditeur au modèle des pistes, demandes de l'utilisateur à l'essai de 25b2)
+
+- Bip système aux bornes : Haut / Bas natifs (liste des événements en
+  mode Tous les événements, clavier virtuel) sur la première / dernière
+  ligne, au lieu de laisser GTK muet ; Gauche / Droite au premier /
+  dernier groupe (le message « Premier / Dernier groupe » gardé) ; Haut /
+  Bas dans l'accord sur la première / dernière note (la note n'est plus
+  rejouée) ; Shift+flèches au bout.
+- Shift+flèches au modèle de la liste des pistes (24d2) :
+  `_extend_selection(kind, units, direction)` sur des unités — groupes
+  (Shift+Gauche / Droite), notes de l'accord (Shift+Haut / Bas, mode
+  Notes), événements (Shift+Haut / Bas, mode Tous) ; ancre
+  `_sel_anchor` = [genre, départ, sélection d'avant, sens, curseur,
+  sélection], oubliée si le genre, le curseur ou la sélection changent,
+  et sur une flèche sans Shift ; `_apply_selection` : libellés changés,
+  limiteurs, puis `_navigate_to` (vrai curseur, même ligne relue).
+  Remplace les bascules une à une (`_toggle_*` gardées pour les autres
+  usages).
+- Notes de l'utilisateur aux essais : des lignes sélectionnées ne
+  pouvaient plus être désélectionnées (repasser dessus avec Shift+flèche
+  les gardait) ; puis le modèle attendu, « comme l'explorateur sous
+  NVDA » : Shift+Bas sur les lignes 2, 3, 4 les sélectionne ; Shift+Haut
+  sur la 4 la désélectionne sans bouger, puis passe sur la 3 et la
+  désélectionne… Modèle retenu, qui remplace celui de la plage avec
+  ancre : la 1re frappe, ou un changement de sens, agit sur l'unité du
+  curseur sans bouger — sélection, ou retrait si elle était déjà
+  entièrement sélectionnée — et retient ce choix ; dans le même sens, le
+  curseur avance et applique le même choix. `_sel_anchor` = [genre, sens,
+  retrait, curseur, sélection] ; `_set_unit_range` supprimée. Shift tenu
+  ou relâché (piste évoquée par l'utilisateur) ne compte pas : relâcher
+  Shift pour écouter, puis continuer dans le même sens, doit prolonger la
+  suite, pas défaire la dernière ligne ; une flèche sans Shift recommence
+  déjà.
+- Shift+Espace, oublié jusque-là : `_toggle_cursor_selection` ajoute ou
+  retire la ligne du curseur, sans bouger (libellé puis vrai curseur,
+  annonce différée), plage oubliée ; avant le transport partagé (Espace =
+  lecture) ; le clavier virtuel focalisé garde sa touche.
+- Régression vue à l'essai : après une sélection en mode Tous les
+  événements, Ctrl+1 ne montrait plus que les notes sélectionnées. La
+  sélection pose les limiteurs (`_sync_lims_from_selection`), `_refresh`
+  borne la liste par les limiteurs et vide la sélection sans les rendre
+  (comportement d'avant 25b3, rendu visible par les sélections plus
+  faciles). `_switch_view_mode` : Ctrl+1 / Ctrl+2 effacent la sélection
+  et ses limiteurs (`_clear_selection`) avant `_refresh`, « sélection
+  effacée » dans le message ; sans sélection, les limiteurs de
+  l'utilisateur restent. Garder la sélection d'un mode à l'autre
+  demanderait de retrouver les événements et de ne plus borner la liste
+  par des limiteurs nés de la sélection : suite possible.
+- Tests ajustés : `test_midi_editor_window.py` (faux éditeurs : lignes et
+  nouvelles méthodes ; départ déjà sélectionné ; scénario de
+  l'utilisateur, changement de sens).
+- Aide F1 de l'éditeur.
