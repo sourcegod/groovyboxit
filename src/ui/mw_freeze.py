@@ -91,15 +91,16 @@ class TrackFreezeMixin:
         return [t for t in tracks if isinstance(t, int) and 0 <= t < len(frozen)
                 and frozen[t] is not None]
 
-    def _frozen_refused(self, tracks, action):
+    def _frozen_refused(self, tracks, action, status=None):
         """Vrai (avec bip et annonce « action : piste 3 gelée ») si une des
-        pistes est gelée : ce qui changerait son contenu est refusé."""
+        pistes est gelée : ce qui changerait son contenu est refusé ;
+        status : ligne d'état d'une autre fenêtre (éditeur MIDI, 25b1)."""
         frozen = self._frozen_tracks(tracks)
         if not frozen:
             return False
         self._alert_beep()
-        self._show_status(f"{action} : {tracks_text(frozen)} "
-                          f"gelée{'s' if len(frozen) > 1 else ''}")
+        (status or self._show_status)(f"{action} : {tracks_text(frozen)} "
+                                      f"gelée{'s' if len(frozen) > 1 else ''}")
         return True
 
     def _cur_track_frozen_refused(self, action):

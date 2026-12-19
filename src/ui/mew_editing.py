@@ -7,6 +7,14 @@ from ui.midi_editor_dialogs import _NoteEditDialog, _MidiEventEditDialog, _CcEve
 class EditingMixin:
     """MidiEditorWindow — dialogues d'édition note/CC, duplication, insertion."""
 
+    def _insert_time_dialog(self):
+        """Insertion > Insérer des mesures vides… depuis l'éditeur (Phase 9
+        étape 25b1, § 25a1 E2-E5) : la piste de l'éditeur seule, dialogue
+        posé sur l'éditeur, annonces sur sa ligne d'état ; True si inséré."""
+        # liste des événements rafraîchie par _insert_time (refresh), avant l'annonce
+        return self._parent._insert_time_dialog(
+            parent=self, status=self._set_status, tracks=[self._parent._player._cur_track])
+
     def _edit_note_dialog(self):
         if not self._events:
             return

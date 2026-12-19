@@ -8,7 +8,8 @@
     et sur le pattern joué ; limiteurs du TrackEditor ; un point d'Undo ;
     annonce. Pistes : la sélection, sinon la courante ; refus : ligne
     Master, enregistrement, piste gelée, plus de 999 mesures ; lecture
-    arrêtée d'abord, position gardée.
+    arrêtée d'abord, position gardée. Depuis l'éditeur MIDI (Phase 9 étape
+    25b1, § 25a1 E1-E6) : parent=, status=, tracks= (piste de l'éditeur).
     Date: Sat, 19/12/2026
     Author: Coolbrother
 """
@@ -32,28 +33,33 @@ class InsertTimeMixin:
         sel = sorted(self._track_editor._sel_tracks)
         return sel or [self._player._cur_track]
 
-    def _insert_time_refused(self):
+    def _insert_time_refused(self, status=None, tracks=None):
+        """Ligne Master (fenêtre principale seule : tracks donné = piste de
+        l'éditeur, une vraie piste, E4), enregistrement."""
         on_master = getattr(self, "_on_master_line", None)
-        if on_master is not None and on_master():
+        if tracks is None and on_master is not None and on_master():
             self._master_no_object()
             return True
-        return self._track_count_refused(ACTION)
+        return self._track_count_refused(ACTION, status=status)
 
-    def _insert_time_dialog(self):
+    def _insert_time_dialog(self, parent=None, status=None, tracks=None):
         """Insertion > Insérer des mesures vides… : dialogue, puis
-        insertion ; True si quelque chose a été inséré."""
-        if self._insert_time_refused():
+        insertion ; True si quelque chose a été inséré. parent, status et
+        tracks : appel depuis l'éditeur MIDI (25b1) — dialogue posé sur
+        l'éditeur, annonces sur sa ligne d'état, sa piste seule."""
+        say = status or self._show_status
+        if self._insert_time_refused(status=status, tracks=tracks):
             return False
         p, te = self._player, self._track_editor
         live = p._pattern
         dlg = self._insert_time_dialog_factory(
-            self, live._num_bars, live._num_beats, live._num_steps,
+            parent or self, live._num_bars, live._num_beats, live._num_steps,
             int(p._current_offset()), te._lim_left, te._lim_right,
             live._loop_start, live._loop_end, on_play_toggle=self._play_toggle,
             bell=self._alert_beep)
         try:
             if dlg.ShowModal() != wx.ID_OK:
-                self._show_status(f"{ACTION} annulée")
+                say(f"{ACTION} annulée")
                 return False
             values = dict(pos=dlg.get_position(), count=dlg.get_count(), unit=dlg.get_unit(),
                           unit_label=dlg.get_unit_label(dlg.get_count()),
@@ -61,15 +67,17 @@ class InsertTimeMixin:
                           tempos=dlg.get_shift_tempos())
         finally:
             dlg.Destroy()
-        return self._insert_time(**values)
+        return self._insert_time(**values, tracks=tracks, status=status)
 
     def _insert_time(self, pos, count, unit, unit_label, events=True, marks=False,
-                     tempos=False):
-        """Insère count unités au pas pos (I5 à I8)."""
+                     tempos=False, tracks=None, status=None):
+        """Insère count unités au pas pos (I5 à I8) ; tracks : pistes visées
+        (None : sélection, sinon la courante) ; status : ligne d'état."""
         p, te = self._player, self._track_editor
         live = p._pattern
-        tracks = self._insert_time_tracks()
-        if events and self._frozen_refused(tracks, ACTION):
+        say = status or self._show_status
+        tracks = self._insert_time_tracks() if tracks is None else list(tracks)
+        if events and self._frozen_refused(tracks, ACTION, status=status):
             return False
         self._stop_playback_for_render()               # position gardée
         live._bpm = p.bpm                              # tempo de départ du player
@@ -83,7 +91,7 @@ class InsertTimeMixin:
             limiters=(te._lim_left, te._lim_right), clip_info=clip_info, start_bpm=p.bpm)
         if plan.refused is not None:
             self._alert_beep()
-            self._show_status(f"{ACTION} impossible : {plan.refused}")
+            say(f"{ACTION} impossible : {plan.refused}")
             return False
 
         title = f"Insérer {count} {unit_label} vide{'s' if count > 1 else ''}"
@@ -108,7 +116,7 @@ class InsertTimeMixin:
             self._update_bpm_display()
         if getattr(self, "_midi_editor_window", None) is not None:
             self._midi_editor_window.refresh()
-        self._show_status(self._insert_time_report(plan, count, unit_label, unit))
+        say(self._insert_time_report(plan, count, unit_label, unit))
         return True
 
     def _insert_time_report(self, plan, count, unit_label, unit):

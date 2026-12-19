@@ -23391,3 +23391,18 @@ position ou comme durée ; « Delete Time » (une suite de l'étape 24).
 ### Étapes
 
 25b1 implémentation (essai de l'utilisateur) → 25c1 tests → 25d1 clôture.
+
+### Avancement 25b1 (implémentation)
+
+- `InsertTimeMixin._insert_time_dialog(parent=None, status=None,
+  tracks=None)` et `_insert_time(..., tracks=None, status=None)` ; refus
+  de la ligne Master seulement sans `tracks` (fenêtre principale) ;
+  `_frozen_refused` et `_track_count_refused` reçoivent `status=`.
+- Éditeur : `EditingMixin._insert_time_dialog()` (piste de l'éditeur,
+  dialogue posé sur l'éditeur, annonces sur sa ligne d'état ; liste
+  rafraîchie par `_insert_time` avant l'annonce).
+- Menu `windows=PM` ; test_menu_bar (éléments grisés de l'éditeur 95) ;
+  test_insert_time_window (fenêtres de l'élément) ; aide F1.
+- Essai de l'utilisateur (2026-12-19) : concluant (points 1 à 7). Note :
+  Orca reste muet dans la liste de l'éditeur MIDI → avenant 25b2, même
+  modèle que la liste des pistes (§ Avenant 24d4).

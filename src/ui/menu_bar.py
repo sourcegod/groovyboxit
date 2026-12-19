@@ -173,7 +173,7 @@ MENUS = [
         # Phase 9 étape 21f1 (§ 21a1 M1) : en premier, sans raccourci
         Item("Insérer un &media…", call="_insert_media_dialog", windows=P),
         # Phase 9 étape 24d1 (§ 24a1 I1) : juste après, sans raccourci (Sonar)
-        Item("Insérer des me&sures vides…", call="_insert_time_dialog", windows=P),
+        Item("Insérer des me&sures vides…", call="_insert_time_dialog", windows=PM),
         Item("&Tempos…", "Alt+Shift+T", windows=PM),
         SEP,
         # éditeur MIDI (Phase 9 étape 3f1, § 3a E9)

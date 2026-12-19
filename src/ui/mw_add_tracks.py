@@ -45,13 +45,14 @@ class TrackCountMixin:
     # Refus communs
     # ------------------------------------------------------------------
 
-    def _track_count_refused(self, action):
+    def _track_count_refused(self, action, status=None):
         """Vrai (avec bip et annonce) pendant un enregistrement : la piste
-        enregistrée ne doit pas changer de numéro."""
+        enregistrée ne doit pas changer de numéro ; status : ligne d'état
+        d'une autre fenêtre (éditeur MIDI, 25b1)."""
         p = self._player
         if p.recording or p._count_in > 0 or getattr(self, "_audio_rec", None) is not None:
             self._alert_beep()
-            self._show_status(f"{action} : impossible pendant l'enregistrement")
+            (status or self._show_status)(f"{action} : impossible pendant l'enregistrement")
             return True
         return False
 

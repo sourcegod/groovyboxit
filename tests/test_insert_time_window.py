@@ -12,7 +12,8 @@
       nombre, unités, singulier), refus (position, nombre, rien de coché)
       avec bip et message, Ok par le bouton et par Entrée dans une liste,
       Ctrl+P, vraies touches GTK ;
-    - menu Insertion : élément après Insérer un media, fenêtre principale ;
+    - menu Insertion : élément après Insérer un media, fenêtre principale
+      et éditeur MIDI (25b1) ;
     - InsertTimeMixin (vraie fenêtre, dialogue factice) : refus (Master,
       enregistrement, piste gelée — sauf sans « Événements » —, plus de 999
       mesures), annulé, pistes visées (sélection, sinon la courante), un
@@ -319,7 +320,8 @@ def test_menu_item_after_insert_media():
     i = labels.index("Insérer un &media…")
     assert labels[i + 1] == "Insérer des me&sures vides…"
     item = items[i + 1]
-    assert item.call == "_insert_time_dialog" and item.windows == (menu_bar.MAIN,)
+    assert item.call == "_insert_time_dialog"
+    assert item.windows == (menu_bar.MAIN, menu_bar.MIDI)     # éditeur MIDI aussi (25b1)
     assert item.accel is None
 
 

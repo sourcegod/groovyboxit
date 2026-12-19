@@ -391,7 +391,9 @@ Alt+X            Ouvrir l'explorateur (Projects, Preset, Kit, Patch, Sound, Banq
                  note qui traverse le point est raccourcie jusqu'à lui, un
                  clip audio est coupé en deux ; la place libérée reste
                  silencieuse ; le pattern s'allonge en mesures entières ; un
-                 seul Ctrl+Z annule tout. Dialogue, dans l'ordre de Tab :
+                 seul Ctrl+Z annule tout. Aussi depuis l'éditeur MIDI
+                 (menu Insertion) : sur la piste de l'éditeur seule, annonce
+                 dans l'éditeur. Dialogue, dans l'ordre de Tab :
   Alt+P          Position d'insertion : Position courante, Début / Fin du
                  pattern, Limiteur gauche / droit, Début / Fin de boucle,
                  Personnalisé
