@@ -299,6 +299,7 @@ groovyboxit/
     ├── test_midi_constants.py
     ├── test_midi_editor.py
     ├── test_midi_editor_filter.py
+    ├── test_midi_editor_lists.py
     ├── test_midi_editor_window.py
     ├── test_midi_export.py
     ├── test_midi_export_mix.py
@@ -3270,6 +3271,7 @@ Cette table et l'arborescence plus haut doivent lister chaque `tests/test_*.py` 
 | `test_midi_constants.py` | midi_constants : tables CC/GM/GM2, noms des percussions GM, note GM devinée, courbe gm_gain |
 | `test_midi_editor.py` | MidiEditor : get_note_events, get_cc_pgm_events, sélection, édition |
 | `test_midi_editor_filter.py` | MidiEditor.filter_events : type/note/vélocité/bend/CC/program/position (30 tests) |
+| `test_midi_editor_lists.py` | Éditeur MIDI, étape 25 (Phase 9 étape 25c1, tests de 25b1 à 25b4), vraie fenêtre et vrai éditeur : Insérer des mesures vides depuis l'éditeur (piste de l'éditeur seule, dialogue posé sur l'éditeur, annulée / refus / compte rendu sur sa ligne d'état, ligne Master de la principale ignorée, élément du menu) ; liste lue par Orca (vrai curseur GTK tout de suite, ligne d'état après NAV_ANNOUNCE_MS, une seule fois, annulée à la fermeture) ; bips aux bornes (Haut / Bas natifs, clavier virtuel, premier / dernier groupe, bout de l'accord, liste vide) ; Shift+flèches au modèle de l'utilisateur (1re frappe ou changement de sens sur la ligne du curseur sans bouger, sélection ou retrait ; groupes, notes de l'accord, événements ; sélection d'avant gardée ; suite oubliée — flèche sans Shift, curseur déplacé, sélection ou genre changés — ; limiteurs ; marque « * ») ; Shift+Espace (lignes non adjacentes, annonces, clavier virtuel, Espace joue toujours) ; Ctrl+1 / Ctrl+2 effacent la sélection et ses limiteurs, gardent ceux de l'utilisateur (41 tests) |
 | `test_midi_editor_window.py` | MidiEditorWindow : solo/mute des pistes (avec Undo, notes coupées avant, Phase 8 étape 6c1), statut MIDI live ; notes de grille jouées et nommées comme le lecteur (Phase 8 étape 15c3, correctif 15c2 : grid_play_note synthé / banque / canal 10 / hors gamme, écoute Gauche / Droite, noms de la liste, du dialogue et de Ctrl+2) |
 | `test_midi_export.py` | Export MIDI : fichier relu par mido, pistes, canaux, notes GRID/KIT/PATCH, CC/PGM/BEND, conversion GM, mute/solo, fin pile ; song (Phase 8 étape 2e1) : pattern identique à l'octet, marqueurs, tempo et signature au changement, état des pistes réécrit au changement, canal par pattern, notes qui débordent au tempo suivant, pistes muettes par pattern, banque ; mode Rack 16 canaux (Phase 8 étape 5g1 : canal qui suit les Program Change quel que soit le slot, mode normal inchangé, case de grille d'un kit, notes PATCH d'un kit exportées dans les deux modes, fichier identique sans le mode) |
 | `test_midi_export_mix.py` | Export MIDI : volume et pan de piste (CC7/CC10), notes PATCH sans synthé omises, CC91/CC93 à 0 |

@@ -23512,3 +23512,28 @@ position ou comme durée ; « Delete Time » (une suite de l'étape 24).
   curseur GTK), `test_mediabrowser_keys.py` (suite, sélection d'avant,
   bips, Lecture automatique), `test_midi_editor_window.py` (libellés).
 - Aide F1 (navigateur des medias, liste des pistes).
+
+### Avancement 25c1 (tests de 25b1 à 25b4)
+
+- Nouveau `tests/test_midi_editor_lists.py` (41 tests, gui), sur la vraie
+  fenêtre principale et son vrai éditeur MIDI (piste 1 : accord de 3
+  notes, deux notes seules, accord de 2 notes) ; CallLater factice pour
+  l'annonce différée ; vraies touches par `key_event` et `_on_key` ;
+  dialogue d'insertion factice qui note sa parente.
+- Couvert : insertion depuis l'éditeur (piste de l'éditeur seule malgré la
+  sélection de la principale, liste rafraîchie, annonces sur la ligne
+  d'état de l'éditeur, ligne Master ignorée, élément du menu) ; annonce
+  après 250 ms, une seule, annulée à la fermeture ; bips aux bornes ;
+  Shift+flèches dans les trois genres (scénario de l'utilisateur, départ
+  déjà sélectionné, changement de sens au bout sans bip, suite oubliée
+  par une flèche sans Shift, un autre déplacement, une autre sélection
+  ou un autre genre) ; limiteurs ; marque « * » ; Shift+Espace (CC
+  annoncé comme un événement) ; Ctrl+1 / Ctrl+2.
+- Les modèles de la liste des pistes et du navigateur restent couverts
+  par les tests ajustés en 25b4 (`test_insert_time_window.py`,
+  `test_track_list_nav.py`, `test_mediabrowser_keys.py`).
+- Mutations (lots de 8, sur secteur) : 41 (sélection, clavier,
+  navigation, fermeture, insertion depuis l'éditeur, TrackEditor,
+  navigateur) ; toutes tuées, 3 après ajout de tests (curseur déplacé
+  entre deux Shift+flèches, annonce d'un CC par Shift+Espace,
+  NAV_ANNOUNCE_MS à 250).
