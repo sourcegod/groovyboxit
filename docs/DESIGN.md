@@ -23155,3 +23155,35 @@ appli, F1 (essai de l'utilisateur) → 24e1 tests → 24f1 clôture.
   point, note finie au point) ; 4 équivalentes : NaN (round lève déjà
   ValueError), longueur < 2 et taux ≤ 0 (la coupure est déjà refusée),
   `p == 0` de l'entête (elle est toujours à 0).
+
+### Avancement 24d1 (dialogue, menu, appli, aide)
+
+- `ui/dialogs_insert_time.py` : `InsertTimeDialog` (I2) — listes
+  Position d'insertion (8 lignes), Nombre (11) et Unités (5), champs
+  Position et Nombre à insérer, trois cases ; une liste remplit son champ
+  (`ChangeValue`), une frappe remet la liste sur Personnalisé
+  (`select_with_cursor`) ; aucun crochet sur le dialogue : Entrée dans un
+  champ = Ok (bouton par défaut), dans une liste = Ok par
+  `EVT_LISTBOX_DCLICK` (GTK y consomme Entrée), Échap natif, Ctrl+P par
+  un crochet sur chaque champ ; refus (position, nombre, rien de coché) :
+  bip, message, dialogue ouvert.
+- `ui/mw_insert_time.py` : `InsertTimeMixin` — refus (Master,
+  enregistrement, pistes gelées si « Événements » cochée), lecture
+  arrêtée, `steps_for` au tempo du player, `plan_insert_time` (taille des
+  clips par `router.clip_file_info`), un `_add_undo`, plan appliqué au
+  pattern gardé puis au pattern joué, tempos au player, limiteurs au
+  TrackEditor, rafraîchissements (offsets, chase, grille, liste des
+  patterns, BPM, éditeur MIDI), annonce « 2 mesures vides insérées à
+  2:1:1 : piste 1 ; 1 note raccourcie ; pattern de 6 mesures ».
+- Menu Insertion : « Insérer des me&sures vides… » après « Insérer un
+  media… », fenêtre principale ; `test_menu_bar` : un élément grisé de
+  plus dans l'éditeur MIDI et Songs (96, 134).
+- Aide F1 : section « Insérer des mesures vides ».
+- Vérifié sur la vraie fenêtre par un test temporaire (insertion, deux
+  patterns, Ctrl+Z qui rend tout).
+- Essai de l'utilisateur (2026-12-19) : concluant (ordre de Tab et
+  lecture par Orca, listes liées, insertion sur deux pistes, Ctrl+Z, sans
+  sélection, clip coupé et reprise exacte, Secondes, cases, Entrée /
+  Échap / Ctrl+P, entête de banque gardée à 1.1.1 — ajout au plan
+  confirmé —, aide F1). Demande d'avenant : la sélection des pistes par
+  Shift+Haut / Shift+Bas, sur le modèle du navigateur de medias (23d1).

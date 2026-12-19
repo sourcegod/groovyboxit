@@ -1070,7 +1070,8 @@ def test_greyed_items_of_each_window():
         # Phase 9 étape 16f1 : + 5 (sous-menu Rendu / Gel des pistes) ;
         # Phase 9 étape 18d1 : + 1 (Rendu en une seule piste…)
         # Phase 9 étape 21f1 : + 1 (Insérer un media…, fenêtre principale seule)
-        assert len(greyed[menu_bar.MIDI]) == 95 and len(greyed[menu_bar.SONGS]) == 133
+        # Phase 9 étape 24d1 : + 1 (Insérer des mesures vides…, fenêtre principale seule)
+        assert len(greyed[menu_bar.MIDI]) == 96 and len(greyed[menu_bar.SONGS]) == 134
         # Fichier, Fenêtres, Aide jamais grisés
         for kind in menu_bar.ALL:
             for text in ("Nouveau projet", "Ouvrir un projet…", "Enregistrer sous…",

@@ -165,6 +165,7 @@ groovyboxit/
 │       ├── dialogs_simple.py   # Boîtes simples (GenRow, Save, Rename…)
 │       ├── ui_beep.py          # Bip des boîtes d'alerte et de question depuis toute fenêtre (Phase 8 étape 20b1)
 │       ├── dialogs_tempo.py    # TempoDialog (Alt+Shift+T) et TempoEditDialog
+│       ├── dialogs_insert_time.py # Dialogue Insérer des mesures vides (positions, nombre, unités, cases Décaler ; Phase 9 étape 24d1)
 │       ├── dialogs_media.py    # MidiInsertDialog : insertion de fichiers MIDI, case « Insérer aussi le tempo du fichier » (Phase 9 étape 21f1)
 │       ├── dialogs_temporal.py # Boîtes temporelles (LoopSelectDialog, GotoDialog, QuantizeDialog)
 │       ├── gtk_listbox.py      # select_with_cursor : sélection d'une ListBox qui place aussi le curseur clavier GTK (Phase 8 étape 5d2)
@@ -183,6 +184,7 @@ groovyboxit/
 │       ├── mw_devices.py       # Mixin MainWindow : périphériques MIDI (démarrage, F12, tests), HardwareAccess
 │       ├── mw_add_tracks.py    # Mixin MainWindow : ajout (Ctrl+Shift+T) et suppression (Suppr) de pistes, Undo, état de la fenêtre décalé (Phase 9 étape 15d1)
 │       ├── mw_media.py         # Mixin MainWindow : Insertion > Insérer un media… (navigateur mediabrowser, copie WAV, dialogue MIDI, Undo ; Phase 9 étape 21f1 ; pré-écoute mediapreview sur le Mixer, réglages gardés, 22j1 ; tri et type de fichiers gardés, 23h1)
+│       ├── mw_insert_time.py   # Mixin MainWindow : Insertion > Insérer des mesures vides… (time_insert, limiteurs, un Undo, annonce ; Phase 9 étape 24d1)
 │       ├── mw_freeze.py        # Mixin MainWindow : Piste > Rendu / Gel des pistes (stems, gel, dégel, rendu en une seule piste : 18d1), verrou des pistes gelées (Phase 9 étape 16f1)
 │       ├── mw_audio_monitor.py # Mixin MainWindow : monitoring de l'entrée audio, F8 (Phase 8 étape 20d1)
 │       ├── mw_effects.py # Mixin MainWindow : menu Effets (Appliquer, Audio, cases Activer / Bypass F9 / Ctrl+F9), chaîne de la piste monitorée (Phase 9 étape 11d1)

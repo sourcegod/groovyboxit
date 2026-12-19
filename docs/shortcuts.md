@@ -384,6 +384,31 @@ Alt+X            Ouvrir l'explorateur (Projects, Preset, Kit, Patch, Sound, Banq
                  pattern s'allonge jusqu'à la fin du media. Refus : ligne
                  Master, enregistrement, piste courante gelée, trop de pistes
 
+  -- Insérer des mesures vides (Insertion > Insérer des mesures vides…) --
+                 Comme « Insert Time/Measures » de Sonar : sur les pistes
+                 sélectionnées (sinon la piste courante), tout ce qui est au
+                 point d'insertion ou après est décalé vers la droite ; une
+                 note qui traverse le point est raccourcie jusqu'à lui, un
+                 clip audio est coupé en deux ; la place libérée reste
+                 silencieuse ; le pattern s'allonge en mesures entières ; un
+                 seul Ctrl+Z annule tout. Dialogue, dans l'ordre de Tab :
+  Alt+P          Position d'insertion : Position courante, Début / Fin du
+                 pattern, Limiteur gauche / droit, Début / Fin de boucle,
+                 Personnalisé
+  Alt+I          Position (bar:beat:tick) : à taper (« 3 », « 3:2 »,
+                 « 3:2:1 ») ; la liste passe sur Personnalisé
+  Alt+N          Nombre : 1, 2, 3, 4, 6, 8, 12, 16, 24, 32, Personnalisé
+  Alt+M          Nombre à insérer : un entier de 1 ou plus
+  Alt+U          Unités : Mesures, Battements, Ticks (pas de la grille),
+                 Secondes, Frames (30 par seconde) ; Secondes et Frames
+                 sont arrondies au tick, au tempo du point d'insertion
+  Alt+É          Case « Événements des pistes » (cochée)
+  Alt+B          Case « Décaler la boucle et les limiteurs » (décochée)
+  Alt+T          Case « Décaler les tempos » (décochée)
+  Entrée         Ok (aussi depuis une liste) ; Échap : Annuler ; Ctrl+P :
+                 lecture. Refus : ligne Master, enregistrement, piste gelée,
+                 plus de 999 mesures, rien de coché
+
   -- Slot Synth SFZ (Alt+X, élément SFZ) --
   Liste          Sources du dossier des instruments SFZ (clé sfz_dir de
                  config.json, par défaut /home/com/groovybox/media/sfz) :

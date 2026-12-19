@@ -55,6 +55,7 @@ from ui.menu_bar import MenuBarMixin
 from ui.mw_menu_actions import MainMenuActions
 from ui.mw_limiters import LimitersMixin
 from ui.mw_media import MediaInsertMixin
+from ui.mw_insert_time import InsertTimeMixin
 from midi.midi_manager import MidiManager
 from track_editor import TrackEditor
 from project_manager import ProjectManager
@@ -86,7 +87,7 @@ class _LoadingDialog(wx.Dialog):
 
 class MainWindow(PatternMixin, SongMixin, ProjectMixin, TrackMixin, PadMixin,
                  MidiEditorMixin, TempoMixin, DevicesMixin, AudioRecMixin,
-                 AudioMonitorMixin, AudioProcessMixin, EffectsMixin, MasterTrackMixin, TrackCountMixin, TrackFreezeMixin, MediaInsertMixin, RecordOptionsMixin, LimitersMixin, MainMenuActions, MenuBarMixin,
+                 AudioMonitorMixin, AudioProcessMixin, EffectsMixin, MasterTrackMixin, TrackCountMixin, TrackFreezeMixin, MediaInsertMixin, InsertTimeMixin, RecordOptionsMixin, LimitersMixin, MainMenuActions, MenuBarMixin,
                  wx.Frame):
     ROWS = 16
     COLS = 16
