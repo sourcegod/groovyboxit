@@ -23274,3 +23274,13 @@ appli, F1 (essai de l'utilisateur) → 24e1 tests → 24f1 clôture.
      seul ne bouge pas le curseur GTK, Orca reste muet ;
   4. une liste hors focus ne reçoit que `SetSelection` ; son curseur GTK
      est posé à `EVT_SET_FOCUS`.
+
+### Avancement 24e2 (tests de 24d4)
+
+- Nouveau `tests/test_track_list_nav.py` (23 tests, gui) : CallLater
+  factice ; la ligne de la liste est posée à la main après chaque Haut /
+  Bas (la touche est laissée à GTK, qu'un faux événement ne bouge pas).
+- Mutations (lots de 8, sur secteur) : 24 ; 23 tuées (2 après ajout de
+  tests : enregistrement lancé pendant l'attente, Skip au focus des
+  slots) ; une équivalente : `old` par défaut dans `_go_to_track`,
+  puisque `_track_follow_now` remet déjà la piste d'avant.
