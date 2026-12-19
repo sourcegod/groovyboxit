@@ -222,6 +222,7 @@ class _FakeMain:
             def __init__(self, name): self.name = name
             def close(self):          win.calls.append(self.name)
         self._key_manager      = _KM()
+        self._track_follow_flush = lambda: win.calls.append('flush')   # 24d4
         self._project_modified = False
         self._midi             = _Closable('midi.close')
         self._audio_driver     = _Closable('audio.close')
@@ -245,8 +246,8 @@ def test_close_ends_take_before_save_check():
     win = _FakeMain()
     ev = _FakeEvent()
     MainWindow._on_close(win, ev)
-    assert win.calls[0] == '_take_end_if_idle' and ev.skipped
+    assert win.calls[:2] == ['flush', '_take_end_if_idle'] and ev.skipped    # suivi de piste (24d4)
     # les moteurs de banque et SFZ se ferment après le pilote : le callback ne
     # les appelle plus
-    assert win.calls[1:] == ['midi.close', 'audio.close', 'bank.close', 'sfz.close']
+    assert win.calls[2:] == ['midi.close', 'audio.close', 'bank.close', 'sfz.close']
     print("  _on_close : prise fermée avant la question d'enregistrement : OK")

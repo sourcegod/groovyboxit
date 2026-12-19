@@ -23231,3 +23231,46 @@ appli, F1 (essai de l'utilisateur) → 24e1 tests → 24f1 clôture.
 - Mutations (lots de 8, sur secteur) : 37 ; 36 tuées (3 après ajout de
   tests : Ok par défaut, player prévenu des tempos, ticks des Frames) ;
   une équivalente (piste courante remise à la même valeur).
+
+### Avenant 24d4 (navigation fluide dans la liste des pistes, demande de l'utilisateur avant la clôture)
+
+- Constat : Bas dans la liste des pistes, Orca lit la piste suivante, puis
+  se tait aux frappes suivantes. Chaque frappe changeait tout de suite la
+  piste : grille refaite, ligne d'état, et surtout le curseur GTK de la
+  liste des slots déplacé (`select_with_cursor`), qui détournait Orca de
+  la liste des pistes.
+- Modèle du navigateur de medias (Lecture automatique) : la liste bouge
+  seule ; la piste suit après `TRACK_FOLLOW_MS` (250 ms) sans autre
+  mouvement (`_track_nav`, `_track_follow_now` → `_go_to_track(idx, old)`,
+  l'ancienne piste retenue pour l'Undo exclusif). `_cur_track` change
+  tout de suite : les touches suivantes visent la bonne piste.
+- Suivi fait tout de suite (`_track_follow_flush`) avant toute autre
+  touche que Haut / Bas sans modificateur sur la liste (KeyManager.handle),
+  quand la liste perd le focus, avant la ligne Master et à la fermeture.
+- Pendant l'enregistrement : refus annoncé comme avant, sans délai.
+- Liste des slots : hors focus, `_go_to_track` n'y met que la sélection ;
+  le curseur GTK est posé quand elle reçoit le focus (`_show_slot_cursor`).
+- Tests ajustés : `test_rack_mode_ui.py` (curseur au focus),
+  `test_live_take.py` (suivi fait avant la prise à la fermeture).
+- Essai de l'utilisateur : points 1 à 6 concluants ; Shift+Haut / Shift+Bas
+  sélectionnaient bien, mais Orca ne lisait que la 1re piste. Le curseur
+  était déplacé par `SetSelection`, qui ne bouge pas le curseur GTK.
+  Corrigé comme le navigateur de medias : libellés refaits, puis
+  `select_with_cursor` sur la piste atteinte ; la piste suit par
+  `_track_nav` (le suivi n'est plus fait entre deux Shift+flèche :
+  KeyManager le garde pour Haut / Bas avec ou sans Shift).
+- Second essai de l'utilisateur (2026-12-19) : concluant (Shift+flèches lues
+  à chaque frappe, points 1 à 6 inchangés).
+- Recette retenue pour toute liste GTK lue par Orca (référence) :
+  1. pendant le défilement, ne toucher à rien d'autre à l'écran : ni
+     autre liste (`select_with_cursor` sur une autre ListBox vole Orca),
+     ni gros rafraîchissement ; le travail lourd suit après un délai sans
+     mouvement (`wx.CallLater`, 250-300 ms), fait tout de suite avant
+     toute autre commande ou à la perte du focus ;
+  2. l'état logique (piste courante) change tout de suite, pour que les
+     touches suivantes visent la bonne ligne ;
+  3. quand le programme déplace lui-même le curseur (touche consommée),
+     refaire d'abord les libellés, puis `select_with_cursor` : `SetSelection`
+     seul ne bouge pas le curseur GTK, Orca reste muet ;
+  4. une liste hors focus ne reçoit que `SetSelection` ; son curseur GTK
+     est posé à `EVT_SET_FOCUS`.

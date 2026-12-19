@@ -37,6 +37,11 @@ class KeyManager(AltHandler, TransportHandler, CtrlHandler,
         shift   = event.ShiftDown()
         alt     = event.AltDown()
         focused = wx.Window.FindFocus()
+        if not (focused == getattr(win, "_track_list", None) and key in (wx.WXK_UP, wx.WXK_DOWN)
+                and not (ctrl or alt)):           # Haut / Bas et Shift+Haut / Bas
+            flush = getattr(win, "_track_follow_flush", None)
+            if flush is not None:
+                flush()                        # piste suivie avant toute autre touche (24d4)
 
         ctx = types.SimpleNamespace(
             key   = key,   ukey  = ukey,

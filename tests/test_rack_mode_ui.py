@@ -948,7 +948,9 @@ def test_go_to_track_moves_slot_list_cursor(tmp_path):
     win, frame, _ = _list_win(tmp_path)
     win._router._track_slots[1] = SYNTH
     win._go_to_track(1)
-    assert win._slot_choice.GetSelection() == SYNTH and cursor_row(win._slot_choice) == SYNTH
+    assert win._slot_choice.GetSelection() == SYNTH
+    win._show_slot_cursor()          # curseur posé au focus de la liste (24d4)
+    assert cursor_row(win._slot_choice) == SYNTH
     frame.Destroy()
 
 

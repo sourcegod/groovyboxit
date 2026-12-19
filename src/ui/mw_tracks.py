@@ -5,6 +5,11 @@ from pattern import Pattern, bank_header, with_bank_header, TRACK_AUDIO
 from .dialogs import TrackPropertiesDialog
 from .gtk_listbox import select_with_cursor
 
+# Haut / Bas dans la liste des pistes (Phase 9 étape 24d4, comme la liste du
+# navigateur de medias) : la liste bouge seule, la piste suit après ce délai
+# sans autre mouvement (grille, slot, son, ligne d'état)
+TRACK_FOLLOW_MS = 250
+
 
 class TrackMixin:
     """Méthodes MainWindow relatives aux pistes (tracks), slots et sélection."""
@@ -591,16 +596,61 @@ class TrackMixin:
         self._refresh_track_list()
         self._show_status("Toutes les Pistes: Mute et Solo réinitialisés" + quit_)
 
-    def _go_to_track(self, idx):
+    def _track_nav(self, idx):
+        """Haut / Bas dans la liste des pistes (24d4) : la piste courante
+        change tout de suite (les touches suivantes la visent), le reste
+        (_go_to_track) après TRACK_FOLLOW_MS sans autre mouvement ; rien
+        d'autre ne touche l'écran pendant que la liste défile, Orca lit
+        chaque ligne."""
+        pending = getattr(self, "_track_follow", None)
+        if pending is None:
+            self._track_follow_from = self._player._cur_track
+        else:
+            pending.Stop()
+        self._player._cur_track = idx
+        self._track_follow = wx.CallLater(TRACK_FOLLOW_MS, self._track_follow_now)
+
+    def _track_follow_now(self):
+        """Fin du défilement : la piste courante est suivie (_go_to_track)."""
+        self._track_follow = None
+        idx = self._player._cur_track
+        old, self._player._cur_track = self._track_follow_from, self._track_follow_from
+        self._go_to_track(idx, old)
+
+    def _track_follow_flush(self):
+        """Suivi en attente fait tout de suite (avant une commande qui en a
+        besoin, ou à la fermeture)."""
+        pending = getattr(self, "_track_follow", None)
+        if pending is not None:
+            pending.Stop()
+            self._track_follow_now()
+
+    def _on_track_list_leave(self, event):
+        """Focus quitté (Tab, souris, menu) : suivi en attente fait (24d4)."""
+        event.Skip()
+        self._track_follow_flush()
+
+    def _show_slot_cursor(self, event=None):
+        """Curseur de la liste des slots posé quand elle reçoit le focus
+        (24d4) : posé pendant la navigation dans les pistes, il détournait
+        Orca de la liste des pistes."""
+        if event is not None:
+            event.Skip()
+        select_with_cursor(self._slot_choice, self._slot_choice.GetSelection())
+
+    def _go_to_track(self, idx, old=None):
         from rack import InstrumentType
         if self._player.recording or self._player._count_in > 0:
             self._track_list.SetSelection(self._player._cur_track)
             self._show_status("Changement de piste interdit pendant l'enregistrement")
             return
-        old = self._player._cur_track
+        old = self._player._cur_track if old is None else old
         self._player._cur_track = idx
         self._cur_slot = self._router.slot_for_track(idx)
-        select_with_cursor(self._slot_choice, self._cur_slot)
+        if self._slot_choice.HasFocus():
+            select_with_cursor(self._slot_choice, self._cur_slot)
+        else:                                        # curseur posé au focus (24d4)
+            self._slot_choice.SetSelection(self._cur_slot)
         self._apply_auto_input_mode()                # Phase 8 étape 9b1 (K5)
         self._router.reset_kit_pad()
         self._refresh_grid()

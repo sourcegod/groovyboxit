@@ -452,6 +452,7 @@ class MainWindow(PatternMixin, SongMixin, ProjectMixin, TrackMixin, PadMixin,
         self._slot_choice.SetSelection(0)
         self._slot_choice.Bind(wx.EVT_LISTBOX,        self._on_slot_choice)
         self._slot_choice.Bind(wx.EVT_LISTBOX_DCLICK, self._on_slot_list_activate)
+        self._slot_choice.Bind(wx.EVT_SET_FOCUS,      self._show_slot_cursor)    # 24d4
 
         hbox2 = wx.BoxSizer(wx.HORIZONTAL)
         hbox2.Add(mode_label,         0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 4)
@@ -470,6 +471,7 @@ class MainWindow(PatternMixin, SongMixin, ProjectMixin, TrackMixin, PadMixin,
         self._track_list.SetSelection(0)
         self._track_list.Bind(wx.EVT_LISTBOX,        self._on_track_select)
         self._track_list.Bind(wx.EVT_LISTBOX_DCLICK, self._on_track_list_activate)
+        self._track_list.Bind(wx.EVT_KILL_FOCUS,     self._on_track_list_leave)   # 24d4
 
         pad_label = wx.StaticText(panel, label="Pad:")
         self._pad_list = wx.ListBox(
@@ -619,6 +621,7 @@ class MainWindow(PatternMixin, SongMixin, ProjectMixin, TrackMixin, PadMixin,
         self._show_status(f"Pan Global: {pan}")
 
     def _on_close(self, event):
+        self._track_follow_flush()                   # 24d4
         self._take_end_if_idle()
         if self._project_modified:
             dlg = SaveConfirmDialog(

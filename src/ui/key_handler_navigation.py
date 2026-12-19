@@ -1,4 +1,5 @@
 import wx
+from ui.gtk_listbox import select_with_cursor
 
 
 class NavigationHandler:
@@ -148,10 +149,12 @@ class NavigationHandler:
                 if not ok:
                     wx.Bell()
                 else:
-                    if new_track != cur:
-                        win._player._cur_track = new_track
-                        win._track_list.SetSelection(new_track)
                     win._refresh_track_list()
+                    if new_track != cur:
+                        win._track_nav(new_track)      # la piste suit après le défilement (24d4)
+                    # curseur GTK posé après les libellés, comme le navigateur
+                    # de medias : Orca lit la ligne à chaque frappe (essai de 24d4)
+                    select_with_cursor(win._track_list, new_track)
                     sel = sorted(te._sel_tracks)
                     win._show_status(
                         f"Sélection: Piste{'s' if len(sel) > 1 else ''} "
@@ -169,9 +172,13 @@ class NavigationHandler:
                 else:
                     new_idx = cur - 1 if key == wx.WXK_UP else cur + 1
                     if getattr(win, "_master_shown", False) and new_idx == win._router.num_tracks:
+                        win._track_follow_flush()
                         win._go_to_master_line()       # ligne Master (14f1, M8)
+                    elif win._player.recording or win._player._count_in > 0:
+                        win._go_to_track(new_idx)      # refus annoncé, liste remise
+                        return True
                     else:
-                        win._go_to_track(new_idx)      # mise à jour état + grille
+                        win._track_nav(new_idx)        # la liste bouge seule (24d4)
                     win._skip_next_track_select = True  # bloque EVT_LISTBOX GTK
                     event.Skip()                        # lecteur d'écran
             elif on_pad_list and key in (wx.WXK_UP, wx.WXK_DOWN):
