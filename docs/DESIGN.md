@@ -23406,3 +23406,28 @@ position ou comme durée ; « Delete Time » (une suite de l'étape 24).
 - Essai de l'utilisateur (2026-12-19) : concluant (points 1 à 7). Note :
   Orca reste muet dans la liste de l'éditeur MIDI → avenant 25b2, même
   modèle que la liste des pistes (§ Avenant 24d4).
+
+### Avenant 25b2 (liste de l'éditeur MIDI lue par Orca, note de l'utilisateur à l'essai de 25b1)
+
+- Constat : dans l'éditeur MIDI, Orca reste muet dans la liste des
+  événements. Mêmes causes que la liste des pistes (§ Avenant 24d4) :
+  ligne d'état (une autre ListBox) réécrite à chaque frappe ; curseur
+  déplacé par `SetSelection` (Gauche / Droite, Haut / Bas en mode Notes,
+  Shift+flèches), qui ne bouge pas le curseur GTK.
+- Recette appliquée :
+  - `_navigate_to` : `select_with_cursor` (vrai curseur), drapeau
+    `_skip_listbox_announce` remis aussitôt après ;
+  - annonces de navigation (`_announce_event`, `_announce_group`,
+    `_announce_note`, `_announce_event_selected`) par `_announce_later` :
+    ligne d'état après `NAV_ANNOUNCE_MS` (250 ms) sans autre mouvement,
+    l'annonce en attente remplacée ; annulée à la fermeture ;
+  - Shift+flèches : libellé (« * ») refait, puis curseur ; aussi sur la
+    même ligne (1re frappe), pour qu'Orca relise le libellé ;
+  - la note jouée à chaque frappe et la position du player restent
+    immédiates (son, pas écran).
+- Tests ajustés : faux éditeurs de `test_midi_editor_window.py`
+  (`_announce_later` immédiat).
+- Essai de l'utilisateur (2026-12-19) : concluant. Demandes pour la
+  suite : bip aux bornes de chaque liste de l'éditeur (comme la liste des
+  pistes) ; Shift+flèches de l'éditeur au modèle de sélection de la liste
+  des pistes → avenant 25b3.

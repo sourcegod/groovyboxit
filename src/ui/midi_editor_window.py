@@ -40,6 +40,7 @@ class MidiEditorWindow(VirtualKeyboardMixin, DisplayMixin, PlaybackMixin,
         self._events               = []
         self._midi_editor          = MidiEditor()
         self._skip_listbox_announce = False   # évite que EVT_LISTBOX écrase l'annonce clavier
+        self._announce_call = None            # annonce différée de la navigation (25b2)
         self._preview_midis        = []       # notes MIDI en cours de preview (accord)
         self._preview_timer        = None     # Timer d'arrêt automatique
         self._group_entry          = False    # ←/→ vient d'atterrir sur un groupe
@@ -93,6 +94,7 @@ class MidiEditorWindow(VirtualKeyboardMixin, DisplayMixin, PlaybackMixin,
         evt.Skip()
 
     def _on_close(self, evt):
+        self._announce_cancel()                       # 25b2
         self._stop_preview()
         self._parent._midi_editor_window = None
         evt.Skip()

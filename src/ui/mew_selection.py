@@ -68,12 +68,12 @@ class SelectionMixin:
         cur = self._midi_editor._cur_idx
         nxt = self._midi_editor.first_of_next_group(self._events, cur)
         if nxt >= 0:
+            self._toggle_group_selection(nxt)         # libellés, puis curseur (25b2)
             self._navigate_to(nxt)
-            self._toggle_group_selection(nxt)
             self._play_group_at(nxt)
             group = self._midi_editor.group_indices(self._events, nxt)
             self._group_entry = len(group) > 1
-            wx.CallAfter(self._announce_group, nxt)
+            self._announce_later(self._announce_group, nxt)
         else:
             self._set_status("Dernier groupe")
 
@@ -84,12 +84,12 @@ class SelectionMixin:
         cur = self._midi_editor._cur_idx
         prv = self._midi_editor.first_of_prev_group(self._events, cur)
         if prv >= 0:
-            self._navigate_to(prv)
             self._toggle_group_selection(prv)
+            self._navigate_to(prv)
             self._play_group_at(prv)
             group = self._midi_editor.group_indices(self._events, prv)
             self._group_entry = len(group) > 1
-            wx.CallAfter(self._announce_group, prv)
+            self._announce_later(self._announce_group, prv)
         else:
             self._set_status("Premier groupe")
 
@@ -107,11 +107,10 @@ class SelectionMixin:
         else:
             pos = group.index(cur) if cur in group else 0
             target = group[pos + 1] if pos < len(group) - 1 else group[-1]
-            if target != cur:
-                self._navigate_to(target)
-        self._toggle_note_selection(target)
+        self._toggle_note_selection(target)          # libellé, puis curseur (25b2)
+        self._navigate_to(target)                    # même ligne aussi : Orca relit le libellé
         self._play_single_at(target)
-        wx.CallAfter(self._announce_note, target)
+        self._announce_later(self._announce_note, target)
 
     def _select_move_up(self):
         """Shift+↑ : note précédente dans le groupe + toggle sélection."""
@@ -127,11 +126,10 @@ class SelectionMixin:
         else:
             pos = group.index(cur) if cur in group else 0
             target = group[pos - 1] if pos > 0 else group[0]
-            if target != cur:
-                self._navigate_to(target)
-        self._toggle_note_selection(target)
+        self._toggle_note_selection(target)          # libellé, puis curseur (25b2)
+        self._navigate_to(target)                    # même ligne aussi : Orca relit le libellé
         self._play_single_at(target)
-        wx.CallAfter(self._announce_note, target)
+        self._announce_later(self._announce_note, target)
 
     def _announce_event_selected(self, idx):
         """Annonce Shift+↑/↓ en liste plate (MODE_ALL) : nom/valeur + position
@@ -164,15 +162,15 @@ class SelectionMixin:
         cur = self._midi_editor._cur_idx
         if cur not in self._selected_indices:
             self._toggle_note_selection(cur)
+            self._navigate_to(cur)                   # Orca relit la ligne (25b2)
             self._play_single_at(cur)
-            wx.CallAfter(self._announce_event_selected, cur)
+            self._announce_later(self._announce_event_selected, cur)
             return
         target = max(cur - 1, 0)
-        if target != cur:
-            self._navigate_to(target)
-        self._toggle_note_selection(target)
+        self._toggle_note_selection(target)          # libellé, puis curseur (25b2)
+        self._navigate_to(target)                    # même ligne aussi : Orca relit le libellé
         self._play_single_at(target)
-        wx.CallAfter(self._announce_event_selected, target)
+        self._announce_later(self._announce_event_selected, target)
 
     def _select_move_down_flat(self):
         """Shift+↓ en liste plate (MODE_ALL) : événement suivant + toggle
@@ -186,12 +184,12 @@ class SelectionMixin:
         cur = self._midi_editor._cur_idx
         if cur not in self._selected_indices:
             self._toggle_note_selection(cur)
+            self._navigate_to(cur)                   # Orca relit la ligne (25b2)
             self._play_single_at(cur)
-            wx.CallAfter(self._announce_event_selected, cur)
+            self._announce_later(self._announce_event_selected, cur)
             return
         target = min(cur + 1, len(self._events) - 1)
-        if target != cur:
-            self._navigate_to(target)
-        self._toggle_note_selection(target)
+        self._toggle_note_selection(target)          # libellé, puis curseur (25b2)
+        self._navigate_to(target)                    # même ligne aussi : Orca relit le libellé
         self._play_single_at(target)
-        wx.CallAfter(self._announce_event_selected, target)
+        self._announce_later(self._announce_event_selected, target)

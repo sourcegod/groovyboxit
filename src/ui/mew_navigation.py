@@ -1,8 +1,32 @@
 import wx
+from ui.gtk_listbox import select_with_cursor
+
+# Navigation dans la liste des événements (Phase 9 étape 25b2, recette de
+# l'Avenant 24d4) : Orca lit la ligne du vrai curseur GTK ; la ligne d'état
+# ne change qu'après ce délai sans autre mouvement (une ListBox voisine
+# modifiée pendant le défilement fait taire Orca)
+NAV_ANNOUNCE_MS = 250
 
 
 class NavigationMixin:
     """MidiEditorWindow — déplacement du curseur (groupes/notes)."""
+
+    def _announce_later(self, fn, *args):
+        """Annonce de navigation sur la ligne d'état après NAV_ANNOUNCE_MS
+        sans autre mouvement ; la précédente en attente est remplacée."""
+        self._announce_cancel()
+        self._announce_call = wx.CallLater(NAV_ANNOUNCE_MS, self._announce_now, fn, args)
+
+    def _announce_now(self, fn, args):
+        self._announce_call = None
+        if self:                                     # fenêtre pas détruite
+            fn(*args)
+
+    def _announce_cancel(self):
+        call = getattr(self, "_announce_call", None)
+        if call is not None:
+            call.Stop()
+            self._announce_call = None
 
     def _on_listbox_select(self, evt):
         idx = self._event_lb.GetSelection()
@@ -19,7 +43,7 @@ class NavigationMixin:
             # échéant (silencieux sur CC/Bend, voir _play_event).
             self._parent._player._go_to_offset(float(self._events[idx]["offset"]))
             self._play_single_at(idx)
-        self._announce_event(idx)
+        self._announce_later(self._announce_event, idx)
 
     def _navigate_to(self, idx):
         """Déplace la sélection sans déclencher l'annonce EVT_LISTBOX.
@@ -30,7 +54,8 @@ class NavigationMixin:
         idx = max(0, min(idx, len(self._events) - 1))
         self._midi_editor._cur_idx = idx
         self._skip_listbox_announce = True
-        self._event_lb.SetSelection(idx)
+        select_with_cursor(self._event_lb, idx)       # vrai curseur : Orca lit la ligne (25b2)
+        self._skip_listbox_announce = False           # EVT_LISTBOX éventuel déjà passé
         self._parent._player._go_to_offset(float(self._events[idx]["offset"]))
 
     def _move_right(self):
@@ -44,7 +69,7 @@ class NavigationMixin:
             self._play_group_at(nxt)
             group = self._midi_editor.group_indices(self._events, nxt)
             self._group_entry = len(group) > 1
-            wx.CallAfter(self._announce_group, nxt)
+            self._announce_later(self._announce_group, nxt)
         else:
             self._set_status("Dernier groupe")
 
@@ -59,7 +84,7 @@ class NavigationMixin:
             self._play_group_at(prv)
             group = self._midi_editor.group_indices(self._events, prv)
             self._group_entry = len(group) > 1
-            wx.CallAfter(self._announce_group, prv)
+            self._announce_later(self._announce_group, prv)
         else:
             self._set_status("Premier groupe")
 
@@ -82,7 +107,7 @@ class NavigationMixin:
             else:
                 target = group[-1]
         self._play_single_at(target)
-        wx.CallAfter(self._announce_note, target)
+        self._announce_later(self._announce_note, target)
 
     def _move_up_in_group(self):
         """↑ : note précédente dans l'accord courant ; joue et annonce toujours."""
@@ -103,4 +128,4 @@ class NavigationMixin:
             else:
                 target = group[0]
         self._play_single_at(target)
-        wx.CallAfter(self._announce_note, target)
+        self._announce_later(self._announce_note, target)

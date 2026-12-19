@@ -486,6 +486,9 @@ class _FakeFlatSelectWindow:
     _toggle_note_selection = mew.MidiEditorWindow._toggle_note_selection
     _navigate_to           = mew.MidiEditorWindow._navigate_to
 
+    def _announce_later(self, fn, *args):        # annonce différée (25b2) : immédiate ici
+        fn(*args)
+
     def __init__(self, n_events, cur_idx=0, selected=()):
         self._events                 = [{"offset": i} for i in range(n_events)]
         self._midi_editor            = _FakeFlatMidiEditor(cur_idx)
@@ -782,6 +785,9 @@ class _FakeSelectWindow:
 
     def _announce_event(self, idx):
         self.announce_calls.append(idx)
+
+    def _announce_later(self, fn, *args):        # annonce différée (25b2) : immédiate ici
+        fn(*args)
 
 
 def test_on_listbox_select_mode_all_syncs_playhead_and_plays_note():
