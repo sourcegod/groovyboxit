@@ -48,7 +48,7 @@ class TrackEditor:
         self._event_clipboard = None        # _EventClipboard (niveau note) ou None
         self._lim_left        = None        # limiteur gauche (step 0-based, ou None)
         self._lim_right       = None        # limiteur droit  (step 0-based, ou None)
-        self._anchor          = None        # Shift+Haut/Bas : [départ, sélection d'avant, sens, curseur, sélection] (24d2)
+        self._anchor          = None        # Shift+Haut/Bas : [sens, retrait, curseur, sélection] (25b4)
 
     # ------------------------------------------------------------------
     # Sélection de pistes
@@ -74,42 +74,30 @@ class TrackEditor:
             self._sel_tracks.add(track_idx)
 
     def extend(self, cur_track, direction, num_tracks):
-        """Shift+Haut / Shift+Bas (direction -1 / +1), comme le navigateur de
-        medias (Phase 9 étape 24d2, avenant de l'essai de 24d1 ; modèle de
-        23d1). La première frappe sélectionne la piste du curseur sans bouger
-        et retient le sens ; dans ce sens, le curseur avance et la piste
-        atteinte est sélectionnée ; dans l'autre, la piste du curseur est
-        désélectionnée et le curseur recule, jusqu'à la piste de départ, dont
-        la désélection termine la plage. La sélection d'avant la plage est
-        gardée. La plage est oubliée si le curseur ou la sélection ont changé
-        entre-temps (autre touche). Rend (piste du curseur, ok) ; ok faux :
-        bout de la liste (bip)."""
+        """Shift+Haut / Shift+Bas (direction -1 / +1), modèle de l'éditeur
+        MIDI (Phase 9 étape 25b4, § Avenant 25b3). La première frappe, ou un
+        changement de sens, agit sur la piste du curseur sans bouger : la
+        sélectionne, ou la désélectionne si elle l'était, et retient ce
+        choix ; dans le même sens, le curseur avance et applique le même
+        choix à la piste atteinte. La suite est oubliée si le curseur ou la
+        sélection ont changé entre-temps (autre touche). Rend (piste du
+        curseur, ok) ; ok faux : bout de la liste (bip)."""
         a = self._anchor
-        if a is not None and (a[3] != cur_track or a[4] != self._sel_tracks):
+        if a is not None and (a[2] != cur_track or a[3] != self._sel_tracks):
             a = self._anchor = None
-        if a is None:
-            base = set(self._sel_tracks)
-            self._anchor = [cur_track, base, direction, cur_track, None]
-            return self._set_range(cur_track, cur_track), True
-        start, base, sense = a[0], a[1], a[2]
-        if direction == sense:
-            new = cur_track + direction
-            if not 0 <= new < num_tracks:
+        if a is None or a[0] != direction:
+            self._anchor = [direction, cur_track in self._sel_tracks, cur_track, None]
+            target = cur_track
+        else:
+            target = cur_track + direction
+            if not 0 <= target < num_tracks:
                 return cur_track, False
-            return self._set_range(start, new), True
-        if cur_track == start:                  # retour sur la piste de départ
-            self._anchor = None
-            self._sel_tracks = set(base)
-            return cur_track, True
-        return self._set_range(start, cur_track + direction), True
-
-    def _set_range(self, start, end):
-        """Sélection = celle d'avant la plage + les pistes start..end ;
-        curseur sur end (retourné) ; plage retenue avec son état."""
-        lo, hi = min(start, end), max(start, end)
-        self._sel_tracks = set(self._anchor[1]) | set(range(lo, hi + 1))
-        self._anchor[3], self._anchor[4] = end, set(self._sel_tracks)
-        return end
+        if self._anchor[1]:
+            self._sel_tracks.discard(target)
+        else:
+            self._sel_tracks.add(target)
+        self._anchor[2], self._anchor[3] = target, set(self._sel_tracks)
+        return target, True
 
     def reset_anchor(self):
         """Plage de Shift+Haut / Shift+Bas oubliée (autre déplacement)."""

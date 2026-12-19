@@ -142,9 +142,9 @@ class NavigationHandler:
                 cur = win._player._cur_track
                 n   = getattr(win._router, "num_tracks", win._track_list.GetCount())  # sans la Master
                 te  = win._track_editor
-                # comme le navigateur de medias (Phase 9 étape 24d2) : la
-                # 1re frappe sélectionne la piste du curseur sans bouger, le
-                # retour désélectionne jusqu'à la piste de départ comprise
+                # modèle de l'éditeur MIDI (Phase 9 étape 25b4) : la 1re
+                # frappe, ou un changement de sens, agit sur la piste du
+                # curseur sans bouger ; dans le même sens, le curseur avance
                 new_track, ok = te.extend(cur, -1 if key == wx.WXK_UP else 1, n)
                 if not ok:
                     wx.Bell()

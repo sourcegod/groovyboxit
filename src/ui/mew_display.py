@@ -212,7 +212,7 @@ class DisplayMixin:
 
     def _event_label_notes(self, e, selected=False):
         """Format historique du mode Notes (Ctrl+1) — inchangé."""
-        mark = "[*] " if selected else "    "
+        mark = "* " if selected else "  "   # comme les pistes et le navigateur (25b4)
         if e["type"] == "note":
             name = self._event_note_name(e)
             bbt  = self._bbt_str(e["bar"], e["step"])
@@ -239,7 +239,7 @@ class DisplayMixin:
         type "mod" séparé depuis l'étape 5f : il s'affiche comme un CC
         générique (branche "cc" ci-dessous, describe_cc(1) → "Modulation
         Wheel")."""
-        mark = "[*] " if selected else "    "
+        mark = "* " if selected else "  "   # comme les pistes et le navigateur (25b4)
         bbt  = self._bbt_str(e["bar"], e["step"])
         if e["type"] == "note":
             name   = self._event_note_name(e)

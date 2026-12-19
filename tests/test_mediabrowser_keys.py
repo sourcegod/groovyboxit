@@ -197,7 +197,7 @@ def test_first_shift_down_selects_the_current_line_without_moving(make):
     assert not _down(dlg)
     assert _cur(dlg) == "a.wav" and _sel(dlg) == ["a.wav"]
     assert dlg._list.GetString(_row(dlg, "a.wav")) == "* a.wav"
-    assert dlg.beeps == ["select"]
+    assert dlg.beeps == []                        # sans bip (25b4)
 
 
 def test_shift_down_extends_then_shift_up_shrinks_to_nothing(make):
@@ -207,28 +207,29 @@ def test_shift_down_extends_then_shift_up_shrinks_to_nothing(make):
     _down(dlg)
     _down(dlg)
     assert _sel(dlg) == ["Drums", "1 kick.wav", "a.wav"] and _cur(dlg) == "a.wav"
-    assert dlg.beeps == ["select"] * 3
+    assert dlg.beeps == []
+    _up(dlg)                                                 # sens changé : a.wav retirée sur place (25b4)
+    assert _sel(dlg) == ["Drums", "1 kick.wav"] and _cur(dlg) == "a.wav"
     _up(dlg)
-    assert _sel(dlg) == ["Drums", "1 kick.wav"] and _cur(dlg) == "1 kick.wav"
-    _up(dlg)
-    assert _sel(dlg) == ["Drums"] and _cur(dlg) == "Drums"
-    assert dlg.extend_selection(-1)                          # ligne de départ désélectionnée
-    assert _sel(dlg) == [] and _cur(dlg) == "Drums" and dlg._anchor is None
+    assert _sel(dlg) == ["Drums"] and _cur(dlg) == "1 kick.wav"
+    assert dlg.extend_selection(-1)                          # Drums atteinte et retirée
+    assert _sel(dlg) == [] and _cur(dlg) == "Drums"
     assert dlg._list.GetString(0) == "  Drums/"
-    assert dlg.beeps == ["select"] * 3                       # pas de bip en retirant
+    assert dlg.beeps == []                                   # ni en retirant
 
 
-def test_new_range_after_the_end_in_either_sense(make):
+def test_each_change_of_sense_acts_on_the_cursor_line(make):
     dlg = make()
     _at(dlg, "b.wav")
+    _down(dlg)                                               # b sélectionnée, sans bouger
+    _up(dlg)                                                 # sens changé : b retirée, sans bouger
+    assert _sel(dlg) == [] and _cur(dlg) == "b.wav"
+    _up(dlg)                                                 # même sens : a atteinte, retrait
+    assert _sel(dlg) == [] and _cur(dlg) == "a.wav"
+    _down(dlg)                                               # sens changé : a sélectionnée
+    assert _sel(dlg) == ["a.wav"] and _cur(dlg) == "a.wav"
     _down(dlg)
-    _up(dlg)                                                 # fin de la plage
-    _up(dlg)                                                 # nouvelle plage, vers le haut
-    assert _sel(dlg) == ["b.wav"] and _cur(dlg) == "b.wav"
-    _up(dlg)
-    assert _sel(dlg) == ["a.wav", "b.wav"] and _cur(dlg) == "a.wav"
-    _down(dlg)
-    assert _sel(dlg) == ["b.wav"] and _cur(dlg) == "b.wav"
+    assert _sel(dlg) == ["a.wav", "b.wav"] and _cur(dlg) == "b.wav"
 
 
 def test_starting_upward_from_the_middle(make):
@@ -244,25 +245,26 @@ def test_starting_upward_from_the_middle(make):
 
 def test_selection_before_the_range_is_kept(make):
     dlg = make()
-    dlg.toggle(_row(dlg, "e.wav"))
-    dlg.toggle(_row(dlg, "a.wav"))
+    for name in ("e.wav", "a.wav", "b.wav"):
+        dlg.toggle(_row(dlg, name))
     _at(dlg, "a.wav")
-    _down(dlg)                                               # a.wav déjà sélectionnée
+    _down(dlg)                                               # a.wav déjà sélectionnée : retirée
+    assert _sel(dlg) == ["b.wav", "e.wav"] and _cur(dlg) == "a.wav"
     _down(dlg)
-    assert _sel(dlg) == ["a.wav", "b.wav", "e.wav"]
-    _up(dlg)
-    _up(dlg)                                                 # fin : a.wav reste (d'avant)
-    assert _sel(dlg) == ["a.wav", "e.wav"] and dlg._anchor is None
+    assert _sel(dlg) == ["e.wav"] and _cur(dlg) == "b.wav"   # e.wav (d'avant) gardée
+    _up(dlg)                                                 # sens changé : b rendue
+    assert _sel(dlg) == ["b.wav", "e.wav"] and _cur(dlg) == "b.wav"
 
 
-def test_ending_range_returns_false_if_nothing_changed(make):
+def test_removing_a_line_does_not_beep(make):
     dlg = make()
     dlg.toggle(_row(dlg, "a.wav"))
     _at(dlg, "a.wav")
     dlg.beeps.clear()
-    assert dlg.extend_selection(+1)                          # déjà sélectionnée : rien ajouté
-    assert dlg.beeps == []
-    assert dlg.extend_selection(-1) is False and _sel(dlg) == ["a.wav"]
+    assert dlg.extend_selection(+1)                          # déjà sélectionnée : retirée
+    assert dlg.beeps == [] and _sel(dlg) == []
+    assert dlg.extend_selection(-1)                          # sens changé : rendue
+    assert dlg.beeps == [] and _sel(dlg) == ["a.wav"]
 
 
 def test_bounds_beep(make):
@@ -275,7 +277,7 @@ def test_bounds_beep(make):
     _at(dlg, "Drums")
     dlg._anchor = None
     _up(dlg)
-    assert dlg.extend_selection(-1) is False and dlg.beeps == ["bell", "select", "bell"]
+    assert dlg.extend_selection(-1) is False and dlg.beeps == ["bell", "bell"]
 
 
 def test_status_line_beeps(make, tmp_path):
@@ -338,6 +340,8 @@ def test_autoplay_when_the_cursor_moves_only(make):
     assert dlg._autoplay_call is not None and dlg._autoplay_call.IsRunning()
     dlg._autoplay_call.Stop()
     dlg._autoplay_call = None
+    _up(dlg)                                                 # sens changé : sans bouger
+    assert dlg._autoplay_call is None
     _up(dlg)
     assert dlg._autoplay_call is not None
 

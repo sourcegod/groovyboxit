@@ -23484,3 +23484,31 @@ position ou comme durée ; « Delete Time » (une suite de l'étape 24).
   nouvelles méthodes ; départ déjà sélectionné ; scénario de
   l'utilisateur, changement de sens).
 - Aide F1 de l'éditeur.
+
+### Avenant 25b4 (même modèle de Shift+flèches dans la liste des pistes et le navigateur des medias, demande de l'utilisateur à l'essai de 25b3)
+
+- L'utilisateur veut le modèle de l'Avenant 25b3 « dans la liste des
+  événements ou tout autre liste ». Les deux autres listes à Shift+flèches
+  gardaient le modèle à ancre (24d2, 23d1) : repasser sur une ligne
+  sélectionnée ne la désélectionnait pas.
+- `TrackEditor.extend` : ancre [sens, retrait, curseur, sélection] ; 1re
+  frappe ou sens changé : piste du curseur, sans bouger, retirée si elle
+  était sélectionnée, sinon ajoutée ; même sens : le curseur avance et
+  applique le même choix ; oubliée si le curseur ou la sélection ont
+  changé, et sur une flèche sans Shift (`reset_anchor`, inchangé) ;
+  `_set_range` supprimée. Touches de la fenêtre inchangées (libellés puis
+  `select_with_cursor`, la piste suit après le défilement, ligne d'état).
+- `MediaBrowserDialog.extend_selection` : ancre (sens, retrait), même
+  modèle ; toute autre touche l'oublie (W4, inchangé) ; Lecture
+  automatique quand le curseur bouge ; `_set_range` supprimée.
+- Demandes de l'utilisateur à l'essai, pour des listes homogènes : plus de
+  `select_beep` sur Shift+Haut / Bas dans le navigateur (gardé pour
+  Shift+Espace, Ctrl+A et la sélection par motif) ; marque de sélection
+  de l'éditeur MIDI « * » au lieu de « [*] », dans les deux modes, comme
+  les pistes et le navigateur (`_event_label_notes`, `_event_label_all` ;
+  lignes non sélectionnées précédées de deux espaces au lieu de quatre).
+- Tests ajustés au nouveau modèle : `test_insert_time_window.py`
+  (`extend`, touches de la fenêtre), `test_track_list_nav.py` (vrai
+  curseur GTK), `test_mediabrowser_keys.py` (suite, sélection d'avant,
+  bips, Lecture automatique), `test_midi_editor_window.py` (libellés).
+- Aide F1 (navigateur des medias, liste des pistes).

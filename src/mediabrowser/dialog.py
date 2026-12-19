@@ -15,11 +15,11 @@
     - Shift+Espace : sélectionne / désélectionne la ligne du curseur,
       dossier ou fichier, comme un navigateur de fichiers (select_beep à
       l'ajout, comme la sélection des pistes de GroovyboxIt) ;
-    - Shift+Haut / Shift+Bas (23d1, § 23a1 W4) : lignes qui se suivent ;
-      la première sélectionne la ligne du curseur (sans bouger), les
-      suivantes avancent en sélectionnant, revenir en arrière désélectionne
-      (jusqu'à la ligne de départ comprise) ; une autre touche ou un
-      changement de dossier recommence ;
+    - Shift+Haut / Shift+Bas (23d1, modèle de GroovyboxIt 25b4) : la
+      première frappe, ou un changement de sens, agit sur la ligne du
+      curseur sans bouger (la sélectionne, ou la désélectionne si elle
+      l'était) ; les suivantes avancent et font de même ; une autre touche
+      ou un changement de dossier recommence ;
     - lettre (Shift ou non) ou Shift+chiffre (23d1, W3) : ligne suivante
       dont le nom commence par ce qui est tapé, sans casse ; lettres à
       moins d'une seconde : le début s'allonge ; même lettre répétée :
@@ -185,7 +185,7 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
         self._file_commands = bool(file_commands)
         self._clipboard = clipboard or fileops.CLIPBOARD
         self._note = None                     # résultat d'une opération de fichiers (22h1)
-        self._anchor = None                   # Shift+Haut/Bas : (ligne, sélection d'avant, sens) — 23d1
+        self._anchor = None                   # Shift+Haut/Bas : (sens, retrait) — 25b4
         self._search = ""                     # Shift+lettre : début tapé (23d1)
         self._search_time = 0.0
         self._ui = file_ui or FileDialogsUI(self)
@@ -703,52 +703,36 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
         return True
 
     def extend_selection(self, direction):
-        """Shift+Haut / Shift+Bas (direction -1 / +1 ; § 23a1 W4, essai de
-        23d1). La première sélectionne la ligne du curseur sans bouger (Orca
-        la relit avec son « * ») et retient le sens ; dans ce sens, le
-        curseur avance et la ligne atteinte est sélectionnée ; dans l'autre,
-        la ligne du curseur est désélectionnée et le curseur recule, jusqu'à
-        la ligne de départ, dont la désélection termine la plage. La
-        sélection d'avant la plage est gardée. Bip au bout de la liste ou
-        sur la ligne d'état ; select_beep à chaque ligne ajoutée. Rend vrai
-        si quelque chose a changé."""
+        """Shift+Haut / Shift+Bas (direction -1 / +1), modèle de l'éditeur
+        MIDI (Phase 9 étape 25b4, § Avenant 25b3 ; avant : § 23a1 W4). La
+        première frappe, ou un changement de sens, agit sur la ligne du
+        curseur sans bouger (Orca la relit avec ou sans son « * ») : la
+        sélectionne, ou la désélectionne si elle l'était, et retient ce
+        choix ; dans le même sens, le curseur avance et applique le même
+        choix à la ligne atteinte. Toute autre touche oublie la suite. Bip
+        au bout de la liste ou sur la ligne d'état ; pas de select_beep
+        (demande de l'utilisateur, 25b4). Rend vrai si la frappe a été prise."""
         cur = self._list.GetSelection()
         if not self._entries or not 0 <= cur < len(self._entries):
             self._bell()
             return False
-        if self._anchor is None:
-            self._anchor = (cur, set(self._selected), direction)
-            return self._set_range(cur, cur, cur)
-        start, base, sense = self._anchor
-        if direction == sense:
-            new = cur + direction
-            if not 0 <= new < len(self._entries):
+        if self._anchor is None or self._anchor[0] != direction:
+            self._anchor = (direction, self._entries[cur].path in self._selected)
+            target = cur
+        else:
+            target = cur + direction
+            if not 0 <= target < len(self._entries):
                 self._bell()
                 return False
-            return self._set_range(start, new, new)
-        if cur == start:                       # retour sur la ligne de départ
-            self._anchor = None
-            before = self._selected
-            self._selected = set(base)
-            changed = before != self._selected
-            self._list.SetString(cur, self.line(self._entries[cur]))
-            select_with_cursor(self._list, cur)
-            return changed
-        return self._set_range(start, cur + direction, cur + direction)
-
-    def _set_range(self, start, end, cursor):
-        """Sélection = celle d'avant la plage + les lignes start..end ;
-        curseur sur cursor (Lecture automatique s'il a bougé)."""
-        base = self._anchor[1]
-        lo, hi = min(start, end), max(start, end)
+        path = self._entries[target].path
         before = self._selected
-        self._selected = base | {e.path for e in self._entries[lo:hi + 1]}
-        if self._selected - before:
-            self._select_beep()
-        moved = cursor != self._list.GetSelection()
+        if self._anchor[1]:
+            self._selected = before - {path}
+        else:                                  # sans bip (25b4) : Shift+Espace le garde
+            self._selected = before | {path}
         self._relabel()
-        select_with_cursor(self._list, cursor)
-        if moved:
+        select_with_cursor(self._list, target)
+        if target != cur:
             self._cursor_moved()
         return True
 

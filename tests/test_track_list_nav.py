@@ -322,9 +322,12 @@ def test_shift_moves_the_real_gtk_cursor(nav, monkeypatch):
         _key(win, monkeypatch, wx.WXK_DOWN, shift=True)
     assert cursor_row(win._track_list) == 4 and win._track_list.GetSelection() == 4
     assert win._track_list.GetString(4).startswith("* ")
+    _key(win, monkeypatch, wx.WXK_UP, shift=True)       # sens changé : sur place (25b4)
+    assert cursor_row(win._track_list) == 4
+    assert not win._track_list.GetString(4).startswith("* ")
     _key(win, monkeypatch, wx.WXK_UP, shift=True)
     assert cursor_row(win._track_list) == 3
-    assert not win._track_list.GetString(4).startswith("* ")
+    assert not win._track_list.GetString(3).startswith("* ")
 
 
 def test_shift_bell_keeps_cursor(nav, monkeypatch):

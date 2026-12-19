@@ -319,9 +319,11 @@ Alt+X            Ouvrir l'explorateur (Projects, Preset, Kit, Patch, Sound, Banq
                  piste, tous à la position ; décochée, bout à bout sur une
                  même piste (une chaîne par type)
   Alt+O          Bouton Ok : comme Entrée
-  Shift+Bas/Haut Étendre la sélection : la 1re frappe sélectionne la ligne
-                 du curseur sans bouger ; en revenant, les lignes se
-                 désélectionnent jusqu'à celle de départ comprise
+  Shift+Bas/Haut Sélection : la 1re frappe, ou un changement de sens, agit
+                 sur la ligne du curseur sans bouger (la sélectionne, ou la
+                 désélectionne si elle l'était) ; dans le même sens, le
+                 curseur avance et fait de même sur chaque ligne atteinte
+                 (sans bip ; Shift+Espace garde le sien)
   Lettre, chiffre  Recherche dans la liste : ligne suivante qui commence par
                  ce caractère (sans casse) ; frappé vite (moins d'une
                  seconde), allonge le début cherché ; rien : bip
@@ -607,10 +609,11 @@ Mixer > Effets Pré-Fader
   Ctrl+Shift+A     Désélectionner tout + réinitialiser les limiteurs
   Shift+Espace     Ajouter / retirer la piste courante de la sélection (bip à l'ajout)
                    Permet la sélection non-adjacente (ex. pistes 1, 3, 7)
-  Shift+↑ / Shift+↓  Étendre la sélection (pistes adjacentes) : la 1re frappe
-                   sélectionne la piste du curseur sans bouger ; en revenant,
-                   les pistes se désélectionnent jusqu'à celle de départ
-                   comprise ; la sélection d'avant est gardée
+  Shift+↑ / Shift+↓  Sélection : la 1re frappe, ou un changement de sens, agit
+                   sur la piste du curseur sans bouger (la sélectionne, ou la
+                   désélectionne si elle l'était) ; dans le même sens, le
+                   curseur avance et fait de même sur chaque piste atteinte ;
+                   la sélection d'avant est gardée
   ↑ / ↓           Naviguer entre les pistes (la sélection multi-pistes est préservée)
 
   -- Limiteurs temporels (in/out points) --

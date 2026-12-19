@@ -575,8 +575,9 @@ def test_extend_forward_then_back_to_nothing():
     for d in (1, 1, -1, -1, -1):
         cur, ok = te.extend(cur, d, 8)
         steps.append((cur, ok, sorted(te._sel_tracks)))
-    assert steps == [(2, True, [2]), (3, True, [2, 3]), (2, True, [2]), (2, True, []),
-                     (2, True, [2])]                    # nouvelle plage, vers le haut
+    # sens changé : la piste du curseur, sans bouger (modèle de 25b4)
+    assert steps == [(2, True, [2]), (3, True, [2, 3]), (3, True, [2]), (2, True, []),
+                     (1, True, [])]
 
 
 def test_extend_upwards_then_back():
@@ -585,8 +586,10 @@ def test_extend_upwards_then_back():
     for d in (-1, -1, -1):
         cur, _ok = te.extend(cur, d, 8)
     assert cur == 3 and te._sel_tracks == {3, 4, 5}
+    cur, _ok = te.extend(cur, 1, 8)                    # sens changé : 3 retirée sur place
+    assert cur == 3 and te._sel_tracks == {4, 5}
     cur, _ok = te.extend(cur, 1, 8)
-    assert cur == 4 and te._sel_tracks == {4, 5}
+    assert cur == 4 and te._sel_tracks == {5}
 
 
 def test_extend_keeps_the_selection_made_before():
@@ -600,14 +603,17 @@ def test_extend_keeps_the_selection_made_before():
     assert cur == 2 and te._sel_tracks == {0, 6}
 
 
-def test_extend_start_already_selected_kept_after_back():
+def test_extend_start_already_selected_removes():
     te = TrackEditor()
-    te._sel_tracks = {2}
-    cur, _ = te.extend(2, 1, 8)
+    te._sel_tracks = {2, 3, 6}
+    cur, _ = te.extend(2, 1, 8)                         # déjà sélectionnée : retirée
+    assert cur == 2 and te._sel_tracks == {3, 6}
     cur, _ = te.extend(cur, 1, 8)
+    assert cur == 3 and te._sel_tracks == {6}           # 6 (d'avant) gardée
+    cur, _ = te.extend(cur, -1, 8)                      # sens changé : 3 rendue
+    assert cur == 3 and te._sel_tracks == {3, 6}
     cur, _ = te.extend(cur, -1, 8)
-    cur, _ = te.extend(cur, -1, 8)
-    assert te._sel_tracks == {2}                        # sélection d'avant
+    assert cur == 2 and te._sel_tracks == {2, 3, 6}
 
 
 @pytest.mark.parametrize("cur, d", [(0, -1), (7, 1)])
@@ -630,9 +636,10 @@ def test_extend_forgotten_when_selection_changed():
     te.extend(2, 1, 8)
     te.extend(2, 1, 8)
     te.toggle_track(6)                                  # Ctrl+Entrée
-    assert te.extend(3, -1, 8) == (3, True)             # nouvelle plage depuis 3
-    assert te._sel_tracks == {2, 3, 6}
+    assert te.extend(3, -1, 8) == (3, True)             # nouvelle suite depuis 3 (retrait)
+    assert te._sel_tracks == {2, 6}
     assert te.extend(3, -1, 8) == (2, True)
+    assert te._sel_tracks == {6}
 
 
 def test_reset_anchor():
@@ -668,9 +675,11 @@ def test_keys_shift_down_then_up(tracks, monkeypatch):
     _key(win, monkeypatch, wx.WXK_DOWN, shift=True)
     assert win._player._cur_track == 3 and win._track_list.GetSelection() == 3
     assert win.statuses[-1] == "Sélection: Pistes 3, 4"
+    _key(win, monkeypatch, wx.WXK_UP, shift=True)      # sens changé : 4 retirée sur place
+    assert win._player._cur_track == 3 and te._sel_tracks == {2}
+    assert win.statuses[-1] == "Sélection: Piste 3"
     _key(win, monkeypatch, wx.WXK_UP, shift=True)
-    assert win._player._cur_track == 2 and te._sel_tracks == {2}
-    _key(win, monkeypatch, wx.WXK_UP, shift=True)
+    assert win._player._cur_track == 2
     assert te._sel_tracks == set() and win.statuses[-1] == "Sélection vide"
     assert not win._track_list.GetString(2).startswith("* ") and win.bells == []
 
@@ -683,10 +692,10 @@ def test_keys_plain_arrow_forgets_the_range(tracks, monkeypatch):
     assert te._anchor is None
     win._go_to_track(2)
     win._track_list.SetSelection(2)
-    _key(win, monkeypatch, wx.WXK_UP, shift=True)       # nouvelle plage depuis 2
-    assert te._sel_tracks == {2, 3}
+    _key(win, monkeypatch, wx.WXK_UP, shift=True)       # nouvelle suite depuis 2 (retrait)
+    assert te._sel_tracks == {3}
     _key(win, monkeypatch, wx.WXK_UP, shift=True)
-    assert win._player._cur_track == 1 and te._sel_tracks == {1, 2, 3}
+    assert win._player._cur_track == 1 and te._sel_tracks == {3}
 
 
 def test_keys_bell_at_top(win, monkeypatch):
