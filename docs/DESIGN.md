@@ -23537,3 +23537,58 @@ position ou comme durée ; « Delete Time » (une suite de l'étape 24).
   navigateur) ; toutes tuées, 3 après ajout de tests (curseur déplacé
   entre deux Shift+flèches, annonce d'un CC par Shift+Espace,
   NAV_ANNOUNCE_MS à 250).
+
+### Clôture de l'étape 25 (25d1)
+
+**Bilan** (2026-12-19, 7348 + 275 + 28 tests verts) : E1 — élément du
+menu Insertion actif dans l'éditeur MIDI ; E2 — piste de l'éditeur seule ;
+E3 — même dialogue, posé sur l'éditeur ; E4 — refus (enregistrement,
+piste gelée) sans la ligne Master ; E5 — annonces sur la ligne d'état de
+l'éditeur, liste rafraîchie ; E6 — `parent=` / `status=` / `tracks=` ;
+E7 — aide F1, SPECS, test_menu_bar ; E8 — portée exclue respectée.
+Avenants : 25b2 — liste de l'éditeur lue par Orca (recette de 24d4) ;
+25b3 — bips aux bornes, Shift+flèches au modèle de l'utilisateur,
+Shift+Espace, Ctrl+1 / Ctrl+2 qui effacent la sélection et ses
+limiteurs ; 25b4 — même modèle dans la liste des pistes et le navigateur,
+marque « * », pas de bip de sélection sur Shift+flèches.
+
+Écarts au plan : l'étape prévue (insertion depuis l'éditeur) est passée à
+l'essai sans retouche ; trois avenants d'accessibilité demandés aux
+essais l'ont élargie aux trois listes de l'appli ; le modèle à ancre des
+étapes 23 et 24 (plage départ..curseur) est remplacé partout ; une
+régression ancienne (sélection → limiteurs → liste bornée) rendue
+visible par les sélections plus faciles, corrigée dans 25b3.
+
+**Commits** : 25a1 (plan), 25b1 (implémentation), 25b2 (avenant : liste
+lue par Orca), 25b3 (avenant : bips, sélection, Shift+Espace, Ctrl+1 /
+Ctrl+2), 25b4 (avenant : trois listes homogènes), 25c1 (tests), 25d1
+(clôture).
+
+**Leçons** :
+- La recette des listes GTK (§ Avenant 24d4) se transpose telle quelle :
+  vrai curseur tout de suite, ligne d'état différée ; écrite une fois,
+  elle a servi du premier coup.
+- Le modèle de sélection vient de l'utilisateur, à l'oreille : celui à
+  ancre (Windows) ne permet pas de défaire en repassant ; « la 1re frappe
+  ou un changement de sens agit sur la ligne du curseur » se lit et se
+  défait ligne par ligne. Relâcher Shift ne doit rien casser.
+- Une même règle dans toutes les listes (marque, bips, sélection) vaut
+  mieux qu'un réglage fin par liste : l'utilisateur la retrouve partout.
+- Un lien implicite (sélection → limiteurs → liste bornée) se voit dès
+  qu'une fonction le rend facile à atteindre : chercher les effets de
+  bord d'un état partagé au changement de vue.
+- Une constante comparée à elle-même dans un test ne tue aucune
+  mutation : écrire sa valeur.
+
+**Essais de l'utilisateur** : 25b1, 25b2, 25b3 (trois essais), 25b4 (deux
+essais) : concluants.
+
+**Suites** :
+- garder la sélection d'un mode à l'autre de l'éditeur (Ctrl+1 / Ctrl+2),
+  sans borner la liste par des limiteurs nés de la sélection ;
+- même recette et même sélection pour les autres listes (pads, patterns,
+  slots, songs) si l'utilisateur y entend le même silence ;
+- reportées de l'étape 24 : supprimer du temps (« Delete Time »), cadence
+  des frames réglable, suites des étapes 22 et 23.
+
+Tag : `Phase_9_Etape_25_Mesures_Editeur_Listes_Complet`.

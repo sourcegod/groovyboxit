@@ -17,6 +17,44 @@ Rubriques :
 
 # Phase 9 — Interface
 
+## Phase 9 étape 25 — Insérer des mesures vides dans l'éditeur MIDI, listes homogènes
+
+2026-12-19 · tag `Phase_9_Etape_25_Mesures_Editeur_Listes_Complet`
+
+### Ajouté
+- Insertion > « Insérer des mesures vides… » aussi dans l'éditeur MIDI :
+  sur la piste de l'éditeur seule, dialogue posé sur l'éditeur, annonces
+  sur sa ligne d'état.
+- Éditeur MIDI : Shift+Espace ajoute ou retire la ligne du curseur de la
+  sélection (lignes non adjacentes).
+
+### Modifié
+- Liste de l'éditeur MIDI lue par Orca à chaque frappe, comme la liste
+  des pistes : la ligne d'état suit un quart de seconde après l'arrêt.
+- Bip aux bornes dans l'éditeur MIDI : Haut / Bas en mode Tous les
+  événements et dans le clavier virtuel, premier et dernier groupe, bout
+  de l'accord (la note n'est plus rejouée), Shift+flèches au bout.
+- Même sélection Shift+flèches dans l'éditeur MIDI, la liste des pistes
+  et le navigateur des medias : la 1re frappe, ou un changement de sens,
+  agit sur la ligne du curseur sans bouger (la sélectionne, ou la
+  désélectionne si elle l'était) ; dans le même sens, le curseur avance
+  et fait de même. Éditeur : groupes (Shift+Gauche / Droite), notes de
+  l'accord, événements.
+- Marque de sélection « * » partout (au lieu de « [*] » dans l'éditeur) ;
+  plus de bip de sélection sur Shift+Haut / Bas dans le navigateur
+  (Shift+Espace garde le sien).
+
+### Corrigé
+- Éditeur MIDI : après une sélection, Ctrl+1 / Ctrl+2 ne montraient plus
+  que les événements sélectionnés ; la sélection et ses limiteurs sont
+  maintenant effacés au changement de mode.
+
+### Technique
+- `_insert_time_dialog(parent=, status=, tracks=)` ; annonce différée de
+  l'éditeur (`_announce_later`, `NAV_ANNOUNCE_MS`) ; `_extend_selection`,
+  `TrackEditor.extend` et `extend_selection` du navigateur au même
+  modèle ; `_switch_view_mode` ; tests `test_midi_editor_lists.py`.
+
 ## Phase 9 étape 24 — Insérer des mesures vides
 
 2026-12-19 · tag `Phase_9_Etape_24_Inserer_Mesures_Vides_Complet`
