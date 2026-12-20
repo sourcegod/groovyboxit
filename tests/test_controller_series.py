@@ -360,13 +360,88 @@ def _full_pattern():
     return p
 
 
-def test_replaced_counts_same_cc_channel_range():
+def test_replaced_counts_same_cc_range_any_channel():
+    """CC 7 : le canal de l'événement ne compte pas (il sonne sur celui de
+    la piste, avenant 26f2) — le CC 7 du canal 4 est remplacé aussi."""
     p = _full_pattern()
-    assert _plan(p, start=2, end=10, tracks=(0,)).replaced == 3
-    assert _plan(p, start=2, end=10, tracks=(0, 1)).replaced == 4
-    assert _plan(p, start=2, end=10, tracks=(0,), channel=3).replaced == 1
+    assert _plan(p, start=2, end=10, tracks=(0,)).replaced == 4
+    assert _plan(p, start=2, end=10, tracks=(0, 1)).replaced == 5
+    assert _plan(p, start=2, end=10, tracks=(0,), channel=3).replaced == 4
+    assert _plan(p, start=2, end=10, tracks=(0,), channel=None).replaced == 4
     assert _plan(p, start=2, end=10, tracks=(0,), number=10).replaced == 1
     assert _plan(p, start=2, end=10, tracks=(0,), number=11).replaced == 0
+
+
+@pytest.mark.parametrize("kind, number, matters", [
+    (CC, 0, True), (CC, 32, True), (CC, 7, False), (CC, 1, False), (BEND, None, False),
+    (PGM, None, True),
+])
+def test_channel_matters(kind, number, matters):
+    assert cs.channel_matters(kind, number) is matters
+
+
+def test_bank_select_and_program_compare_the_channel():
+    p = _pattern(tracks=1)
+    p._tape[0] = [_cc(5, num=0, channel=3), _cc(5, num=0, channel=0),
+                  TapeEvent(ETYPE_PGM, channel=3, payload={"program": 1}, time=5),
+                  TapeEvent(ETYPE_PGM, channel=0, payload={"program": 1}, time=5)]
+    assert _plan(p, number=0, channel=3).replaced == 1
+    assert _plan(p, kind=PGM, channel=3).replaced == 1
+    assert _plan(p, kind=PGM, channel=None, track_channels={0: 0}).replaced == 1
+
+
+def test_bend_replaced_on_any_channel():
+    p = _pattern(tracks=1)
+    p._tape[0] = [TapeEvent(ETYPE_BEND, channel=c, payload={"value": 1}, time=5)
+                  for c in (0, 3, 9)]
+    assert _plan(p, kind=BEND, v_from=0, v_to=10, channel=3).replaced == 3
+
+
+# ----------------------------------------------------------------------
+# Canal de chaque piste (avenant 26f2)
+# ----------------------------------------------------------------------
+
+def test_each_track_its_own_channel():
+    p = _pattern(tracks=3)
+    plan = _plan(p, tracks=(0, 2), channel=None, track_channels={0: 4, 2: 9, 1: 7})
+    assert plan.refused is None and plan.channel is None
+    assert plan.channels == {0: 4, 2: 9}
+    apply_series(p, plan)
+    assert {ev.channel for ev in p._tape[0]} == {4} and {ev.channel for ev in p._tape[2]} == {9}
+    assert p._tape[1] == []
+
+
+def test_each_track_channel_missing_is_zero():
+    plan = _plan(_pattern(tracks=2), tracks=(0, 1), channel=None, track_channels={1: 5})
+    assert plan.channels == {0: 0, 1: 5}
+    assert _plan(_pattern(tracks=1), channel=None).channels == {0: 0}
+
+
+@pytest.mark.parametrize("bad", [16, -1, None, 2.0, True])
+def test_each_track_channel_out_of_range_refused(bad):
+    plan = _plan(_pattern(tracks=1), channel=None, track_channels={0: bad})
+    assert plan.refused == "Canal hors de 1 à 16" and plan.points == []
+
+
+def test_one_channel_for_every_track():
+    plan = _plan(_pattern(tracks=3), tracks=(0, 1), channel=6, track_channels={0: 1, 1: 2})
+    assert plan.channels == {0: 6, 1: 6}
+
+
+def test_each_track_program_replaces_its_own_channel():
+    """Program Change, canal de chaque piste : le Program Change de chaque
+    piste sur son canal est remplacé, pas celui d'un autre canal."""
+    p = _pattern(tracks=2)
+    p._tape[0] = [TapeEvent(ETYPE_PGM, channel=2, payload={"program": 40}, time=0)]
+    p._tape[1] = [TapeEvent(ETYPE_PGM, channel=5, payload={"program": 40}, time=0),
+                  TapeEvent(ETYPE_PGM, channel=2, payload={"program": 40}, time=0)]
+    plan = _plan(p, kind=PGM, start=0, end=8, v_from=10, v_to=12, tracks=(0, 1),
+                 channel=None, track_channels={0: 2, 1: 5})
+    assert plan.replaced == 2 and plan.header
+    apply_series(p, plan)
+    assert bank_header(p._tape[0])[:2] == (2, 10)
+    assert any(ev.channel == 2 and ev.payload["program"] == 40 for ev in p._tape[1])
+    assert {ev.channel for ev in p._tape[1] if ev.payload["program"] != 40} == {5}
 
 
 def test_replaced_bend_and_program_ignore_the_number():
@@ -390,7 +465,7 @@ def test_header_flag(args, header):
 
 def test_apply_replaces_and_keeps_the_rest():
     p = _full_pattern()
-    kept = [ev for i, ev in enumerate(p._tape[0]) if i not in (1, 2, 3)]
+    kept = [ev for i, ev in enumerate(p._tape[0]) if i not in (1, 2, 3, 6)]   # 6 : CC 7 canal 4
     other = list(p._tape[2])
     plan = _plan(p, start=2, end=10, v_from=0, v_to=127, tracks=(0, 1), step=10)
     assert apply_series(p, plan) is True

@@ -4,7 +4,8 @@
     Dialogue « Série de contrôleurs » (Phase 9 étape 26f1, docs/DESIGN.md
     § Phase 9 étape 26a1 S3, S5, Avancement 26d1), comme « Insert Series of
     Controllers » de Sonar, dans son ordre de Tab : Type, Contrôleur (grisé
-    hors CC), Canal, Valeur de départ, Valeur d'arrivée, Palier, Début
+    hors CC), Canal (liste, « Canal de chaque piste » en premier, avenant
+    26f2), Valeur de départ, Valeur d'arrivée, Palier, Début
     (positions connues et champ), Fin (positions connues et champ), Courbe,
     Ok, Annuler.
 
@@ -29,6 +30,9 @@ CUSTOM = "Personnalisé"
 TYPES = ((cs.CC, "Contrôleur (CC)"), (cs.BEND, "Pitch Bend"), (cs.PGM, "Program Change"))
 CURVES = ((cs.LINEAR, "Linéaire"), (cs.EXPONENTIAL, "Exponentielle (lente puis rapide)"),
           (cs.LOGARITHMIC, "Logarithmique (rapide puis lente)"))
+# canal (avenant 26f2) : celui de chaque piste en premier, puis 1 à 16
+EACH_TRACK = "Canal de chaque piste"
+CHANNELS = [EACH_TRACK] + [f"Canal {c}" for c in range(1, 17)]
 # valeurs de départ, d'arrivée et palier de chaque type (S3)
 DEFAULTS = {cs.CC: (0, 127, 1), cs.BEND: (0, 8191, 1), cs.PGM: (0, 127, 1)}
 
@@ -39,13 +43,15 @@ class ControllerSeriesDialog(wx.Dialog):
     cur_step : position courante (pas) ; limiteurs (droit inclus) et boucle :
     positions connues. values : réglages gardés de la session (type, cc_num,
     curve, et par type v_from, v_to, step dans « ranges ») ; channel : canal
-    de la piste (0-15). get_values() : type, cc_num, channel, v_from, v_to,
+    choisi au départ, None (défaut) = « Canal de chaque piste », sinon 0-15
+    (avenant 26f2). get_values() : type, cc_num, channel (None ou 0-15),
+    v_from, v_to,
     step, start, end (pas, fin incluse), curve, ranges."""
 
     TITLE = "Série de contrôleurs"
 
     def __init__(self, parent, num_bars, num_beats, num_steps, cur_step, lim_left=None,
-                 lim_right=None, loop_start=None, loop_end=None, channel=0, values=None,
+                 lim_right=None, loop_start=None, loop_end=None, channel=None, values=None,
                  on_play_toggle=None, bell=None):
         super().__init__(parent, title=self.TITLE,
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
@@ -75,7 +81,7 @@ class ControllerSeriesDialog(wx.Dialog):
         self._labels = {}
         self._type_lb  = self._list("Type", [label for _k, label in TYPES], 70)
         self._cc_lb    = self._list("Contrôleur", CC_NUMBER_LABELS, 150)
-        self._chan_sp  = self._spin("Canal (1..16)", 1, 16)
+        self._chan_lb  = self._list("Canal", CHANNELS, 150)
         self._from_sp  = self._spin("Valeur de départ", -8192, 8191)
         self._to_sp    = self._spin("Valeur d'arrivée", -8192, 8191)
         self._step_sp  = self._spin("Palier", 1, 16383)
@@ -94,7 +100,7 @@ class ControllerSeriesDialog(wx.Dialog):
         buttons.Realize()
 
         columns = wx.BoxSizer(wx.HORIZONTAL)
-        for group in ((self._type_lb, self._cc_lb, self._chan_sp, self._from_sp, self._to_sp,
+        for group in ((self._type_lb, self._cc_lb, self._chan_lb, self._from_sp, self._to_sp,
                        self._step_sp),
                       (self._start_lb, self._start_tx, self._end_lb, self._end_tx,
                        self._curve_lb)):
@@ -119,7 +125,7 @@ class ControllerSeriesDialog(wx.Dialog):
         self._kind = v["type"] if v["type"] in self._ranges else cs.CC
         self._type_lb.SetSelection([k for k, _l in TYPES].index(self._kind))
         self._cc_lb.SetSelection(max(0, min(127, v["cc_num"])))
-        self._chan_sp.SetValue(max(0, min(15, channel)) + 1)
+        self._chan_lb.SetSelection(0 if channel is None else max(0, min(15, channel)) + 1)
         self._show_range(self._kind)
         curves = [k for k, _l in CURVES]
         self._curve_lb.SetSelection(curves.index(v["curve"]) if v["curve"] in curves else 0)
@@ -132,7 +138,8 @@ class ControllerSeriesDialog(wx.Dialog):
         self._end_lb.Bind(wx.EVT_LISTBOX, lambda e: self._on_pos_list(e, self._end_tx))
         self._start_tx.Bind(wx.EVT_TEXT, lambda e: self._to_custom(self._start_lb))
         self._end_tx.Bind(wx.EVT_TEXT, lambda e: self._to_custom(self._end_lb))
-        for lb in (self._type_lb, self._cc_lb, self._start_lb, self._end_lb, self._curve_lb):
+        for lb in (self._type_lb, self._cc_lb, self._chan_lb, self._start_lb, self._end_lb,
+                   self._curve_lb):
             lb.Bind(wx.EVT_SET_FOCUS, self._show_list_cursor)
             lb.Bind(wx.EVT_LISTBOX_DCLICK, self._on_ok)       # Entrée dans une liste
         for w in self._labels:
@@ -269,10 +276,15 @@ class ControllerSeriesDialog(wx.Dialog):
         field.SetFocus()
         return False
 
+    def get_channel(self):
+        """None = canal de chaque piste, sinon 0-15."""
+        sel = self._chan_lb.GetSelection()
+        return None if sel in (wx.NOT_FOUND, 0) else sel - 1
+
     def get_values(self):
         self._keep_range()
         return {"type": self.get_type(), "cc_num": self._cc_lb.GetSelection(),
-                "channel": self._chan_sp.GetValue() - 1,
+                "channel": self.get_channel(),
                 "v_from": self._from_sp.GetValue(), "v_to": self._to_sp.GetValue(),
                 "step": self._step_sp.GetValue(), "start": self.get_start(),
                 "end": self.get_end(),

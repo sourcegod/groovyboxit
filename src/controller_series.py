@@ -31,8 +31,12 @@
       progression y = (e^(k·x) − 1) / (e^k − 1), k = CURVE_K, x et y de 0
       à 1 ; dans les deux sens de la série ;
     - S6 : sur chaque piste visée, les événements du même type, même
-      canal, même numéro (CC) entre le début et la fin inclus sont
-      remplacés ; l'entête de banque (1.1.1) aussi quand la série part de
+      numéro (CC) entre le début et la fin inclus sont remplacés ; le
+      canal n'est comparé que pour le Program Change et les CC 0 / 32 (les
+      autres CC et le Pitch Bend sonnent sur le canal de la piste, quel
+      que soit le leur, avenant 26f2) ;
+    - canal (avenant 26f2) : un canal 0 à 15 pour toutes les pistes, ou
+      None = celui de chaque piste (track_channels) ; l'entête de banque (1.1.1) aussi quand la série part de
       1.1.1 (comme Insérer un événement, 26b4 : l'UI suit la banque) ;
     - S8 : refus avant tout changement — type, courbe, numéro, canal,
       valeurs ou palier hors limites, début à la fin ou après, plage hors du
@@ -102,8 +106,10 @@ def series_points(start, end, v_from, v_to, curve, tick, step=1):
 
 class SeriesPlan:
     """Résultat de plan_series. refused : message (rien à faire), ou None.
-    kind, number (CC seulement, sinon None), channel, start, end, v_from,
-    v_to, step (palier), curve, tracks : demande ; points : [(position, valeur)] ;
+    kind, number (CC seulement, sinon None), channel (None : celui de
+    chaque piste), start, end, v_from, v_to, step (palier), curve, tracks :
+    demande ; channels : {piste: canal de la série} ; points :
+    [(position, valeur)] ;
     replaced : événements remplacés, toutes pistes visées comprises ;
     header : la série remplace l'entête de banque d'une piste (1.1.1)."""
 
@@ -117,6 +123,7 @@ class SeriesPlan:
         self.step = 1
         self.curve = LINEAR
         self.tracks = []
+        self.channels = {}
         self.points = []
         self.replaced = 0
         self.header = False
@@ -131,20 +138,31 @@ def _is_int(value):
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def _replaced(ev, plan):
-    """ev est remplacé par la série (S6) : même type, canal, numéro, dans
-    la plage."""
-    return (ev.etype == ETYPES[plan.kind] and ev.channel == plan.channel
+def channel_matters(kind, number):
+    """Le canal de l'événement compte à la lecture : Program Change et CC 0 /
+    32 (piste Banque) ; les autres CC et le Pitch Bend sonnent sur le canal
+    de la piste (TrackRouter, export MIDI)."""
+    return kind == PGM or (kind == CC and number in (0, 32))
+
+
+def _replaced(ev, plan, track):
+    """ev, de la piste track, est remplacé par la série (S6) : même type,
+    même numéro, dans la plage ; même canal si le canal compte (26f2)."""
+    return (ev.etype == ETYPES[plan.kind]
             and plan.start <= ev.time <= plan.end
-            and (plan.kind != CC or ev.payload.get("cc_num") == plan.number))
+            and (plan.kind != CC or ev.payload.get("cc_num") == plan.number)
+            and (not channel_matters(plan.kind, plan.number)
+                 or ev.channel == plan.channels[track]))
 
 
 def plan_series(pattern, kind, start, end, v_from, v_to, tracks, *, number=None,
-                channel=0, curve=LINEAR, step=1):
+                channel=0, curve=LINEAR, step=1, track_channels=None):
     """Calcule une série de kind (CC, BEND, PGM) de start à end (pas, fin
     incluse) sur les pistes tracks, sans rien changer. number : numéro du
     contrôleur (CC seulement) ; step : palier, écart de valeur entre deux
-    événements (1 à l'étendue des valeurs du type)."""
+    événements (1 à l'étendue des valeurs du type) ; channel : canal de
+    toutes les pistes, ou None = celui de chaque piste, donné par
+    track_channels {piste: canal} (absent : 0)."""
     plan = SeriesPlan()
     plan.kind, plan.curve, plan.channel = kind, curve, channel
     if kind not in KINDS:
@@ -155,7 +173,7 @@ def plan_series(pattern, kind, start, end, v_from, v_to, tracks, *, number=None,
         if not _is_int(number) or not 0 <= number <= 127:
             return _refuse(plan, "Numéro de contrôleur hors de 0 à 127")
         plan.number = number
-    if not _is_int(channel) or not 0 <= channel <= 15:
+    if channel is not None and (not _is_int(channel) or not 0 <= channel <= 15):
         return _refuse(plan, "Canal hors de 1 à 16")
     lo, hi = VALUE_RANGES[kind]
     if not (_is_int(v_from) and _is_int(v_to) and lo <= v_from <= hi and lo <= v_to <= hi):
@@ -173,10 +191,16 @@ def plan_series(pattern, kind, start, end, v_from, v_to, tracks, *, number=None,
     plan.tracks = sorted({t for t in tracks if 0 <= t < len(pattern._tape)})
     if not plan.tracks:
         return _refuse(plan, "Aucune piste")
+    if channel is None:
+        plan.channels = {t: (track_channels or {}).get(t, 0) for t in plan.tracks}
+        if not all(_is_int(c) and 0 <= c <= 15 for c in plan.channels.values()):
+            return _refuse(plan, "Canal hors de 1 à 16")
+    else:
+        plan.channels = {t: channel for t in plan.tracks}
     plan.points = series_points(start, end, v_from, v_to, curve, tick_steps(pattern), step)
     for t in plan.tracks:
         for ev in pattern._tape[t]:
-            if _replaced(ev, plan):
+            if _replaced(ev, plan, t):
                 plan.replaced += 1
     plan.header = start == 0 and (kind == PGM or (kind == CC and plan.number in (0, 32)))
     return plan
@@ -202,8 +226,9 @@ def apply_series(pattern, plan):
         for t in plan.tracks:
             if t >= len(tape):
                 continue
-            kept = [ev for ev in tape[t] if not _replaced(ev, plan)]
-            kept.extend(TapeEvent(etype, channel=plan.channel, payload=_payload(plan, value),
+            kept = [ev for ev in tape[t] if not _replaced(ev, plan, t)]
+            channel = plan.channels.get(t, 0)
+            kept.extend(TapeEvent(etype, channel=channel, payload=_payload(plan, value),
                                   time=pos) for pos, value in plan.points)
             kept.sort(key=lambda ev: ev.time)
             tape[t] = kept

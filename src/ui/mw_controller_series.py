@@ -9,7 +9,8 @@
     sinon la courante, pistes audio laissées de côté ; refus : ligne
     Master, enregistrement, piste gelée, toutes les pistes audio. Depuis
     l'éditeur MIDI : parent=, status=, tracks= (piste de l'éditeur, comme
-    l'étape 25). Entête de banque remplacée à 1.1.1 : banque suivie
+    l'étape 25). Canal (avenant 26f2) : celui de chaque piste par défaut,
+    ou un canal choisi pour toutes. Entête de banque remplacée à 1.1.1 : banque suivie
     (sync_bank_after_edit, comme Insérer un événement).
     Date: Sun, 20/12/2026
     Author: Coolbrother
@@ -31,6 +32,15 @@ def series_name(kind, number):
         name = describe_cc(number)
         return f"CC {number}{' ' + name if name else ''}"
     return "Pitch Bend" if kind == cs.BEND else "Program Change"
+
+
+def _channels_text(plan):
+    """« canal 3 » (un seul canal pour toutes les pistes), sinon « canal de
+    chaque piste » (avenant 26f2)."""
+    channels = set(plan.channels.values())
+    if len(channels) == 1:
+        return f"canal {channels.pop() + 1}"
+    return "canal de chaque piste"
 
 
 class ControllerSeriesMixin:
@@ -79,8 +89,7 @@ class ControllerSeriesMixin:
         dlg = self._controller_series_dialog_factory(
             parent or self, live._num_bars, live._num_beats, live._num_steps,
             int(p._current_offset()), te._lim_left, te._lim_right, live._loop_start,
-            live._loop_end, channel=self._router.track_channel_now(midi_tracks[0]),
-            values=self._controller_series_last, on_play_toggle=self._play_toggle,
+            live._loop_end,            values=self._controller_series_last, on_play_toggle=self._play_toggle,
             bell=self._alert_beep)
         try:
             if dlg.ShowModal() != wx.ID_OK:
@@ -100,7 +109,9 @@ class ControllerSeriesMixin:
         kind = v["type"]
         plan = cs.plan_series(live, kind, v["start"], v["end"], v["v_from"], v["v_to"],
                               tracks, number=v["cc_num"] if kind == cs.CC else None,
-                              channel=v["channel"], curve=v["curve"], step=v["step"])
+                              channel=v["channel"], curve=v["curve"], step=v["step"],
+                              track_channels={t: self._router.track_channel_now(t)
+                                              for t in tracks})
         if plan.refused is not None:
             self._alert_beep()
             say(f"{ACTION} impossible : {plan.refused}")
@@ -121,7 +132,7 @@ class ControllerSeriesMixin:
             ev_type = "pgm" if kind == cs.PGM else "cc"
             for t in plan.tracks:
                 sync_bank_after_edit(self, {"type": ev_type, "track": t, "offset": 0,
-                                            "channel": plan.channel})
+                                            "channel": plan.channels[t]})
         if getattr(self, "_midi_editor_window", None) is not None:
             self._midi_editor_window.refresh()             # rafraîchit aussi la grille
         else:
@@ -134,7 +145,7 @@ class ControllerSeriesMixin:
         canal 1 : piste 1 ; 3 remplacés » (S9)."""
         msg = (f"Série de {len(plan.points)} {name} insérée de "
                f"{self._tempo_pos_str(plan.start)} à {self._tempo_pos_str(plan.end)}, "
-               f"canal {plan.channel + 1} : {_tracks_text(plan.tracks)}")
+               f"{_channels_text(plan)} : {_tracks_text(plan.tracks)}")
         if plan.replaced:
             n = plan.replaced
             msg += f" ; {n} remplacé{'s' if n > 1 else ''}"

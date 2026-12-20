@@ -24037,3 +24037,37 @@ en 26c1 (`test_editor_dialog_on_the_editor_cursor_on_the_event`).
   - canal : plusieurs pistes sélectionnées ont chacune leur canal ; case
     « Tous les canaux des pistes sélectionnées » (chaque piste reçoit la
     série sur son propre canal).
+
+### Avenant 26f2 (canal de chaque piste ; ordre des boutons)
+
+Demandes de l'utilisateur à l'essai de 26f1 (série sur plusieurs pistes
+MIDI sélectionnées) et décisions à la relecture :
+- **Ordre des boutons** : la règle de GTK (`StdDialogButtonSizer` :
+  Annuler puis Ok, Ok en dernier) devient la règle commune ; déjà suivie
+  par la Série de contrôleurs et la grande majorité des dialogues (≈ 30
+  sur 37). Exceptions (Ok avant Annuler par `_tab_order` : dialogues
+  d'édition de l'éditeur MIDI 26b3, Insérer un événement 26b4 ; quelques
+  dialogues à boutons placés à la main) : chantier futur d'uniformisation.
+- **Canal** : vérifié dans `TrackRouter.on_cc_tape` / `on_bend_tape` et
+  l'export MIDI, les CC (sauf 0 / 32) et le Pitch Bend sonnent sur le
+  canal courant de la piste, quel que soit celui de l'événement ; le
+  canal compte pour le Program Change et les CC 0 / 32 d'une piste Banque
+  (la piste passe sur ce canal). La case « Tous les canaux des pistes
+  sélectionnées » proposée n'est donc pas nécessaire ; à la place :
+  - C1 — Liste Canal (au lieu du champ 1 à 16) : « Canal de chaque
+    piste » en premier, par défaut (demande de l'utilisateur), puis Canal
+    1 à 16 (le même pour toutes les pistes, choix volontaire : déplacer
+    une piste Banque) ;
+  - C2 — `plan_series(channel=None, track_channels=)` : chaque piste reçoit
+    la série sur son canal (`TrackRouter.track_channel_now`) ;
+    `plan.channels` ; refus si un canal est hors de 0 à 15 ;
+  - C3 — Remplacement (S6) : canal comparé seulement quand il compte
+    (`channel_matters` : Program Change, CC 0 / 32) ; un ancien CC 7 noté
+    sur un autre canal, qui sonne quand même sur la piste, est remplacé ;
+  - C4 — entête de banque suivie piste par piste avec son canal ; annonce
+    « canal 3 » si toutes les pistes ont le même, sinon « canal de chaque
+    piste ».
+- Tests ajustés : `test_controller_series.py` (remplacement sans canal,
+  channel_matters, canal de chaque piste, Program Change par piste).
+- Aide F1 (Canal, remplacement). Essais de l'utilisateur concluants ; Avancé
+  vert sur secteur (7604 + 275 + 28), code 0.

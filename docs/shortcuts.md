@@ -426,15 +426,20 @@ Alt+X            Ouvrir l'explorateur (Projects, Preset, Kit, Patch, Sound, Banq
                  CC 10, glissé de Pitch Bend, changements d'instrument).
                  Sur les pistes sélectionnées (sinon la piste courante),
                  pistes audio laissées de côté ; les événements du même
-                 type, même canal et même contrôleur entre le début et la
-                 fin sont remplacés ; un seul Ctrl+Z annule tout. Aussi
+                 type et même contrôleur entre le début et la fin sont
+                 remplacés (Program Change et CC 0 / 32 : du même canal
+                 seulement) ; un seul Ctrl+Z annule tout. Aussi
                  depuis l'éditeur MIDI (menu Insertion) : sur la piste de
                  l'éditeur seule (visible en Tous les événements, Ctrl+2).
                  Dialogue, dans l'ordre de Tab :
   Type           Contrôleur (CC), Pitch Bend, Program Change
   Contrôleur     Numéro et nom du contrôleur, « 7 - Channel Volume » (grisé
                  pour le Pitch Bend et le Program Change)
-  Canal          1 à 16, par défaut celui de la piste
+  Canal          Canal de chaque piste (défaut : chaque piste sélectionnée
+                 garde le sien), puis Canal 1 à 16 (le même pour toutes).
+                 Les CC et le Pitch Bend sonnent toujours sur le canal de
+                 la piste ; le canal compte pour le Program Change et les
+                 CC 0 / 32 d'une piste Banque (la piste passe sur ce canal)
   Valeur de départ, Valeur d'arrivée   0 à 127 (Contrôleur, Program
                  Change), −8192 à 8191 (Pitch Bend) ; départ plus haut que
                  l'arrivée : série décroissante (fondu de sortie)
