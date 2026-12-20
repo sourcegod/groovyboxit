@@ -23978,3 +23978,17 @@ en 26c1 (`test_editor_dialog_on_the_editor_cursor_on_the_event`).
   ajoutée, piste triée, listes posées sous le verrou ; même plan
   applicable au store puis au pattern joué. Pistes audio, gelées, Master
   et enregistrement (S8) : filtrés par l'UI.
+
+### Avancement 26e1 (tests de 26d1)
+
+- `tests/test_controller_series.py` (90 tests) : tick_steps, curve_x,
+  series_points (bornes exactes, ticks, au plus un par tick, séries
+  décroissantes, palier), plan_series (refus sans changement, remplacés,
+  entête), apply_series (remplacement, listes neuves, même plan sur deux
+  patterns, entête de banque remplacée, verrou).
+- 16 mutations en 2 lots de 8, toutes tuées ; une survivante au
+  premier passage, tuée à la reprise (valeur d'arrivée posée deux fois si la
+  fin tombe juste après un tick) : test `test_end_value_only_once` ajouté,
+  code inchangé.
+- SPECS (arborescence, table) : 163 fichiers. Avancé vert sur secteur
+  (7587 + 275 + 28), code 0.
