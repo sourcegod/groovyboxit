@@ -24071,3 +24071,20 @@ MIDI sélectionnées) et décisions à la relecture :
   channel_matters, canal de chaque piste, Program Change par piste).
 - Aide F1 (Canal, remplacement). Essais de l'utilisateur concluants ; Avancé
   vert sur secteur (7604 + 275 + 28), code 0.
+
+### Avancement 26g1 (tests de 26f1 et 26f2)
+
+- `tests/test_controller_series_window.py` : dialogue seul (valeurs de
+  départ, positions, valeurs gardées par type, liste Canal, ordre de Tab
+  et boutons dans l'ordre de GTK, libellés reliés dans GTK, refus, Ctrl+P,
+  Entrée dans une liste), vraie fenêtre principale (pistes visées, refus,
+  un Undo sur les deux patterns, annonce, canal de chaque piste, entête de
+  banque, réglages gardés), vrai éditeur MIDI, menu.
+- 24 mutations en 3 lots de 8 : 22 tuées, dont une après ajout d'un test
+  (position courante à la fin du pattern) ; 2 équivalentes : le réveil de
+  la lecture et le recalcul des offsets du mixin font doublon
+  (`quantize_manager.compute_offsets` réveille la lecture,
+  `_refresh_grid` recalcule les offsets), gardés comme dans Insérer un
+  événement.
+- 65 tests ; SPECS (arborescence, table) : 164 fichiers. Avancé vert sur
+  secteur (7669 + 275 + 28), code 0.
