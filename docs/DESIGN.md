@@ -23913,3 +23913,19 @@ l'événement inséré (`mew_editing.py`). CC, Pitch Bend, Program Change et
 notes de piste MIDI inchangés. Essais de l'utilisateur concluants ; tests
 en 26c1 (`test_editor_dialog_on_the_editor_cursor_on_the_event`).
 
+### Avancement 26c1 (tests de 26b1 à 26b5)
+
+- `tests/test_event_filter_channels.py` (43 tests, 26b1 et 26b3) : libellés,
+  filter_events par canal, liste Canal et listes nommées du filtre,
+  dialogues d'édition (liste Program, liste Contrôleur, new_cc_num),
+  `_tab_order`, libellés reliés à leur champ dans GTK (ctypes,
+  `gtk_label_get_mnemonic_widget` sur `int(GetGtkWidget())`).
+- `tests/test_track_channel_follow.py` (27 tests, 26b2) : suivi différé du
+  canal (CallLater factice), suivi immédiat, Destroy, curseur des listes.
+- `tests/test_insert_event.py` (79 tests, 26b4 et 26b5) : insert_cc /
+  insert_bend / insert_pgm, InsertEventDialog seul, vraie fenêtre
+  principale, vrai éditeur MIDI, curseur après MODE_CURSOR_MS, menus.
+- 32 mutations en 4 lots de 8, toutes tuées ; une ouvrait une vraie boîte
+  de message : `wx.MessageBox` remplacé par un faux dans tout le fichier.
+- SPECS (arborescence, table) : 162 fichiers. Avancé vert sur secteur
+  (7497 + 275 + 28), code 0.
