@@ -23592,3 +23592,144 @@ essais) : concluants.
   des frames réglable, suites des étapes 22 et 23.
 
 Tag : `Phase_9_Etape_25_Mesures_Editeur_Listes_Complet`.
+
+## Phase 9 étape 26a1 — Filtre d'événements (canaux, noms des CC) et Série de contrôleurs (plan)
+
+Demande de l'utilisateur du 2026-12-20 : « Insérer une série de
+contrôleurs » comme Sonar ; dans la même étape, l'amélioration du filtre
+d'événements (Alt+Shift+F) prévue de longue date — canaux et noms des
+contrôleurs —, sur laquelle la série s'appuie.
+
+**Référence Sonar** (documentation Cakewalk, « Adding controllers ») :
+Insert > Series of Controllers ; champs Insert (type), Number, Channel,
+Begin / End (valeurs), From / Thru (temps) ; valeurs qui vont « en
+douceur » de Begin à End, au plus un événement par tick ; les
+contrôleurs du même type déjà dans la plage sont supprimés avant.
+Pistes visées et forme de la courbe non documentées.
+
+### Filtre d'événements (F)
+
+**F1 — Canal.** Nouveau critère « Canal » : liste « Tous les canaux »,
+1 à 16, comme les propriétés de la piste et Sonar (décision de
+l'utilisateur ; les données gardent 0-15). Il s'applique à tous les types (notes, Pitch Bend, CC,
+Program Change) ; la ligne Tempo n'a pas de canal : retenue seulement
+avec « Tous les canaux ». `filter_events` : critère `channel` (None =
+tous).
+
+**F2 — Noms des contrôleurs.** « Numéro CC Bas / Haut » deviennent deux
+listes de 128 lignes « 7 Channel Volume », « 3 » (sans nom), comme les
+listes Note Bas / Haut, lues par Orca ligne à ligne (recette de
+§ Avenant 24d4 si elles restent muettes) ; noms de `CC_NAMES`.
+
+**F3 — État gardé** : canal compris dans l'état de session du filtre.
+
+**F4 — Inchangé** : types, Mod Wheel (alias), boutons, position.
+
+**F5 — Canaux affichés de 1 à 16 dans l'éditeur** (décision de
+l'utilisateur) : la liste Ctrl+2 (« Canal 0 ») et les dialogues d'édition
+d'une note ou d'un contrôleur affichent encore 0-15 (Phase 6 étape 1i) ;
+les passer à 1-16 rend l'appli cohérente avec les propriétés de la piste,
+le filtre et la série. Affichage seul, données inchangées.
+
+### Série de contrôleurs (S)
+
+**S1 — Menu.** Insertion > « Série de contrôleurs… » après « Insérer des
+mesures vides… », fenêtre principale et éditeur MIDI (`windows=PM`) ;
+sans raccourci.
+
+**S2 — Types** : Contrôleur (CC 0 à 127), Pitch Bend (−8192 à 8191) et
+Program Change (1 à 128, noms General MIDI comme la liste Ctrl+2 ;
+demande de l'utilisateur : faire varier l'instrument sur une plage).
+Limites du Program Change, dites dans l'aide : une note qui sonne est
+coupée à chaque changement (Phase 8 étape 6) ; sur un Synth SFZ chaque
+changement charge un fichier (trous possibles si la série est serrée) ;
+la banque (CC 0 / 32 de l'entête) ne change pas. Exclus : aftertouch de
+canal (absent des données, l'import l'ignore), RPN / NRPN (non
+modélisés) : suites possibles.
+
+**S3 — Dialogue**, dans l'ordre de Sonar : Type ; Numéro (même liste
+que F2, grisée pour le Pitch Bend et le Program Change, défaut 7 Channel
+Volume) ; Canal (1 à 16, défaut le canal de la piste) ; Valeur de départ
+/ d'arrivée (champs numériques, défauts 0 et 127, 0 et 8191 pour le
+Pitch Bend, 1 et 128 pour le Program Change). La valeur de départ peut
+être plus haute que celle d'arrivée : série décroissante (fondu de
+sortie au CC 7, panoramique de droite à gauche au CC 10, demande de
+l'utilisateur) ;
+De / À : positions connues (position courante, limiteurs, boucle, début
+et fin du pattern) et champs mesure:temps:tick, comme `InsertTimeDialog`
+(défauts : les limiteurs, sinon de la position courante à la fin de sa
+mesure) ; Courbe (S5) ; Ok / Annuler, Entrée = Ok. Derniers réglages
+gardés pour la session.
+
+**S4 — Série.** Première valeur à De, dernière exactement à À ; entre
+les deux, un événement à chaque changement de valeur, au plus un par
+tick (PPQ 480 de l'export, soit `steps_per_beat / 480` pas), à des
+positions flottantes comme les CC enregistrés (Phase 7 étape 5b).
+
+**S5 — Courbe** : Linéaire (défaut, comme Sonar), Exponentielle (lente
+puis rapide), Logarithmique (rapide puis lente), ces trois seulement ;
+écart à Sonar, qui n'en propose pas. La méthode de l'utilisateur dans
+Sonar reste possible : des séries linéaires enchaînées sur des plages
+voisines (pente réglée par l'étendue des valeurs et la longueur de la
+plage) dessinent une courbe par segments, chaque série ne remplaçant
+que sa plage (S6).
+
+**S6 — Remplacement** : avant l'insertion, les événements du même type,
+même numéro (CC), même canal (Program Change : même canal) entre De et À inclus sont supprimés,
+comme Sonar ; mêmes critères que le filtre (F1).
+
+**S7 — Pistes visées** : fenêtre principale, les pistes sélectionnées,
+sinon la courante (comme l'étape 24) ; éditeur MIDI, la piste de
+l'éditeur (comme l'étape 25).
+
+**S8 — Refus** : enregistrement, piste gelée, ligne Master (fenêtre
+principale), De ≥ À (le dialogue reste ouvert, bip), piste audio
+visée (ignorée, et refus si toutes le sont).
+
+**S9 — Undo et annonce** : un point d'Undo (« Insérer une série de CC 7
+Channel Volume ») ; annonce « Série de 128 contrôleurs 7 Channel Volume
+insérée de 1:1:1 à 2:1:1, canal 0 : piste 1 ; 3 remplacés » (ligne
+d'état de l'éditeur depuis l'éditeur) ; grille et éditeur rafraîchis,
+lecture en cours prise en compte (`_compute_offsets`, réveil).
+
+**S10 — Code** : calcul et application sans wx dans un nouveau
+`src/controller_series.py` (portable, comme `time_insert.py`) ;
+dialogue `ui/dialogs_controller_series.py` ; appli
+`ui/mw_controller_series.py` (`parent=`, `status=`, `tracks=` comme
+l'étape 25) ; aide F1 ; SPECS.
+
+**S11 — Portée exclue** : dessin à main levée, édition d'une série
+existante (mise à l'échelle des valeurs), série de tempos (Ctrl+Shift+T
+existe), types de S2 exclus ; forme aller-retour en cycles (autopan) :
+reportée à un chantier Effets MIDI (décision de l'utilisateur).
+
+### Avenant d'accessibilité (P)
+
+**P1 — Liste des canaux des propriétés de la piste**, muette sous Orca
+(note de l'utilisateur à la relecture de ce plan). Cause probable : au
+changement de canal, `_on_channel_change` recharge la liste des
+programmes (et, en mode Rack, la liste des slots) et appelle
+`_on_widget_change` : un autre contrôle change à l'écran pendant le
+défilement, ce qui fait taire Orca (§ Avenant 24d4, point 1). Remède :
+recette de 24d4 — état logique tout de suite, rechargements différés
+(`wx.CallLater`, 250 ms) et faits tout de suite à une autre touche, à la
+perte du focus et à la validation.
+
+### Décisions de l'utilisateur à la relecture (2026-12-20)
+
+- canaux affichés de 1 à 16, comme les propriétés de la piste (F1, S3) ;
+  F5 : le reste de l'éditeur aussi (liste Ctrl+2, dialogues d'édition) ;
+- Program Change ajouté (S2) ; séries décroissantes (S3) ;
+- densité S4 : d'accord ;
+- courbes : Linéaire, Exponentielle, Logarithmique seulement (S5) ;
+- défauts de De / À : d'accord ;
+- autopan (aller-retour) reporté à un chantier Effets MIDI (S11) ;
+- avenant P1 : liste des canaux des propriétés de la piste, numéroté
+  26b2 comme les avenants (suffixe de la lettre en cours).
+
+### Étapes
+
+26b1 filtre, F1 à F5 (essai de l'utilisateur) → 26b2 avenant P1, liste
+des canaux des propriétés (essai) → 26c1 tests de 26b1 et 26b2 → 26d1
+données de la série (sans wx) → 26e1 tests des données → 26f1 dialogue,
+menu, appli, aide F1 (essai) → 26g1 tests → 26h1 clôture.
