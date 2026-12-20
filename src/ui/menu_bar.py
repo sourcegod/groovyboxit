@@ -174,6 +174,8 @@ MENUS = [
         Item("Insérer un &media…", call="_insert_media_dialog", windows=P),
         # Phase 9 étape 24d1 (§ 24a1 I1) : juste après, sans raccourci (Sonar)
         Item("Insérer des me&sures vides…", call="_insert_time_dialog", windows=PM),
+        # Phase 9 étape 26f1 (§ 26a1 S1) : juste après, sans raccourci
+        Item("Série de c&ontrôleurs…", call="_controller_series_dialog", windows=PM),
         # Phase 9 étape 26b4 : note, CC, Pitch Bend, Program Change
         Item("&Insérer un événement…", "Ctrl+Shift+E", windows=PM),
         Item("&Tempos…", "Alt+Shift+T", windows=PM),

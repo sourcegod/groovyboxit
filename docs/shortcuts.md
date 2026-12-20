@@ -419,6 +419,46 @@ Alt+X            Ouvrir l'explorateur (Projects, Preset, Kit, Patch, Sound, Banq
                  lecture. Refus : ligne Master, enregistrement, piste gelée,
                  plus de 999 mesures, rien de coché
 
+  -- Série de contrôleurs (Insertion > Série de contrôleurs…) --
+                 Comme « Insert Series of Controllers » de Sonar : une suite
+                 de valeurs qui va de la valeur de départ à celle d'arrivée
+                 entre le début et la fin (fondu au CC 7, panoramique au
+                 CC 10, glissé de Pitch Bend, changements d'instrument).
+                 Sur les pistes sélectionnées (sinon la piste courante),
+                 pistes audio laissées de côté ; les événements du même
+                 type, même canal et même contrôleur entre le début et la
+                 fin sont remplacés ; un seul Ctrl+Z annule tout. Aussi
+                 depuis l'éditeur MIDI (menu Insertion) : sur la piste de
+                 l'éditeur seule (visible en Tous les événements, Ctrl+2).
+                 Dialogue, dans l'ordre de Tab :
+  Type           Contrôleur (CC), Pitch Bend, Program Change
+  Contrôleur     Numéro et nom du contrôleur, « 7 - Channel Volume » (grisé
+                 pour le Pitch Bend et le Program Change)
+  Canal          1 à 16, par défaut celui de la piste
+  Valeur de départ, Valeur d'arrivée   0 à 127 (Contrôleur, Program
+                 Change), −8192 à 8191 (Pitch Bend) ; départ plus haut que
+                 l'arrivée : série décroissante (fondu de sortie)
+  Palier         Écart de valeur entre deux événements (défaut 1) : de 0 à
+                 127 au palier 10, 0, 10, 20… 120, puis 127 à la fin
+  Début, Fin     Position courante, Fin de la mesure courante, Début / Fin
+                 du pattern, Limiteur gauche / droit, Début / Fin de
+                 boucle, Personnalisé ; par défaut les limiteurs, sinon de
+                 la position courante à la fin de sa mesure ; chacun suivi
+                 de son champ (bar:beat:tick) à taper
+  Courbe         Linéaire, Exponentielle (lente puis rapide), Logarithmique
+                 (rapide puis lente)
+  Entrée         Ok (aussi depuis une liste) ; Échap : Annuler ; Ctrl+P :
+                 lecture. Réglages gardés pour la session, par type.
+                 Première valeur exactement au début, dernière exactement à
+                 la fin, au plus un événement par tick (480 par noire).
+                 Program Change : une note qui sonne est coupée à chaque
+                 changement ; sur un Synth SFZ chaque changement charge un
+                 fichier (trous possibles si la série est serrée) ; une
+                 série qui part de 1:1:1 remplace l'instrument de l'entête
+                 de la piste. Refus : ligne Master, enregistrement, piste
+                 gelée, piste audio seule, fin avant le début (le dialogue
+                 reste ouvert)
+
   -- Slot Synth SFZ (Alt+X, élément SFZ) --
   Liste          Sources du dossier des instruments SFZ (clé sfz_dir de
                  config.json, par défaut /home/com/groovybox/media/sfz) :

@@ -1075,7 +1075,8 @@ def test_greyed_items_of_each_window():
         # Phase 9 étape 25b1 : - 1 pour l'éditeur (Insérer des mesures vides… aussi dans l'éditeur)
         # Phase 9 étape 26b4 : + 1 (Générer un motif…, principale seule) ; + 1 pour
         # Songs (Insérer un événement…, principale et éditeur)
-        assert len(greyed[menu_bar.MIDI]) == 96 and len(greyed[menu_bar.SONGS]) == 136
+        # Phase 9 étape 26f1 : + 1 pour Songs (Série de contrôleurs…, principale et éditeur)
+        assert len(greyed[menu_bar.MIDI]) == 96 and len(greyed[menu_bar.SONGS]) == 137
         # Fichier, Fenêtres, Aide jamais grisés
         for kind in menu_bar.ALL:
             for text in ("Nouveau projet", "Ouvrir un projet…", "Enregistrer sous…",

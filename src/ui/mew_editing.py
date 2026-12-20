@@ -16,6 +16,14 @@ class EditingMixin:
         return self._parent._insert_time_dialog(
             parent=self, status=self._set_status, tracks=[self._parent._player._cur_track])
 
+    def _controller_series_dialog(self):
+        """Insertion > Série de contrôleurs… depuis l'éditeur (Phase 9 étape
+        26f1, § 26a1 S7) : la piste de l'éditeur seule, dialogue posé sur
+        l'éditeur, annonces sur sa ligne d'état ; True si inséré."""
+        # liste des événements rafraîchie par _controller_series (refresh), avant l'annonce
+        return self._parent._controller_series_dialog(
+            parent=self, status=self._set_status, tracks=[self._parent._player._cur_track])
+
     def _insert_event_dialog(self):
         """Insertion > Insérer un événement… (Ctrl+Shift+E, Phase 9 étape
         26b4) : même dialogue que la fenêtre principale, posé sur l'éditeur ;

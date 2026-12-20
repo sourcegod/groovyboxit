@@ -23992,3 +23992,48 @@ en 26c1 (`test_editor_dialog_on_the_editor_cursor_on_the_event`).
   code inchangé.
 - SPECS (arborescence, table) : 163 fichiers. Avancé vert sur secteur
   (7587 + 275 + 28), code 0.
+
+### Avancement 26f1 (dialogue, menu, appli, aide F1)
+
+- Menu (S1) : Insertion > « Série de c&ontrôleurs… » après Insérer des
+  mesures vides…, fenêtre principale et éditeur MIDI, sans raccourci.
+- `ui/dialogs_controller_series.py`, `ControllerSeriesDialog` (S3), ordre
+  de Tab de Sonar : Type (Contrôleur (CC), Pitch Bend, Program Change),
+  Contrôleur (liste « 7 - Channel Volume », grisée hors CC), Canal (1 à
+  16, celui de la première piste visée), Valeur de départ, Valeur
+  d'arrivée, Palier (bornes du type : 0-127, −8192-8191 ; palier 1 à
+  l'étendue), Début et Fin (positions connues — Position courante, Fin de
+  la mesure courante, Début / Fin du pattern, Limiteur gauche / droit,
+  Début / Fin de boucle, Personnalisé — puis chacune son champ
+  bar:batt:tck), Courbe, Ok, Annuler. Défauts : limiteurs, sinon de la
+  position courante à la fin de sa mesure. Valeurs de départ, d'arrivée
+  et palier gardées par type (changer de type affiche celles du type) ;
+  type, contrôleur, courbe et valeurs gardés pour la session. Fin au
+  début ou avant : bip, message, focus sur la Fin, dialogue ouvert (S8).
+- Accessibilité (recettes de 24d1 et 26b4) : libellé créé juste avant
+  chaque champ (lien GTK vérifié pour les 11 champs), listes libellé
+  au-dessus, champs libellé à gauche ; pas de crochet sur le dialogue,
+  Entrée = Ok depuis un champ ou une liste, Ctrl+P par champ ; liste de
+  positions ⇄ champ, Personnalisé à la frappe ; curseur GTK au focus des
+  listes.
+- `ui/mw_controller_series.py`, `ControllerSeriesMixin` : refus avant le
+  dialogue (Master depuis la principale, enregistrement, pistes toutes
+  audio, piste gelée) ; pistes audio de la sélection laissées de côté ;
+  `plan_series` puis `apply_series` sur le pattern gardé et le pattern
+  joué ; un point d'Undo « Insérer une série de CC 7 Channel Volume » ;
+  offsets recalculés, lecture réveillée ; entête de banque remplacée :
+  `sync_bank_after_edit` par piste ; éditeur ou grille rafraîchis ;
+  annonce « Série de 14 CC 7 Channel Volume insérée de 1:1:1 à 2:1:1,
+  canal 1 : piste 1 ; 3 remplacés » (canal affiché 1 à 16).
+- Éditeur MIDI : `_controller_series_dialog` (piste de l'éditeur,
+  dialogue posé sur l'éditeur, annonce sur sa ligne d'état).
+- Aide F1 (section Série de contrôleurs) ; `test_menu_bar.py` ajusté
+  (Songs : 137 éléments grisés).
+- Essais de l'utilisateur concluants (1 à 8, plus une série sur plusieurs
+  pistes MIDI sélectionnées). Demandes pour un avenant (26f2) :
+  - ordre des boutons : Ok puis Annuler dans l'ordre de Tab, à
+    uniformiser tout de suite (GTK place Annuler avant Ok par
+    `StdDialogButtonSizer`) ;
+  - canal : plusieurs pistes sélectionnées ont chacune leur canal ; case
+    « Tous les canaux des pistes sélectionnées » (chaque piste reçoit la
+    série sur son propre canal).
