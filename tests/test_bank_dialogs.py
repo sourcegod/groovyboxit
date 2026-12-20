@@ -161,6 +161,7 @@ def test_bank_dialog_channel_imposes_its_instrument():
     frame, dlg = _dlg(received=received)
     dlg._channels.SetSelection(2)
     dlg._on_channel_change(_Evt())
+    dlg._channel_follow_flush()                       # suivi différé (26b2)
     assert dlg._program_label.GetLabel() == "Programme du canal 3 :"
     assert dlg.get_program() == 48
     assert received[-1][5:7] == (2, 48)
@@ -173,6 +174,7 @@ def test_bank_dialog_channel_10_drum_kits_and_bank_greyed():
     frame, dlg = _dlg(received=received)
     dlg._channels.SetSelection(KIT_CH)
     dlg._on_channel_change(_Evt())
+    dlg._channel_follow_flush()
     assert dlg._programs.GetString(0) == "1 - B128P0"
     assert dlg.get_program() == 8
     assert not dlg._msb.IsEnabled() and not dlg._lsb.IsEnabled()

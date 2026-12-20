@@ -5,6 +5,22 @@ from pattern import Pattern
 
 from .gtk_listbox import select_with_cursor
 
+# Liste des canaux lue par Orca (Phase 9 étape 26b2, § 26a1 P1, recette de
+# § Avenant 24d4) : le canal change tout de suite, le reste (programmes,
+# slot en mode Rack, réglages GM, aperçu) après ce délai sans autre
+# mouvement — un autre contrôle changé pendant le défilement fait taire Orca
+CHANNEL_FOLLOW_MS = 250
+_NAV_KEYS = (wx.WXK_UP, wx.WXK_DOWN, wx.WXK_HOME, wx.WXK_END, wx.WXK_PAGEUP, wx.WXK_PAGEDOWN)
+
+
+def _select(listbox, idx):
+    """Choix d'une ligne : vrai curseur GTK si la liste a le focus, sinon
+    la sélection seule (curseur posé à l'arrivée du focus, § 24d4 point 4)."""
+    if listbox.HasFocus():
+        select_with_cursor(listbox, idx)
+    else:
+        listbox.SetSelection(idx)
+
 
 class TrackPropertiesDialog(wx.Dialog):
     _LIST_H = 90   # hauteur fixe de la liste des canaux
@@ -63,6 +79,7 @@ class TrackPropertiesDialog(wx.Dialog):
         self._on_kind_change     = on_kind_change
         self._kind_list = self._audio_in = None
         self._audio_names = None
+        self._channel_follow = None          # suivi différé du canal (26b2)
 
         # Type de piste et entrée audio (14b1, A2) : en tête, libellé avant
         # chaque liste (lu par Orca)
@@ -208,6 +225,9 @@ class TrackPropertiesDialog(wx.Dialog):
         self._solo.Bind(wx.EVT_CHECKBOX, self._on_widget_change)
         self._slots.Bind(wx.EVT_LISTBOX, self._on_slot_change)
         self._channels.Bind(wx.EVT_LISTBOX, self._on_channel_change)
+        self._channels.Bind(wx.EVT_KILL_FOCUS, self._on_channels_leave)   # 26b2
+        self._programs.Bind(wx.EVT_SET_FOCUS, self._show_cursor)
+        self._slots.Bind(wx.EVT_SET_FOCUS, self._show_cursor)
         self._programs.Bind(wx.EVT_LISTBOX, self._on_widget_change)
         self._msb.Bind(wx.EVT_SPINCTRL, self._on_bank_change)
         self._lsb.Bind(wx.EVT_SPINCTRL, self._on_bank_change)
@@ -253,7 +273,7 @@ class TrackPropertiesDialog(wx.Dialog):
         self._program_values = [p for p, _ in entries]
         self._programs.Set([f"{p + 1} - {n}" for p, n in entries])
         if program in self._program_values:
-            select_with_cursor(self._programs, self._program_values.index(program))
+            _select(self._programs, self._program_values.index(program))
         self._programs.Enable(bool(entries))
 
     def _show_bank(self, info, program):
@@ -266,7 +286,7 @@ class TrackPropertiesDialog(wx.Dialog):
         self._programs.Set([f"{p + 1} - {name or '(vide)'}"
                             for p, name in enumerate(info["names"])])
         if program is not None:
-            select_with_cursor(self._programs, max(0, min(127, program)))
+            _select(self._programs, max(0, min(127, program)))
         self._programs.Enable(True)
         if info.get("sfz"):        # Synth SFZ (Phase 8 étape 7h1) : banque sans objet
             self._msb.Enable(False)
@@ -279,17 +299,58 @@ class TrackPropertiesDialog(wx.Dialog):
                                  if info["gs"] else "Banque LSB (CC32) :")
 
     def _on_channel_change(self, event):
-        """Changement de canal : sur une banque, le canal impose son
+        """Changement de canal : le canal est choisi tout de suite (Orca lit
+        la ligne) ; le reste suit après CHANNEL_FOLLOW_MS sans autre
+        mouvement (26b2, § 26a1 P1)."""
+        if self._channel_follow is not None:
+            self._channel_follow.Stop()
+        self._channel_follow = wx.CallLater(CHANNEL_FOLLOW_MS, self._channel_follow_now)
+        if event is not None:
+            event.Skip()
+
+    def _channel_follow_now(self):
+        """Suite du changement de canal : sur une banque, le canal impose son
         instrument (§ 17e3 O5, choix B) — liste, MSB et LSB rechargés. Mode
         Rack (M15) : le slot suit le canal, et programmes et réglages GM sont
-        ceux du slot qu'il joue."""
+        ceux du slot qu'il joue. Puis aperçu."""
+        self._channel_follow = None
+        if not self:                                # dialogue détruit
+            return
         if self._rack_slot_of is not None:
-            select_with_cursor(self._slots, self._channels.GetSelection())
+            _select(self._slots, self._channels.GetSelection())
             self._load_programs(self._played_slot())
             self._load_gm_tuning(self._played_slot())
         elif self._is_bank:
             self._load_programs(self._slots.GetSelection())
-        self._on_widget_change(event)
+        self._notify_change()
+
+    def _channel_follow_flush(self):
+        """Suivi en attente fait tout de suite (autre touche, sortie de la
+        liste, fin du dialogue)."""
+        if self._channel_follow is not None:
+            self._channel_follow.Stop()
+            self._channel_follow_now()
+
+    def _on_channels_leave(self, event):
+        event.Skip()
+        self._channel_follow_flush()
+
+    def _show_cursor(self, event):
+        """Curseur GTK posé à l'arrivée du focus (§ 24d4 point 4)."""
+        event.Skip()
+        lb = event.GetEventObject()
+        if lb.GetSelection() != wx.NOT_FOUND:
+            select_with_cursor(lb, lb.GetSelection())
+
+    def EndModal(self, code):
+        self._channel_follow_flush()                # Ok, Annuler, Échap : état à jour
+        super().EndModal(code)
+
+    def Destroy(self):
+        if self._channel_follow is not None:
+            self._channel_follow.Stop()
+            self._channel_follow = None
+        return super().Destroy()
 
     def _on_bank_change(self, event):
         """MSB / LSB changés : liste de la nouvelle banque, même programme."""
@@ -322,6 +383,11 @@ class TrackPropertiesDialog(wx.Dialog):
         self._on_widget_change(event)
 
     def _on_widget_change(self, event):
+        self._channel_follow_flush()                # canal suivi avant tout autre réglage
+        self._notify_change()
+        event.Skip()
+
+    def _notify_change(self):
         if self._on_change:
             self._on_change(
                 self._slots.GetSelection(),
@@ -336,10 +402,15 @@ class TrackPropertiesDialog(wx.Dialog):
                 self.get_msb(),
                 self.get_lsb(),
             )
-        event.Skip()
 
     def _on_key(self, event):
-        if event.ControlDown() and event.GetKeyCode() == ord('P'):
+        key = event.GetKeyCode()
+        nav = (key in _NAV_KEYS and not (event.ControlDown() or event.AltDown()
+                                         or event.ShiftDown())
+               and self._channels.HasFocus())
+        if not nav:
+            self._channel_follow_flush()            # autre touche : canal suivi (26b2)
+        if event.ControlDown() and key == ord('P'):
             if self._on_play_toggle:
                 self._on_play_toggle()
         else:

@@ -23770,3 +23770,18 @@ menu, appli, aide F1 (essai) → 26g1 tests → 26h1 clôture.
   - pas d'élément de menu pour insérer un événement quelconque (note, CC,
     Pitch Bend, Program Change) sur une piste MIDI : avenant 26b3.
 
+### Avenant 26b2 (liste des canaux des propriétés de la piste lue par Orca, § 26a1 P1)
+
+- Recette de § Avenant 24d4 : au changement de canal, seul le canal
+  change ; `_channel_follow_now` (programmes de la banque du canal, slot
+  et réglages GM en mode Rack, aperçu `on_change` avec sa note) après
+  `CHANNEL_FOLLOW_MS` (250 ms) sans autre mouvement, une seule fois ;
+  fait tout de suite (`_channel_follow_flush`) à une autre touche que
+  Haut / Bas / Début / Fin / PageUp / PageDown sur la liste, à la sortie de
+  la liste (EVT_KILL_FOCUS), à tout autre réglage, et dans `EndModal`
+  (Ok, Annuler, Échap : valeurs lues à jour) ; arrêté par `Destroy`.
+- Listes hors focus (programmes, slots en mode Rack) : sélection seule
+  (`_select`), curseur GTK posé à l'arrivée du focus (`_show_cursor`).
+- Tests ajustés : `test_rack_mode_ui.py`, `test_bank_dialogs.py` (suivi
+  fait par `_channel_follow_flush` ; curseur posé au focus).
+

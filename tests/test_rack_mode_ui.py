@@ -498,6 +498,7 @@ def test_track_dialog_rack_channel_change_moves_slot_and_programs():
     frame, dlg = _track_dlg(win, 3, received)
     dlg._channels.SetSelection(SYNTH)
     dlg._on_channel_change(_Evt())
+    dlg._channel_follow_flush()                       # suivi différé (26b2)
     assert dlg.get_slot_idx() == SYNTH
     assert dlg.get_msb() is None and dlg._program_label.GetLabel() == "Programme GM du slot :"
     assert dlg._transpose.IsEnabled()                 # réglages GM du synthé
@@ -698,6 +699,17 @@ def test_track_dialog_slot_change_moves_channel_cursor_normal_mode():
     frame.Destroy()
 
 
+class _FocusEvt:
+    """Arrivée du focus factice sur une liste (EVT_SET_FOCUS)."""
+    def __init__(self, obj):
+        self.obj = obj
+
+    def GetEventObject(self):
+        return self.obj
+
+    def Skip(self):
+        pass
+
 @gtk_only
 def test_track_dialog_rack_mode_cursors_follow_both_ways():
     win = _RackWin()
@@ -708,6 +720,9 @@ def test_track_dialog_rack_mode_cursors_follow_both_ways():
     assert cursor_row(dlg._channels) == 7
     dlg._channels.SetSelection(KIT)
     dlg._on_channel_change(_Evt())
+    dlg._channel_follow_flush()                       # suivi différé (26b2)
+    assert dlg._slots.GetSelection() == KIT           # hors focus : sélection seule
+    dlg._show_cursor(_FocusEvt(dlg._slots))           # curseur posé au focus (24d4, point 4)
     assert cursor_row(dlg._slots) == KIT
     dlg.Destroy()
     frame.Destroy()
@@ -719,7 +734,9 @@ def test_track_dialog_bank_program_cursor_on_channel_instrument():
     _channels(win, [3])
     win._router.program_change(0, 33, 3)                 # canal 4 : programme 34
     frame, dlg = _track_dlg(win, 3)
-    assert dlg.get_program() == 33 and cursor_row(dlg._programs) == 33
+    assert dlg.get_program() == 33
+    dlg._show_cursor(_FocusEvt(dlg._programs))        # curseur posé au focus (26b2)
+    assert cursor_row(dlg._programs) == 33
     dlg.Destroy()
     frame.Destroy()
 
