@@ -346,7 +346,7 @@ def _read_bank_xml(path):
     programs, messages = [], []
     for m in re.finditer(r"<AriaProgram\b([^>]*)>(.*?)</AriaProgram>", text, re.DOTALL):
         number = len(programs) + len(messages)
-        pname = _attr(m.group(1), "name") or f"Programme {number + 1}"
+        pname = _attr(m.group(1), "name") or f"Programme {number}"   # numéro réel (26b4)
         elem = re.search(r"<AriaElement\b([^>]*)/?>", m.group(2))
         rel = _attr(elem.group(1), "path") if elem else None
         sfz = os.path.normpath(os.path.join(base, rel.replace("\\", "/"))) if rel else None

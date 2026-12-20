@@ -130,6 +130,9 @@ def _pending(e):
 
 def _all_mode(e):
     _key(e, "Ctrl+2")
+    for call in [c for c in FakeCall.made if c.fn == e._show_mode_cursor]:
+        call.fire()                                # curseur différé du mode (26b4)
+        FakeCall.made.remove(call)
     e._navigate_to(0)
     e.statuses.clear()
 

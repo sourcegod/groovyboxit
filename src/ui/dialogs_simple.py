@@ -137,7 +137,7 @@ class QuantizeDialog(wx.Dialog):
     avec sa liste (Phase 8 étape 13d1, docs/DESIGN.md § 13a V7, V8).
     record=True (Phase 8 étape 13d2, Alt+Shift+Q) : « Quantisation à
     l'enregistrement » — case « Quantiser à l'enregistrement » en tête,
-    résolution « Quant courante » / « Grille courante » / QUANT_LIST, ni
+    résolution « Quantisation courante » / « Grille courante » / QUANT_LIST, ni
     débuts / durées ni Appliquer : Ok mémorise seulement, aucune note
     existante n'est touchée."""
 
@@ -163,7 +163,7 @@ class QuantizeDialog(wx.Dialog):
         if record:
             self._enabled_cb = wx.CheckBox(self, label="Quantiser à l'enregistrement")
             self._enabled_cb.SetValue(enabled)
-            first = ["Résolution: Quant courante", "Résolution: Grille courante"]
+            first = ["Résolution: Quantisation courante", "Résolution: Grille courante"]
             self._res_values = [-3, -2]
         else:
             first = ["Résolution: Grille courante", "Résolution: Aucune"]
@@ -238,7 +238,7 @@ class QuantizeDialog(wx.Dialog):
 
     def get_resolution(self):
         """Retourne -2 (Grille courante), -1 (Aucune) ou 0..13 (QUANT_LIST) ;
-        à l'enregistrement, -3 (Quant courante), -2 ou 0..13."""
+        à l'enregistrement, -3 (Quantisation courante), -2 ou 0..13."""
         sel = self._res_lb.GetSelection()
         if sel == wx.NOT_FOUND:
             return -1

@@ -23823,3 +23823,81 @@ menu, appli, aide F1 (essai) → 26g1 tests → 26h1 clôture.
   `test_cc_event_edit_dialog.py`, `test_track_properties_dialog.py`,
   `test_bank_dialogs.py`, `test_sfz_dialogs.py`.
 
+### Avenant 26b4 (Insérer un événement ; banque SFZ en 0-127)
+
+Demandes de l'utilisateur à l'essai de 26b1 et à la relecture de 26b3.
+
+**Banque SFZ au numéro réel.** Le compositeur de banque SFZ numérote ses
+programmes de 0 à 127, comme le reste depuis 26b3 : champ « Numéro du
+programme » (0..127), liste « N - nom — fichier », annonce « Ajouté :
+programme N » ; nom par défaut d'un programme d'une banque Aria sans
+nom « Programme N » (numéro réel). Fichiers .sfzbank.json inchangés
+(numéros déjà 0-127).
+
+**Insérer un événement (décisions de l'utilisateur à la relecture).**
+
+- I1 — « Insérer un événement… », menu Insertion, Ctrl+Shift+E, dans la
+  fenêtre principale (piste MIDI courante) et dans l'éditeur MIDI (piste
+  de l'éditeur). « Générer un motif sur une ligne… », qui avait ce
+  raccourci dans la fenêtre principale, passe dans Traitement > Midi,
+  sans raccourci (à trouver plus tard si la fonction est nécessaire).
+- I2 — Un seul dialogue (`InsertEventDialog`, `dialogs_insert_event.py`),
+  et non deux à la suite (proposition écartée) : liste « Type
+  d'événement » en premier — Note, Contrôleur (CC), Pitch Bend, Program
+  Change —, puis les champs des types ; ceux des autres types sont
+  grisés et sautés par Tab, comme dans le filtre. Ordre de Tab : type ;
+  note ou pad, vélocité, durée ; contrôleur, valeur du CC ; Pitch Bend ;
+  programme ; canal ; Bar, Beat, Tick, champ bar:batt:tck ; Ok ; Annuler.
+  Programmes : kits GM2 au canal 10, comme 26b3.
+- I3 — Valeurs de départ : position courante ; canal de la piste
+  (`track_channel_now`) ; dernières valeurs insérées dans la session,
+  type compris ; au premier emploi Note, vélocité 100, une valeur de
+  grille, CC 7 à 100, Pitch Bend 0, programme 0. Note : celle du clavier
+  virtuel depuis l'éditeur ; piste de kit : pads, le dernier joué, durée
+  grisée (celle du pad).
+- I4 — `MidiEditor.insert_cc`, `insert_bend`, `insert_pgm`
+  (`_insert_tape_event`) à côté d'`insert_note` ; logique commune aux
+  deux fenêtres dans `mw_insert_event.py` ; un Undo (« Insérer CC #7 »),
+  posé seulement à Ok. Piste Banque : `sync_bank_after_edit`, partagé
+  avec l'édition.
+- I5 — Annonce « CC #7 Channel Volume inséré, valeur 100, 2:1:3 ». Dans
+  l'éditeur, curseur sur le nouvel événement ; s'il n'est pas dans la
+  liste, l'annonce le dit (« visible en Tous les événements (Ctrl+2) »,
+  ou « hors de la liste (limiteurs ou pistes sélectionnées) »).
+- I6 — Refus avec bip et annonce : ligne Master, piste audio, piste
+  gelée, enregistrement en cours. Position ou durée invalide : message,
+  puis retour au champ, dialogue gardé.
+- I7 — Aide F1 : « quant » écrit « quantisation » partout (demande) ; le
+  choix « Résolution: Quant courante » des dialogues de quantisation
+  devient « Quantisation courante », pour que l'aide et l'écran disent
+  la même chose.
+- Remarques à l'essai (points 1 à 9 concluants) :
+  - champs numériques et texte lus « Bouton de réglage » par Orca. Cause
+    vérifiée dans GTK (`gtk_label_get_mnemonic_widget`) : wxGTK relie un
+    libellé au champ qui le suit dans l'ordre de Tab, et c'est ce lien
+    qu'Orca lit ; `_tab_order` (26b3) déplaçait les champs sans leurs
+    libellés, qui n'étaient plus reliés à rien. `_tab_order` déplace
+    maintenant chaque libellé avec son champ ; dans les deux dialogues
+    d'édition, les libellés Bar, Beat et Tick, créés tous les trois avant
+    les champs (Tick relié à Bar), sont créés chacun juste avant le sien.
+    Libellés aussi passés à gauche des champs, sur leur ligne, comme le
+    filtre ;
+  - Ctrl+1 / Ctrl+2 : la nouvelle liste n'était lue qu'après une flèche ;
+    curseur GTK posé tout de suite : rien ; posé après `MODE_CURSOR_MS`
+    (200 ms), une fois la liste refaite, sauf si la fenêtre est fermée ou
+    le mode changé depuis ;
+  - règle pour tout dialogue : créer chaque libellé juste avant son champ,
+    et ne jamais changer l'ordre de Tab sans y emmener les libellés ;
+  - pour le mode Ripple : insérer un événement au-delà de la fin du
+    pattern, en ajoutant les mesures vides qu'il faut (aujourd'hui refusé :
+    position hors du pattern).
+- Remarques au second essai (concluant) : numéros de CC en « 7 - Channel
+  Volume », comme les programmes (filtre et dialogues) ; les deux astuces
+  (libellé relié par l'ordre de Tab, liste remplacée sous le focus)
+  documentées dans SPECS, « Astuces d'accessibilité ». À la clôture
+  (26h1), à la demande de l'utilisateur : nouveau fichier
+  `docs/accessibility.md` qui reprend toutes les astuces d'accessibilité
+  (SPECS, DESIGN, recettes éparses).
+- I8 — Tests ajustés : `test_key_manager.py`, `test_menu_bar.py`,
+  `test_quantize_notes.py`, `test_sfz_dialogs.py`, `test_sfz_sources.py` ;
+  tests nouveaux en 26c1, avec ceux de 26b1 à 26b3.

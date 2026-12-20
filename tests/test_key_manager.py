@@ -294,7 +294,7 @@ class FakeWindow:
     def _refresh_all_voice_display(self): self.calls.append('_refresh_all_voice_display')
     def _refresh_track_list(self):        self.calls.append('_refresh_track_list')
     def _apply_quant(self):               self.calls.append('_apply_quant')
-    def _gen_row_dialog(self):            self.calls.append('_gen_row_dialog')
+    def _insert_event_dialog(self):       self.calls.append('_insert_event_dialog')
     def _quantize_pattern(self):           self.calls.append('_quantize_pattern')
     def _quantize_pattern_dialog(self):    self.calls.append('_quantize_pattern_dialog')
     def _quantize_from_grid(self):         self.calls.append('_quantize_from_grid')
@@ -561,12 +561,12 @@ def test_ctrl_e_applies_quant():
     teardown(app)
     print("  Ctrl+E → _apply_quant() : OK")
 
-def test_ctrl_shift_e_opens_gen_row_dialog():
+def test_ctrl_shift_e_opens_insert_event_dialog():
     app, win, km = make_km()
     km.handle(FakeEvent(key=ord('E'), ctrl=True, shift=True))
-    assert '_gen_row_dialog' in win.calls
+    assert '_insert_event_dialog' in win.calls      # 26b4
     teardown(app)
-    print("  Ctrl+Shift+E → _gen_row_dialog() : OK")
+    print("  Ctrl+Shift+E → _insert_event_dialog() : OK")
 
 def test_ctrl_1_sets_pad_mode():
     app, win, km = make_km()
@@ -1149,7 +1149,7 @@ if __name__ == "__main__":
     test_ctrl_p_loads_demo_pattern()
     test_ctrl_f_doubles_pattern()
     test_ctrl_e_applies_quant()
-    test_ctrl_shift_e_opens_gen_row_dialog()
+    test_ctrl_shift_e_opens_insert_event_dialog()
     test_ctrl_1_sets_pad_mode()
     test_ctrl_2_sets_keyboard_mode()
     test_ctrl_shift_q_opens_quantize_dialog()

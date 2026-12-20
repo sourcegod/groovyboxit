@@ -122,7 +122,7 @@ def test_bank_xml_without_name_uses_file_name(tmp_path):
                 '<AriaBank><AriaProgram><AriaElement path="a.sfz"/></AriaProgram></AriaBank>')
     src = read_source(path)
     assert src.name == "Lib"
-    assert src.programs == [SfzProgram(0, "Programme 1", a)]
+    assert src.programs == [SfzProgram(0, "Programme 0", a)]
 
 
 def test_bank_xml_unreadable(tmp_path, monkeypatch):

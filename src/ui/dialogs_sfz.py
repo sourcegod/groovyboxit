@@ -253,7 +253,7 @@ class SfzBankDialog(wx.Dialog):
         self._programs.SetName("Programmes de la banque")
 
         number_label = wx.StaticText(self, label="Numéro du programme :")
-        self._number = wx.SpinCtrl(self, min=1, max=MAX_PROGRAMS, initial=1)
+        self._number = wx.SpinCtrl(self, min=0, max=MAX_PROGRAMS - 1, initial=0)   # 0-127 (26b4)
         self._number.SetName("Numéro du programme")
         up_btn     = wx.Button(self, label="Monter")
         down_btn   = wx.Button(self, label="Descendre")
@@ -321,7 +321,7 @@ class SfzBankDialog(wx.Dialog):
     def _label(self, i):
         number, name, path = self._draft.programs[i]
         rel = os.path.relpath(path, self._sfz_dir) if _inside(path, self._sfz_dir) else path
-        return f"{number + 1} - {name} — {rel}"
+        return f"{number} - {name} — {rel}"          # numéro réel 0-127 (26b4)
 
     def _refresh(self, select=None):
         """Lignes de la liste mises à jour sur place (SetString, Insert,
@@ -343,7 +343,7 @@ class SfzBankDialog(wx.Dialog):
         enabled = 0 <= i < len(self._draft)
         self._number.Enable(enabled)
         if enabled:
-            self._number.SetValue(self._draft.programs[i][0] + 1)
+            self._number.SetValue(self._draft.programs[i][0])
 
     def _on_program_select(self, event):
         self._sync_number()
@@ -364,7 +364,7 @@ class SfzBankDialog(wx.Dialog):
             return None
         self._refresh(index)
         number, pname, _ = self._draft.programs[index]
-        self._note.SetLabel(f"Ajouté : programme {number + 1}, {pname}")
+        self._note.SetLabel(f"Ajouté : programme {number}, {pname}")
         return index
 
     def add_selected(self):
@@ -390,11 +390,11 @@ class SfzBankDialog(wx.Dialog):
             self._refresh(i)
 
     def set_number(self, number):
-        """Numéro (1..128) du programme sélectionné, échangé avec celui qui
-        l'avait."""
+        """Numéro (0..127, numéro réel du Program Change, 26b4) du programme
+        sélectionné, échangé avec celui qui l'avait."""
         i = self.selected()
         if i is not None:
-            self._refresh(self._draft.set_number(i, number - 1))
+            self._refresh(self._draft.set_number(i, number))
 
     def move(self, delta):
         i = self.selected()

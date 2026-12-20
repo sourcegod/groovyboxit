@@ -136,7 +136,8 @@ def test_treatment_has_audio_and_midi_submenus():
     assert all(isinstance(s, Submenu) for s in items)
     midi = [it for it in items[1].items if it is not SEP]
     assert {it.accel for it in midi if not isinstance(it, Submenu)} == {
-        "Ctrl+Q", "Shift+Q", "Ctrl+Shift+Q", "Alt+Shift+Q"}
+        "Ctrl+Q", "Shift+Q", "Ctrl+Shift+Q", "Alt+Shift+Q",
+        None}                                        # Générer un motif… (26b4)
     assert [s.text() for s in midi if isinstance(s, Submenu)] == ["Note"]      # 3f1
 
 
@@ -1072,7 +1073,9 @@ def test_greyed_items_of_each_window():
         # Phase 9 étape 21f1 : + 1 (Insérer un media…, fenêtre principale seule)
         # Phase 9 étape 24d1 : + 1 (Insérer des mesures vides…, fenêtre principale seule)
         # Phase 9 étape 25b1 : - 1 pour l'éditeur (Insérer des mesures vides… aussi dans l'éditeur)
-        assert len(greyed[menu_bar.MIDI]) == 95 and len(greyed[menu_bar.SONGS]) == 134
+        # Phase 9 étape 26b4 : + 1 (Générer un motif…, principale seule) ; + 1 pour
+        # Songs (Insérer un événement…, principale et éditeur)
+        assert len(greyed[menu_bar.MIDI]) == 96 and len(greyed[menu_bar.SONGS]) == 136
         # Fichier, Fenêtres, Aide jamais grisés
         for kind in menu_bar.ALL:
             for text in ("Nouveau projet", "Ouvrir un projet…", "Enregistrer sous…",

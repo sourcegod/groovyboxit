@@ -328,7 +328,7 @@ def test_record_dialog(dialog):
     kids = [c for c in dlg.GetChildren()]
     assert isinstance(kids[0], wx.CheckBox) and kids[0].GetLabel() == "Quantiser à l'enregistrement"
     assert dlg.get_enabled() is False
-    assert dlg._res_lb.GetString(0) == "Résolution: Quant courante"
+    assert dlg._res_lb.GetString(0) == "Résolution: Quantisation courante"
     assert dlg._res_lb.GetString(1) == "Résolution: Grille courante"
     assert dlg.get_resolution() == -3
     labels = _labels(dlg)

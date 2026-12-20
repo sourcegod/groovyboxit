@@ -510,19 +510,19 @@ def test_bank_dialog_lists_only_sfz_files(bank_dlg):
 def test_bank_dialog_add_number_and_labels(bank_dlg):
     assert _pick(bank_dlg, "001-Piano") == 0
     assert _pick(bank_dlg, "Solo/Sax") == 1
-    assert _labels(bank_dlg._programs) == ["1 - 001-Piano — GM/Melodic/001-Piano.sfz",
-                                           "2 - Sax — Solo/Sax.sfz"]
-    assert bank_dlg._programs.GetSelection() == 1 and bank_dlg._number.GetValue() == 2
-    assert bank_dlg._note.GetLabel() == "Ajouté : programme 2, Sax"
+    assert _labels(bank_dlg._programs) == ["0 - 001-Piano — GM/Melodic/001-Piano.sfz",
+                                           "1 - Sax — Solo/Sax.sfz"]      # 0-127 (26b4)
+    assert bank_dlg._programs.GetSelection() == 1 and bank_dlg._number.GetValue() == 1
+    assert bank_dlg._note.GetLabel() == "Ajouté : programme 1, Sax"
 
 
 def test_bank_dialog_number_swaps(bank_dlg):
     _pick(bank_dlg, "001-Piano")
     _pick(bank_dlg, "Solo/Sax")
     bank_dlg._programs.SetSelection(0)
-    bank_dlg.set_number(2)                     # Piano prend 2, Sax prend 1
-    assert _labels(bank_dlg._programs)[0].startswith("1 - Sax")
-    assert bank_dlg._programs.GetSelection() == 1 and bank_dlg._number.GetValue() == 2
+    bank_dlg.set_number(1)                     # Piano prend 1, Sax prend 0
+    assert _labels(bank_dlg._programs)[0].startswith("0 - Sax")
+    assert bank_dlg._programs.GetSelection() == 1 and bank_dlg._number.GetValue() == 1
     bank_dlg.set_number(40)
     assert _labels(bank_dlg._programs)[1].startswith("40 - 001-Piano")
 
@@ -533,10 +533,10 @@ def test_bank_dialog_move_rename_remove(bank_dlg):
     bank_dlg._programs.SetSelection(2)
     bank_dlg.move(-1)
     assert [l.split(" — ")[0] for l in _labels(bank_dlg._programs)] == \
-        ["1 - 001-Piano", "2 - Sax", "3 - 005-Rhodes"]
+        ["0 - 001-Piano", "1 - Sax", "2 - 005-Rhodes"]
     assert bank_dlg._programs.GetSelection() == 1
     bank_dlg.rename("Ténor")
-    assert _labels(bank_dlg._programs)[1].startswith("2 - Ténor")
+    assert _labels(bank_dlg._programs)[1].startswith("1 - Ténor")
     bank_dlg.remove()
     assert bank_dlg._programs.GetCount() == 2 and bank_dlg._programs.GetSelection() == 1
     assert bank_dlg._note.GetLabel() == "Retiré : Ténor"
@@ -555,7 +555,7 @@ def test_bank_dialog_keys_on_program_list(bank_dlg, monkeypatch):
     monkeypatch.setattr(type(bank_dlg), "_ask_rename", lambda self: renamed.append(True))
     bank_dlg._programs.SetSelection(1)
     bank_dlg._on_key(_key(wx.WXK_UP, alt=True))                 # Alt+Haut : monter
-    assert _labels(bank_dlg._programs)[0].startswith("1 - Sax")
+    assert _labels(bank_dlg._programs)[0].startswith("0 - Sax")
     bank_dlg._on_key(_key(wx.WXK_F2))
     assert renamed == [True]
     bank_dlg._on_key(_key(wx.WXK_DELETE))
@@ -597,7 +597,7 @@ def test_bank_dialog_edits_existing_bank(library):
     try:
         assert dlg.GetTitle() == "Banque SFZ — modifier"
         assert dlg.get_name() == "Mes pianos" and dlg.get_path() == bank
-        assert _labels(dlg._programs) == ["5 - Piano — GM/Melodic/001-Piano.sfz"]
+        assert _labels(dlg._programs) == ["4 - Piano — GM/Melodic/001-Piano.sfz"]
         _pick(dlg, "Solo/Sax")
         assert dlg.save(dlg.get_path())
     finally:

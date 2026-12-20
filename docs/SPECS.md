@@ -166,6 +166,7 @@ groovyboxit/
 │       ├── ui_beep.py          # Bip des boîtes d'alerte et de question depuis toute fenêtre (Phase 8 étape 20b1)
 │       ├── dialogs_tempo.py    # TempoDialog (Alt+Shift+T) et TempoEditDialog
 │       ├── dialogs_insert_time.py # Dialogue Insérer des mesures vides (positions, nombre, unités, cases Décaler ; Phase 9 étape 24d1)
+│       ├── dialogs_insert_event.py # Dialogue Insérer un événement (type, champs du type, canal, position ; Phase 9 étape 26b4)
 │       ├── dialogs_media.py    # MidiInsertDialog : insertion de fichiers MIDI, case « Insérer aussi le tempo du fichier » (Phase 9 étape 21f1)
 │       ├── dialogs_temporal.py # Boîtes temporelles (LoopSelectDialog, GotoDialog, QuantizeDialog)
 │       ├── gtk_listbox.py      # select_with_cursor : sélection d'une ListBox qui place aussi le curseur clavier GTK (Phase 8 étape 5d2)
@@ -185,6 +186,7 @@ groovyboxit/
 │       ├── mw_add_tracks.py    # Mixin MainWindow : ajout (Ctrl+Shift+T) et suppression (Suppr) de pistes, Undo, état de la fenêtre décalé (Phase 9 étape 15d1)
 │       ├── mw_media.py         # Mixin MainWindow : Insertion > Insérer un media… (navigateur mediabrowser, copie WAV, dialogue MIDI, Undo ; Phase 9 étape 21f1 ; pré-écoute mediapreview sur le Mixer, réglages gardés, 22j1 ; tri et type de fichiers gardés, 23h1)
 │       ├── mw_insert_time.py   # Mixin MainWindow : Insertion > Insérer des mesures vides… (time_insert, limiteurs, un Undo, annonce ; Phase 9 étape 24d1)
+│       ├── mw_insert_event.py  # Mixin MainWindow : Insertion > Insérer un événement… (fenêtre principale et éditeur MIDI ; Phase 9 étape 26b4)
 │       ├── mw_freeze.py        # Mixin MainWindow : Piste > Rendu / Gel des pistes (stems, gel, dégel, rendu en une seule piste : 18d1), verrou des pistes gelées (Phase 9 étape 16f1)
 │       ├── mw_audio_monitor.py # Mixin MainWindow : monitoring de l'entrée audio, F8 (Phase 8 étape 20d1)
 │       ├── mw_effects.py # Mixin MainWindow : menu Effets (Appliquer, Audio, cases Activer / Bypass F9 / Ctrl+F9), chaîne de la piste monitorée (Phase 9 étape 11d1)
@@ -1709,7 +1711,7 @@ volume général ne sont pas concernés.
 ### Quantisation à l'enregistrement (Alt+Shift+Q)
 - Dialogue « Quantisation à l'enregistrement » (fenêtre principale,
   éditeur MIDI) : case « Quantiser à l'enregistrement » (cochée par
-  défaut), résolution (Quant courante — la liste de la fenêtre —, Grille
+  défaut), résolution (Quantisation courante — la liste de la fenêtre —, Grille
   courante, ou une valeur), force, swing, fenêtre, direction, « Enlever
   les doublons » (cochée par défaut), « Quantiser la vélocité » et sa
   liste ; Ok mémorise sans toucher aux notes (Undo)
@@ -2780,10 +2782,31 @@ S'applique à toute `wx.ListBox` ou `wx.CheckListBox` dont le contenu est mis à
 
 `wx.SpinCtrl` est le seul widget wxPython/GTK annoncé par Orca lors de chaque changement de valeur, même par programme. À préférer pour tout paramètre numérique éditable (BPM, volume, pan…).
 
-Un `SpinCtrl` isolé n'annonce que sa valeur, jamais le `wx.StaticText` voisin
-— quand plusieurs `SpinCtrl` se suivent dans le même groupe (ex. Bar/Beat/Tick
-dans `_MidiEventEditDialog`/`_CcEventEditDialog`), donner un nom accessible
-distinct à chacun via `SetName("Bar")`/`SetName("Beat")`/`SetName("Tick")`.
+Son nom ne vient pas de `SetName()` mais du libellé relié (astuce suivante) :
+sans lui, Orca dit seulement « Bouton de réglage ».
+
+#### Libellé d'un champ : créé juste avant lui, et suivi par l'ordre de Tab (Phase 9 étape 26b4)
+
+wxGTK relie chaque `wx.StaticText` au champ qui le **suit** dans la liste des
+enfants (l'ordre de Tab) : c'est ce lien (« mnemonic widget » de GTK) qu'Orca
+lit comme nom du champ — « Vélocité, bouton de réglage, 100 ». `SetName()`
+ne suffit pas.
+
+- Créer chaque libellé **juste avant** son champ. À éviter :
+  `bar_lbl, beat_lbl, tick_lbl` puis les trois `SpinCtrl` — « Tick » était
+  relié au champ Bar, Beat et Bar à rien (dialogues d'édition jusqu'à 26b4).
+- Un ordre de Tab changé par `MoveAfterInTabOrder` **emmène les libellés** :
+  sinon chaque champ part sans le sien, et Orca ne dit plus que « Bouton de
+  réglage ». `_tab_order(*widgets)` (`ui/midi_editor_dialogs.py`) le fait :
+  il note le `StaticText` qui précède chaque champ, ordonne les champs, puis
+  replace chaque libellé juste avant le sien (`MoveBeforeInTabOrder`).
+- Disposition conseillée (filtre d'événements, Insérer un événement) :
+  libellé à gauche du champ, sur la même ligne ; une liste garde son
+  libellé au-dessus.
+- Vérifier sans Orca : `gtk_label_get_mnemonic_widget()` par ctypes sur
+  `int(label.GetGtkWidget())` (jamais `GetHandle()`, qui rend l'identifiant
+  X de la fenêtre : erreur de segmentation) ; le résultat doit être
+  `int(champ.GetGtkWidget())`.
 
 #### Retour du focus après une boîte d'une autre fenêtre (Phase 9 étape 1d1)
 
@@ -2954,6 +2977,17 @@ comparant avec ce widget que le bug a été identifié.
 S'applique à toute `wx.ListBox` navigable au clavier (pas les barres de statut
 à un seul item, qui suivent l'astuce précédente).
 
+#### Liste remplacée sous le focus : curseur posé après un court délai (Phase 9 étape 26b4)
+
+Quand le contenu d'une liste qui a le focus est entièrement refait (`Set()`),
+Orca ne lit rien : le focus n'a pas bougé. Poser le vrai curseur GTK
+(`select_with_cursor`) tout de suite ne suffit pas, la liste n'est pas encore
+prête. Il faut le poser **après un court délai** : `wx.CallLater(200, …)`,
+sans rien faire si la fenêtre est fermée ou si l'état a changé entre-temps.
+Cas : Ctrl+1 / Ctrl+2 de l'éditeur MIDI (`_switch_view_mode`,
+`_show_mode_cursor`, `MODE_CURSOR_MS`) ; Orca lit la ligne courante de la
+nouvelle liste sans attendre une flèche.
+
 **Autres applications dans ce projet :** clavier virtuel de `MidiEditorWindow`
 (`_vk_lb`, étape 7f) ; `_event_lb` en mode Ctrl+2 « Tous les événements »
 (étape 10c, liste plate — navigation strictement pas-à-pas, cas pur de
@@ -2969,7 +3003,8 @@ comportement qui diffère volontairement du pas-à-pas natif.
 | Classe | Module | Déclencheur | Description |
 |---|---|---|---|
 | `KeyboardHelpDialog` | dialogs_simple | F1 | Aide raccourcis clavier |
-| `GenRowDialog` | dialogs_simple | Ctrl+Shift+E | Générer un motif sur la ligne + choisir la quant |
+| `GenRowDialog` | dialogs_simple | Traitement > Midi | Générer un motif sur la ligne + choisir la quantisation |
+| `InsertEventDialog` | dialogs_insert_event | Ctrl+Shift+E | Insérer une note, un CC, un Pitch Bend ou un Program Change (Phase 9 étape 26b4) |
 | `QuantizeDialog` | dialogs_temporal | Ctrl+Shift+Q | Quant + force, swing, fenêtre, direction, débuts/durées |
 | `GridDialog` | dialogs_properties | Ctrl+Shift+G | Résolution de grille (4 mes. à 1/128) |
 | `GotoDialog` | dialogs_temporal | Ctrl+G | Aller à une position (bar:beat:tick) |

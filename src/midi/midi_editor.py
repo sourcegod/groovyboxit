@@ -861,6 +861,38 @@ class MidiEditor:
             return mid
         return None
 
+    def _insert_tape_event(self, pattern, kind, etype, track, bar, step, payload, channel):
+        """Ajoute un événement sans hauteur à _tape (Phase 9 étape 26b4) :
+        event_info (type `kind`, champs du payload), ou None hors du pattern."""
+        from pattern import TapeEvent
+        if not (0 <= track < pattern._num_tracks and 0 <= bar < pattern._num_bars
+                and 0 <= step < pattern._num_steps):
+            return None
+        channel = max(0, min(15, channel))
+        time    = pattern._bar_step_to_time(bar, step)
+        with pattern._lock:
+            pattern._ensure_track_count(track + 1)
+            track_list = pattern._tape[track]
+            track_list.append(TapeEvent(etype, channel=channel, payload=payload, time=time))
+            new_idx = sum(1 for e in track_list if e.time == time) - 1
+        return {"type": kind, "etype": etype, "track": track, "bar": bar, "step": step,
+                "offset": time, "channel": channel, "event_idx": new_idx, **payload}
+
+    def insert_cc(self, pattern, track, bar, step, cc_num, value, channel=0):
+        return self._insert_tape_event(
+            pattern, "cc", ETYPE_CC, track, bar, step,
+            {"cc_num": max(0, min(127, cc_num)), "value": max(0, min(127, value))}, channel)
+
+    def insert_bend(self, pattern, track, bar, step, value, channel=0):
+        return self._insert_tape_event(
+            pattern, "bend", ETYPE_BEND, track, bar, step,
+            {"value": max(-8192, min(8191, value))}, channel)
+
+    def insert_pgm(self, pattern, track, bar, step, program, channel=0):
+        return self._insert_tape_event(
+            pattern, "pgm", ETYPE_PGM, track, bar, step,
+            {"program": max(0, min(127, program))}, channel)
+
     def insert_note(self, pattern, etype, track, bar, step, pad, vel=100, dur=500, channel=0):
         """Insère une nouvelle note à (track, bar, step).
 

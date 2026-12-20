@@ -162,7 +162,7 @@ class CtrlHandler:
                 win._show_status("Impossible de doubler (limite atteinte)")
             return True
         if shift and key == ord('E'):
-            win._gen_row_dialog()
+            win._insert_event_dialog()      # 26b4 ; le motif : Traitement > Midi
             return True
         if not shift and key == ord('E'):
             win._apply_quant()

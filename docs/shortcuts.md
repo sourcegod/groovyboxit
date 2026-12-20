@@ -63,6 +63,11 @@ Alt+Shift+W      Exporter en audio (.wav) : un dialogue, puis le nom du fichier.
 Alt+Shift+I      Importer un fichier MIDI (.mid) dans le pattern courant (le remplace) ;
                  après le fichier, choix « Banque GM » ou « Rack 16 canaux » (dernier
                  choix gardé)
+Ctrl+Shift+E     Insérer un événement sur la piste MIDI courante (aussi Insertion >
+                 Insérer un événement…, fenêtre principale et éditeur MIDI) :
+                 type d'événement (note, contrôleur CC, Pitch Bend, Program
+                 Change), puis les champs du type, le canal et la position
+                 (position courante proposée) ; un seul Undo
 Alt+Shift+T      Tempos du pattern : insérer, modifier, supprimer, Tap Tempo, Click
                  (dialogue Tempo ; Entrée ou Espace sur « Tap Tempo » = une frappe)
 < / >            Pattern précédent / suivant, quel que soit le focus (> = Shift+<) ;
@@ -74,12 +79,13 @@ Shift+H          Diviser le pattern par deux (garde la première moitié)
                  (Ctrl+F et Shift+F avant les effets en temps réel)
 
 --- Quantisation ---
-Ctrl+E           Appliquer la quant à la ligne courante
-Ctrl+Shift+E     Choisir la ligne + quant et générer le motif
+Menu Traitement > Midi > Générer un motif sur une ligne…
+                 Choisir la ligne et la quantisation, et générer le motif
+Ctrl+E           Appliquer la quantisation à la ligne courante
 Shift+E          Décocher toute la ligne courante
 Ctrl+Q           Quantiser le pattern depuis la grille courante (résolution déduite de la grille)
 Shift+Q          Quantiser le pattern avec les derniers paramètres mémorisés (sans dialog)
-Ctrl+Shift+Q     Choisir la quant et appliquer au pattern
+Ctrl+Shift+Q     Choisir la quantisation et l'appliquer au pattern
                  Toutes les notes (grille, kit, synthé) sont quantisées de la même
                  façon, avec leur vélocité. « Enlever les doublons » (cochée par
                  défaut) : parmi les notes de même hauteur au même temps, la dernière
@@ -87,8 +93,8 @@ Ctrl+Shift+Q     Choisir la quant et appliquer au pattern
                  vélocité choisie dans la liste (100 par défaut)
 Alt+Shift+Q      Quantisation à l'enregistrement (fenêtre principale, éditeur MIDI) :
                  case « Quantiser à l'enregistrement » (cochée par défaut), résolution
-                 (Quant courante, Grille courante ou une valeur), force, swing,
-                 fenêtre, direction, « Enlever les doublons » (cochée par défaut : la
+                 (Quantisation courante, Grille courante ou une valeur), force,
+                 swing, fenêtre, direction, « Enlever les doublons » (cochée par défaut : la
                  nouvelle frappe remplace la note de même hauteur au même temps),
                  « Quantiser la vélocité » ; Ok mémorise, sans toucher aux notes
 Overdub (R)      Sans « Enlever les doublons » à l'enregistrement (Alt+Shift+Q),
@@ -434,7 +440,7 @@ Alt+X            Ouvrir l'explorateur (Projects, Preset, Kit, Patch, Sound, Banq
                  F2         renommer le programme
                  Alt+Haut / Alt+Bas   monter / descendre (échange le numéro
                             avec le programme voisin)
-  Numéro         Numéro du programme sélectionné (1 à 128) ; un numéro déjà
+  Numéro         Numéro du programme sélectionné (0 à 127) ; un numéro déjà
                  pris est échangé avec l'autre programme
   Disponibles    Fichiers SFZ du dossier des instruments : Entrée ou
                  double-clic (ou Ajouter) ajoute au numéro libre suivant
@@ -820,6 +826,8 @@ Alt+Shift+T      Dialogue Tempo, comme la fenêtre principale
                  playhead + avancer le playhead d'une valeur de grille
   Alt+I          Insérer une note sans avancer le playhead
   Ctrl+Shift+N   Ouvrir le dialog d'insertion (note, durée, vélocité)
+  Ctrl+Shift+E   Insérer un événement (note, CC, Pitch Bend, Program Change) ; le
+                 curseur va sur le nouvel événement
   A              Insérer une note entre l'événement courant et le suivant (au pas
                  médian entre les deux), curseur sur la nouvelle note
   R              Rafraîchir la liste des événements (utile si le pattern a été modifié

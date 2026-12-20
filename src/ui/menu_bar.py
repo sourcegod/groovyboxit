@@ -174,6 +174,8 @@ MENUS = [
         Item("Insérer un &media…", call="_insert_media_dialog", windows=P),
         # Phase 9 étape 24d1 (§ 24a1 I1) : juste après, sans raccourci (Sonar)
         Item("Insérer des me&sures vides…", call="_insert_time_dialog", windows=PM),
+        # Phase 9 étape 26b4 : note, CC, Pitch Bend, Program Change
+        Item("&Insérer un événement…", "Ctrl+Shift+E", windows=PM),
         Item("&Tempos…", "Alt+Shift+T", windows=PM),
         SEP,
         # éditeur MIDI (Phase 9 étape 3f1, § 3a E9)
@@ -276,6 +278,8 @@ MENUS = [
             Item("Quantiser avec les &derniers réglages", "Shift+Q", windows=PM),
             Item("Quantiser &avec dialogue…", "Ctrl+Shift+Q", windows=PM),
             Item("Quantisation à l'&enregistrement…", "Alt+Shift+Q", windows=PM),
+            # sans raccourci depuis 26b4 (Ctrl+Shift+E : insérer un événement)
+            Item("&Générer un motif sur une ligne…", call="_gen_row_dialog", windows=P),
             SEP,
             # éditeur MIDI : événement ou accord sélectionné (3f1, § 3a E9)
             Submenu("&Note", [

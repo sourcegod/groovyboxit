@@ -22,8 +22,20 @@ def _tab_order(*widgets):
     """Ordre de Tab explicite des dialogues d'édition (Phase 9 étape 26b3) :
     widgets dans l'ordre (None ignorés), focus sur le premier."""
     order = [w for w in widgets if w is not None]
+    # libellé de chaque champ : le StaticText qui le précède parmi les
+    # enfants. wxGTK relie un libellé au champ qui le suit dans l'ordre de
+    # Tab (lien que lit Orca) : déplacé sans lui, le champ perdait son nom
+    # (« Bouton de réglage », essai de 26b4)
+    children = list(order[0].GetParent().GetChildren())
+    labels = {}
+    for w in order:
+        i = children.index(w)
+        if i > 0 and isinstance(children[i - 1], wx.StaticText):
+            labels[w] = children[i - 1]
     for prev, cur in zip(order, order[1:]):
         cur.MoveAfterInTabOrder(prev)
+    for w, label in labels.items():
+        label.MoveBeforeInTabOrder(w)
     order[0].SetFocus()
 
 
@@ -191,11 +203,13 @@ class _MidiEventEditDialog(wx.Dialog):
 
         # --- Position ---
         pos_lbl       = wx.StaticText(self, label="Position :")
+        # chaque libellé créé juste avant son champ : wxGTK relie un libellé
+        # au champ qui le suit (nom lu par Orca, essai de 26b4)
         bar_lbl       = wx.StaticText(self, label="Bar")
-        beat_lbl      = wx.StaticText(self, label="Beat")
-        tick_lbl      = wx.StaticText(self, label="Tick")
         self._bar_sp  = wx.SpinCtrl(self, min=1, max=num_bars,       initial=bar+1,  size=(55, -1))
+        beat_lbl      = wx.StaticText(self, label="Beat")
         self._beat_sp = wx.SpinCtrl(self, min=1, max=num_beats,      initial=beat+1, size=(55, -1))
+        tick_lbl      = wx.StaticText(self, label="Tick")
         self._tick_sp = wx.SpinCtrl(self, min=1, max=steps_per_beat, initial=tick+1, size=(55, -1))
         # Noms accessibles distincts (lecteur d'écran) : un SpinCtrl seul
         # n'annonce que sa valeur, jamais le StaticText voisin — voir
@@ -403,11 +417,13 @@ class _CcEventEditDialog(wx.Dialog):
 
         # --- Position ---
         pos_lbl       = wx.StaticText(self, label="Position :")
+        # chaque libellé créé juste avant son champ : wxGTK relie un libellé
+        # au champ qui le suit (nom lu par Orca, essai de 26b4)
         bar_lbl       = wx.StaticText(self, label="Bar")
-        beat_lbl      = wx.StaticText(self, label="Beat")
-        tick_lbl      = wx.StaticText(self, label="Tick")
         self._bar_sp  = wx.SpinCtrl(self, min=1, max=num_bars,       initial=bar+1,  size=(55, -1))
+        beat_lbl      = wx.StaticText(self, label="Beat")
         self._beat_sp = wx.SpinCtrl(self, min=1, max=num_beats,      initial=beat+1, size=(55, -1))
+        tick_lbl      = wx.StaticText(self, label="Tick")
         self._tick_sp = wx.SpinCtrl(self, min=1, max=steps_per_beat, initial=tick+1, size=(55, -1))
         # Noms accessibles distincts (lecteur d'écran) : un SpinCtrl seul
         # n'annonce que sa valeur, jamais le StaticText voisin — voir

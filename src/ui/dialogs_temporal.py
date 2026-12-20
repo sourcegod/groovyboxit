@@ -721,7 +721,8 @@ _TYPE_KEY = {_TYPE_ALL: "all", _TYPE_NOTE: "note", _TYPE_BEND: "bend", _TYPE_MOD
 # Canal et numéros de CC (Phase 9 étape 26b1, § 26a1 F1 et F2) : canaux
 # affichés de 1 à 16 (données 0-15) ; « 7 Channel Volume », « 3 » sans nom
 CHANNEL_LABELS = ["Tous les canaux"] + [f"Canal {c}" for c in range(1, 17)]
-CC_NUMBER_LABELS = [f"{n} {CC_NAMES[n]}" if n in CC_NAMES else str(n) for n in range(128)]
+# « 7 - Channel Volume », comme les programmes (demande à l'essai de 26b4)
+CC_NUMBER_LABELS = [f"{n} - {CC_NAMES[n]}" if n in CC_NAMES else str(n) for n in range(128)]
 # programmes affichés avec leur numéro réel 0-127, « 0 - Acoustic Grand
 # Piano » comme les propriétés de la piste (demande à l'essai de 26b2)
 PROGRAM_LABELS = [f"{p} - {name}" for p, name in enumerate(GM_PATCH_NAMES)]

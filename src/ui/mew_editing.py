@@ -2,6 +2,7 @@ import wx
 from rack import InstrumentType
 from pattern import ETYPE_GRID, ETYPE_KIT, ETYPE_PATCH
 from ui.midi_editor_dialogs import _NoteEditDialog, _MidiEventEditDialog, _CcEventEditDialog
+from ui.mw_insert_event import sync_bank_after_edit
 
 
 class EditingMixin:
@@ -14,6 +15,33 @@ class EditingMixin:
         # liste des événements rafraîchie par _insert_time (refresh), avant l'annonce
         return self._parent._insert_time_dialog(
             parent=self, status=self._set_status, tracks=[self._parent._player._cur_track])
+
+    def _insert_event_dialog(self):
+        """Insertion > Insérer un événement… (Ctrl+Shift+E, Phase 9 étape
+        26b4) : même dialogue que la fenêtre principale, posé sur l'éditeur ;
+        curseur sur le nouvel événement."""
+        defaults = {"note": self._vk_note}
+        if self._insert_last_vel is not None:
+            defaults["vel"] = self._insert_last_vel
+        new_ev = self._parent._insert_event_dialog(
+            parent=self, status=self._set_status, defaults=defaults,
+            after=self._show_inserted_event)
+        if new_ev is not None and new_ev["type"] == "note":
+            self._insert_last_vel = new_ev["vel"]
+        return new_ev
+
+    _INSERTED_KEYS = ("type", "etype", "track", "offset", "event_idx", "pad", "cc_num")
+
+    def _show_inserted_event(self, new_ev):
+        """Curseur sur l'événement inséré ; complément d'annonce s'il n'est
+        pas dans la liste affichée."""
+        for i, e in enumerate(self._events):
+            if all(e.get(k) == new_ev.get(k) for k in self._INSERTED_KEYS):
+                self._navigate_to(i)
+                return ""
+        if new_ev["type"] != "note" and self._view_mode == self.MODE_NOTES:
+            return " — visible en Tous les événements (Ctrl+2)"
+        return " — hors de la liste (limiteurs ou pistes sélectionnées)"
 
     def _edit_note_dialog(self):
         if not self._events:
@@ -181,15 +209,7 @@ class EditingMixin:
         (Phase 7 étape 17h1, § 17e3 O3) : un Program Change d'entête (1.1.1)
         donne son canal à la piste ; puis poursuite, pour entendre aussitôt
         l'instrument modifié."""
-        parent = self._parent
-        router = parent._router
-        track  = new_ev["track"]
-        if track >= router.num_tracks or router._chan_slot_of(track) is None:
-            return
-        if new_ev["type"] == "pgm" and new_ev["offset"] == 0:
-            router.set_track_channel(track, new_ev["channel"])
-        router.chase(parent._player._pattern._tape, parent._player._current_offset())
-        parent._refresh_track_list()
+        sync_bank_after_edit(self._parent, new_ev)
 
     # ------------------------------------------------------------------
     # Duplication / Insertion (étape 7i)

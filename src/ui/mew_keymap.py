@@ -1,6 +1,7 @@
 import wx
 
 from . import menu_bar
+from .gtk_listbox import select_with_cursor
 
 
 class KeymapMixin:
@@ -20,6 +21,20 @@ class KeymapMixin:
         self._parent._midi_editor_view_mode = mode
         self._refresh()
         self._set_status(message + (", sélection effacée" if cleared else ""))
+        # vrai curseur GTK sur la ligne courante de la nouvelle liste, après
+        # un court délai (liste refaite d'abord) : Orca la lit sans attendre
+        # une flèche (essai de 26b4 ; posé tout de suite, rien n'était lu)
+        wx.CallLater(self.MODE_CURSOR_MS, self._show_mode_cursor, mode)
+
+    MODE_CURSOR_MS = 200
+
+    def _show_mode_cursor(self, mode):
+        if not self or self._view_mode != mode or not self._events:
+            return                         # fenêtre fermée, ou autre mode depuis
+        self._skip_listbox_announce = True
+        select_with_cursor(self._event_lb, min(self._midi_editor._cur_idx,
+                                               len(self._events) - 1))
+        self._skip_listbox_announce = False
 
     def _on_key(self, evt):
         key   = evt.GetKeyCode()
@@ -207,6 +222,10 @@ class KeymapMixin:
         # des limiteurs, comme dans la fenêtre principale (R2).
         if ctrl and shift and (ukey in (ord('n'), ord('N')) or key == ord('N')):
             self._insert_dialog()
+            return
+        # Ctrl+Shift+E : insérer un événement (Phase 9 étape 26b4)
+        if ctrl and shift and not alt and (ukey in (ord('e'), ord('E')) or key == ord('E')):
+            self._insert_event_dialog()
             return
         if ctrl and shift and (ukey == ord('i') or key == ord('I')):
             if self._parent._limiter_select_dialog(parent=self, status=self._set_status):
