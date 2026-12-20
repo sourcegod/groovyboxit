@@ -49,9 +49,11 @@ class _NoteEditDialog(wx.Dialog):
         self._vel_ctrl = wx.SpinCtrl(self, min=1, max=127,
                                      initial=max(1, ev["vel"]), size=(80, -1))
 
-        chan_lbl        = wx.StaticText(self, label="Canal MIDI (0-15) :")
-        self._chan_ctrl = wx.SpinCtrl(self, min=0, max=15,
-                                      initial=ev.get("channel", 0), size=(60, -1))
+        # canal affiché de 1 à 16 (Phase 9 étape 26b1, § 26a1 F5)
+        chan_lbl        = wx.StaticText(self, label="Canal (1..16) :")
+        self._chan_ctrl = wx.SpinCtrl(self, min=1, max=16,
+                                      initial=ev.get("channel", 0) + 1, size=(60, -1))
+        self._chan_ctrl.SetName("Canal")
 
         ok_btn     = wx.Button(self, wx.ID_OK,     "Ok")
         cancel_btn = wx.Button(self, wx.ID_CANCEL, "Annuler")
@@ -109,7 +111,8 @@ class _NoteEditDialog(wx.Dialog):
         return self._vel_ctrl.GetValue()
 
     def get_channel(self):
-        return self._chan_ctrl.GetValue()
+        """Canal 0..15 (affiché 1..16)."""
+        return self._chan_ctrl.GetValue() - 1
 
 
 class _MidiEventEditDialog(wx.Dialog):
@@ -196,9 +199,10 @@ class _MidiEventEditDialog(wx.Dialog):
                                    initial=max(1, ev.get("vel", 100)), size=(70, -1))
 
         # --- Canal MIDI ---
-        chan_lbl      = wx.StaticText(self, label="Canal MIDI (0-15) :")
-        self._chan_sp = wx.SpinCtrl(self, min=0, max=15,
-                                    initial=ev.get("channel", 0), size=(60, -1))
+        chan_lbl      = wx.StaticText(self, label="Canal (1..16) :")   # 26b1, F5
+        self._chan_sp = wx.SpinCtrl(self, min=1, max=16,
+                                    initial=ev.get("channel", 0) + 1, size=(60, -1))
+        self._chan_sp.SetName("Canal")
 
         # --- Boutons ---
         ok_btn     = wx.Button(self, wx.ID_OK,     "Ok")
@@ -319,7 +323,8 @@ class _MidiEventEditDialog(wx.Dialog):
         return self._vel_sp.GetValue()
 
     def get_channel(self):
-        return self._chan_sp.GetValue()
+        """Canal 0..15 (affiché 1..16)."""
+        return self._chan_sp.GetValue() - 1
 
 
 class _CcEventEditDialog(wx.Dialog):
@@ -360,8 +365,9 @@ class _CcEventEditDialog(wx.Dialog):
             initial = ev["value"]
         else:   # "pgm" — Program Change
             title, val_label, val_min, val_max = (
-                "Éditer Program Change", "Program (0..127) :", 0, 127)
-            initial = ev["program"]
+                "Éditer Program Change", "Program (1..128) :", 1, 128)
+            initial = ev["program"] + 1          # affiché de 1 à 128 (26b1)
+        self._kind = kind
         super().__init__(parent, title=title,
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
 
@@ -478,7 +484,9 @@ class _CcEventEditDialog(wx.Dialog):
         return beat * self._steps_per_beat + tick
 
     def get_value(self):
-        return self._val_sp.GetValue()
+        """Valeur ; programme 0..127 (affiché 1..128)."""
+        value = self._val_sp.GetValue()
+        return value - 1 if self._kind == "pgm" else value
 
     def get_channel(self):
         """Canal 0..15 choisi, None sans champ canal (bend)."""

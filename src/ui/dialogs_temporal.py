@@ -1,5 +1,8 @@
 import wx
 
+from midi.midi_constants import CC_NAMES, GM_PATCH_NAMES
+from ui.gtk_listbox import select_with_cursor
+
 
 class BBTHelper:
     """Conversion step ↔ bar:beat:tick, partagée par les dialogs temporels."""
@@ -715,6 +718,26 @@ _TYPES_TO_COME = {7, 8, 9}
 _TYPE_KEY = {_TYPE_ALL: "all", _TYPE_NOTE: "note", _TYPE_BEND: "bend", _TYPE_MOD: "mod",
              _TYPE_CC: "cc", _TYPE_PGM: "pgm", _TYPE_TEMPO: "tempo"}
 
+# Canal et numéros de CC (Phase 9 étape 26b1, § 26a1 F1 et F2) : canaux
+# affichés de 1 à 16 (données 0-15) ; « 7 Channel Volume », « 3 » sans nom
+CHANNEL_LABELS = ["Tous les canaux"] + [f"Canal {c}" for c in range(1, 17)]
+CC_NUMBER_LABELS = [f"{n} {CC_NAMES[n]}" if n in CC_NAMES else str(n) for n in range(128)]
+# programmes affichés de 1 à 128 (données 0-127), « 1 - Acoustic Grand
+# Piano » comme les propriétés de la piste
+PROGRAM_LABELS = [f"{p + 1} - {name}" for p, name in enumerate(GM_PATCH_NAMES)]
+
+
+def _list_value(listbox, default):
+    """Ligne choisie d'une liste de 0 à 127, default sans choix."""
+    sel = listbox.GetSelection()
+    return default if sel == wx.NOT_FOUND else sel
+
+
+def _channel_value(listbox):
+    """Canal 0-15 choisi, None pour « Tous les canaux » ou sans choix."""
+    sel = listbox.GetSelection()
+    return None if sel in (wx.NOT_FOUND, 0) else sel - 1
+
 
 class EventFilterDialog(wx.Dialog):
     """Filtre/sélection des événements de l'éditeur MIDI par type, note, vélocité,
@@ -749,6 +772,15 @@ class EventFilterDialog(wx.Dialog):
         self._type_lb = wx.ListBox(self, choices=_EVT_TYPE_LABELS, style=wx.LB_SINGLE,
                                    size=(-1, 150))
         type_sizer.Add(self._type_lb, 1, wx.EXPAND | wx.ALL, 4)
+
+        # --- StaticBox Canal (Phase 9 étape 26b1, § 26a1 F1) : tous les
+        # types ; affiché de 1 à 16 comme les propriétés de la piste ---
+        chan_box   = wx.StaticBox(self, label="Canal")
+        chan_sizer = wx.StaticBoxSizer(chan_box, wx.VERTICAL)
+        self._channel_lb = wx.ListBox(self, choices=CHANNEL_LABELS, style=wx.LB_SINGLE,
+                                      size=(-1, 110))
+        self._channel_lb.SetName("Canal")
+        chan_sizer.Add(self._channel_lb, 1, wx.EXPAND | wx.ALL, 4)
 
         # --- StaticBox Notes ---
         notes_box   = wx.StaticBox(self, label="Notes")
@@ -802,48 +834,64 @@ class EventFilterDialog(wx.Dialog):
         # --- StaticBox CC générique (Phase 7 étape 4k) ---
         cc_box   = wx.StaticBox(self, label="CC générique")
         cc_sizer = wx.StaticBoxSizer(cc_box, wx.VERTICAL)
+        # numéros avec leurs noms (Phase 9 étape 26b1, § 26a1 F2), en listes
+        # comme Note Bas / Haut
         cc_num_lo_label = wx.StaticText(self, label="Numéro CC Bas :")
-        self._cc_num_lo_spin = wx.SpinCtrl(self, min=0, max=127, size=(70, -1))
+        self._cc_num_lo_lb = wx.ListBox(self, choices=CC_NUMBER_LABELS, style=wx.LB_SINGLE,
+                                        size=(-1, 110))
         cc_num_hi_label = wx.StaticText(self, label="Numéro CC Haut :")
-        self._cc_num_hi_spin = wx.SpinCtrl(self, min=0, max=127, size=(70, -1))
+        self._cc_num_hi_lb = wx.ListBox(self, choices=CC_NUMBER_LABELS, style=wx.LB_SINGLE,
+                                        size=(-1, 110))
         cc_val_lo_label = wx.StaticText(self, label="Valeur Bas :")
         self._cc_val_lo_spin = wx.SpinCtrl(self, min=0, max=127, size=(70, -1))
         cc_val_hi_label = wx.StaticText(self, label="Valeur Haut :")
         self._cc_val_hi_spin = wx.SpinCtrl(self, min=0, max=127, size=(70, -1))
         # Noms accessibles : un SpinCtrl seul n'annonce que sa valeur, jamais
         # le StaticText voisin (cf. feedback_accessibility_spinctrl).
-        self._cc_num_lo_spin.SetName("Numéro CC Bas")
-        self._cc_num_hi_spin.SetName("Numéro CC Haut")
+        self._cc_num_lo_lb.SetName("Numéro CC Bas")
+        self._cc_num_hi_lb.SetName("Numéro CC Haut")
         self._cc_val_lo_spin.SetName("Valeur CC Bas")
         self._cc_val_hi_spin.SetName("Valeur CC Haut")
         cc_num_row = wx.BoxSizer(wx.HORIZONTAL)
-        cc_num_row.Add(cc_num_lo_label,       0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
-        cc_num_row.Add(self._cc_num_lo_spin,  0, wx.RIGHT, 12)
-        cc_num_row.Add(cc_num_hi_label,       0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
-        cc_num_row.Add(self._cc_num_hi_spin,  0)
+        cc_lo_col = wx.BoxSizer(wx.VERTICAL)
+        cc_lo_col.Add(cc_num_lo_label,     0, wx.BOTTOM, 2)
+        cc_lo_col.Add(self._cc_num_lo_lb,  1, wx.EXPAND)
+        cc_hi_col = wx.BoxSizer(wx.VERTICAL)
+        cc_hi_col.Add(cc_num_hi_label,     0, wx.BOTTOM, 2)
+        cc_hi_col.Add(self._cc_num_hi_lb,  1, wx.EXPAND)
+        cc_num_row.Add(cc_lo_col, 1, wx.EXPAND | wx.RIGHT, 4)
+        cc_num_row.Add(cc_hi_col, 1, wx.EXPAND | wx.LEFT, 4)
         cc_val_row = wx.BoxSizer(wx.HORIZONTAL)
         cc_val_row.Add(cc_val_lo_label,       0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
         cc_val_row.Add(self._cc_val_lo_spin,  0, wx.RIGHT, 12)
         cc_val_row.Add(cc_val_hi_label,       0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
         cc_val_row.Add(self._cc_val_hi_spin,  0)
-        cc_sizer.Add(cc_num_row, 0, wx.ALL, 4)
+        cc_sizer.Add(cc_num_row, 0, wx.EXPAND | wx.ALL, 4)
         cc_sizer.Add(cc_val_row, 0, wx.ALL, 4)
 
         # --- StaticBox Program Change (Phase 7 étape 4k) ---
         pgm_box   = wx.StaticBox(self, label="Program Change")
         pgm_sizer = wx.StaticBoxSizer(pgm_box, wx.VERTICAL)
+        # programmes en listes de 1 à 128 avec leurs noms GM, comme les
+        # propriétés de la piste (Phase 9 étape 26b1, demande à l'essai)
         pgm_lo_label = wx.StaticText(self, label="Program Bas :")
-        self._pgm_lo_spin = wx.SpinCtrl(self, min=0, max=127, size=(70, -1))
+        self._pgm_lo_lb = wx.ListBox(self, choices=PROGRAM_LABELS, style=wx.LB_SINGLE,
+                                     size=(-1, 110))
         pgm_hi_label = wx.StaticText(self, label="Program Haut :")
-        self._pgm_hi_spin = wx.SpinCtrl(self, min=0, max=127, size=(70, -1))
-        self._pgm_lo_spin.SetName("Program Bas")
-        self._pgm_hi_spin.SetName("Program Haut")
+        self._pgm_hi_lb = wx.ListBox(self, choices=PROGRAM_LABELS, style=wx.LB_SINGLE,
+                                     size=(-1, 110))
+        self._pgm_lo_lb.SetName("Program Bas")
+        self._pgm_hi_lb.SetName("Program Haut")
         pgm_row = wx.BoxSizer(wx.HORIZONTAL)
-        pgm_row.Add(pgm_lo_label,      0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
-        pgm_row.Add(self._pgm_lo_spin, 0, wx.RIGHT, 12)
-        pgm_row.Add(pgm_hi_label,      0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
-        pgm_row.Add(self._pgm_hi_spin, 0)
-        pgm_sizer.Add(pgm_row, 0, wx.ALL, 4)
+        pgm_lo_col = wx.BoxSizer(wx.VERTICAL)
+        pgm_lo_col.Add(pgm_lo_label,     0, wx.BOTTOM, 2)
+        pgm_lo_col.Add(self._pgm_lo_lb,  1, wx.EXPAND)
+        pgm_hi_col = wx.BoxSizer(wx.VERTICAL)
+        pgm_hi_col.Add(pgm_hi_label,     0, wx.BOTTOM, 2)
+        pgm_hi_col.Add(self._pgm_hi_lb,  1, wx.EXPAND)
+        pgm_row.Add(pgm_lo_col, 1, wx.EXPAND | wx.RIGHT, 4)
+        pgm_row.Add(pgm_hi_col, 1, wx.EXPAND | wx.LEFT, 4)
+        pgm_sizer.Add(pgm_row, 0, wx.EXPAND | wx.ALL, 4)
 
         # --- StaticBox Position de la sélection ---
         pos_box   = wx.StaticBox(self, label="Position de la sélection")
@@ -889,6 +937,7 @@ class EventFilterDialog(wx.Dialog):
         # --- Assemblage ---
         vbox = wx.BoxSizer(wx.VERTICAL)
         vbox.Add(type_sizer,      0, wx.EXPAND | wx.ALL, 6)
+        vbox.Add(chan_sizer,      0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 6)
         vbox.Add(notes_sizer,     0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 6)
         vbox.Add(bend_sizer,      0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 6)
         vbox.Add(cc_sizer,        0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 6)
@@ -912,12 +961,12 @@ class EventFilterDialog(wx.Dialog):
 
         # --- Tab order manuel (bug GTK/StaticBoxSizer, cf. TrackSelectDialog) ---
         self._tab_order_full = [
-            self._type_lb,
+            self._type_lb, self._channel_lb,
             self._note_lo_lb, self._note_hi_lb, self._vel_lo_spin, self._vel_hi_spin,
             self._pitch_lo_spin, self._pitch_hi_spin,
-            self._cc_num_lo_spin, self._cc_num_hi_spin,
+            self._cc_num_lo_lb, self._cc_num_hi_lb,
             self._cc_val_lo_spin, self._cc_val_hi_spin,
-            self._pgm_lo_spin, self._pgm_hi_spin,
+            self._pgm_lo_lb, self._pgm_hi_lb,
             self._pos_from_ctrl, self._pos_to_ctrl,
             self._active_cb, self._invert_cb,
             self._ok_btn, self._apply_btn, self._cancel_btn,
@@ -926,6 +975,11 @@ class EventFilterDialog(wx.Dialog):
 
         # --- Liaisons ---
         self._type_lb.Bind(wx.EVT_LISTBOX, self._on_type_change)
+        # curseur GTK posé à l'arrivée du focus (recette de § Avenant 24d4,
+        # point 4) : Orca lit la ligne choisie, pas la première
+        for lb in (self._channel_lb, self._cc_num_lo_lb, self._cc_num_hi_lb,
+                   self._pgm_lo_lb, self._pgm_hi_lb):
+            lb.Bind(wx.EVT_SET_FOCUS, self._show_list_cursor)
         self._ok_btn.Bind(wx.EVT_BUTTON,    self._on_ok)
         self._apply_btn.Bind(wx.EVT_BUTTON, self._on_apply)
         self._add_btn.Bind(wx.EVT_BUTTON,       self._on_add)
@@ -937,6 +991,12 @@ class EventFilterDialog(wx.Dialog):
         self.Bind(wx.EVT_CHAR_HOOK, self._on_key)
 
         self._type_lb.SetFocus()
+
+    def _show_list_cursor(self, event):
+        event.Skip()
+        lb = event.GetEventObject()
+        if lb.GetSelection() != wx.NOT_FOUND:
+            select_with_cursor(lb, lb.GetSelection())
 
     # ------------------------------------------------------------------
     # Compatibilité tests (délèguent à BBTHelper)
@@ -962,6 +1022,8 @@ class EventFilterDialog(wx.Dialog):
 
         self._active_cb.SetValue(state.get("active", True))
         self._invert_cb.SetValue(state.get("invert", False))
+        channel = state.get("channel")
+        self._channel_lb.SetSelection(0 if channel is None else channel + 1)   # F3
 
         pos_from = state.get("pos_from")
         pos_to   = state.get("pos_to")
@@ -978,12 +1040,12 @@ class EventFilterDialog(wx.Dialog):
         self._vel_hi_spin.SetValue(state.get("vel_hi", 127))
         self._pitch_lo_spin.SetValue(state.get("bend_lo", -8192))
         self._pitch_hi_spin.SetValue(state.get("bend_hi", 8191))
-        self._cc_num_lo_spin.SetValue(state.get("cc_num_lo", 0))
-        self._cc_num_hi_spin.SetValue(state.get("cc_num_hi", 127))
+        self._cc_num_lo_lb.SetSelection(state.get("cc_num_lo", 0))
+        self._cc_num_hi_lb.SetSelection(state.get("cc_num_hi", 127))
         self._cc_val_lo_spin.SetValue(state.get("cc_val_lo", 0))
         self._cc_val_hi_spin.SetValue(state.get("cc_val_hi", 127))
-        self._pgm_lo_spin.SetValue(state.get("pgm_lo", 0))
-        self._pgm_hi_spin.SetValue(state.get("pgm_hi", 127))
+        self._pgm_lo_lb.SetSelection(state.get("pgm_lo", 0))
+        self._pgm_hi_lb.SetSelection(state.get("pgm_hi", 127))
 
     def _on_clear_filter(self, event):
         """Réinitialise tous les champs de critères à un état permissif (pas la sélection)."""
@@ -991,18 +1053,19 @@ class EventFilterDialog(wx.Dialog):
         self._last_valid_type = _TYPE_ALL
         self._active_cb.SetValue(True)
         self._invert_cb.SetValue(False)
+        self._channel_lb.SetSelection(0)
         self._note_lo_lb.SetSelection(0)
         self._note_hi_lb.SetSelection(127)
         self._vel_lo_spin.SetValue(0)
         self._vel_hi_spin.SetValue(127)
         self._pitch_lo_spin.SetValue(-8192)
         self._pitch_hi_spin.SetValue(8191)
-        self._cc_num_lo_spin.SetValue(0)
-        self._cc_num_hi_spin.SetValue(127)
+        self._cc_num_lo_lb.SetSelection(0)
+        self._cc_num_hi_lb.SetSelection(127)
         self._cc_val_lo_spin.SetValue(0)
         self._cc_val_hi_spin.SetValue(127)
-        self._pgm_lo_spin.SetValue(0)
-        self._pgm_hi_spin.SetValue(127)
+        self._pgm_lo_lb.SetSelection(0)
+        self._pgm_hi_lb.SetSelection(127)
         self._pos_from_ctrl.SetValue(self._bbt.fmt(0))
         self._pos_to_ctrl.SetValue(self._bbt.fmt(self._total_steps - 1))
         self._update_group_enabled()
@@ -1033,10 +1096,10 @@ class EventFilterDialog(wx.Dialog):
             w.Enable(notes_on)
         for w in (self._pitch_lo_spin, self._pitch_hi_spin):
             w.Enable(bend_on)
-        for w in (self._cc_num_lo_spin, self._cc_num_hi_spin,
+        for w in (self._cc_num_lo_lb, self._cc_num_hi_lb,
                   self._cc_val_lo_spin, self._cc_val_hi_spin):
             w.Enable(cc_on)
-        for w in (self._pgm_lo_spin, self._pgm_hi_spin):
+        for w in (self._pgm_lo_lb, self._pgm_hi_lb):
             w.Enable(pgm_on)
 
     def _on_type_change(self, event):
@@ -1084,12 +1147,13 @@ class EventFilterDialog(wx.Dialog):
             "vel_hi":   self._vel_hi_spin.GetValue(),
             "bend_lo":  self._pitch_lo_spin.GetValue(),
             "bend_hi":  self._pitch_hi_spin.GetValue(),
-            "cc_num_lo": self._cc_num_lo_spin.GetValue(),
-            "cc_num_hi": self._cc_num_hi_spin.GetValue(),
+            "cc_num_lo": _list_value(self._cc_num_lo_lb, 0),
+            "cc_num_hi": _list_value(self._cc_num_hi_lb, 127),
+            "channel":  _channel_value(self._channel_lb),
             "cc_val_lo": self._cc_val_lo_spin.GetValue(),
             "cc_val_hi": self._cc_val_hi_spin.GetValue(),
-            "pgm_lo":   self._pgm_lo_spin.GetValue(),
-            "pgm_hi":   self._pgm_hi_spin.GetValue(),
+            "pgm_lo":   _list_value(self._pgm_lo_lb, 0),
+            "pgm_hi":   _list_value(self._pgm_hi_lb, 127),
             "pos_from": pos_from if pos_from is not None else 0,
             "pos_to":   pos_to   if pos_to   is not None else self._total_steps - 1,
         }

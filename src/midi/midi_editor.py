@@ -243,6 +243,10 @@ class MidiEditor:
             pos_from/to  num   — bornes en pas sur e["offset"], tous types ;
                                  pos_to inclut tout le pas qui le contient
                                  (fraction comprise, Phase 7 étape 6g2)
+            channel      int   — canal 0-15 de l'événement, tous types ; None
+                                 (défaut) = tous ; une ligne Tempo (sans
+                                 canal) ne passe qu'avec None (Phase 9
+                                 étape 26b1, § 26a1 F1)
         """
         if not criteria.get("active", True):
             matched = set(range(len(events)))
@@ -265,6 +269,7 @@ class MidiEditor:
         cc_val_hi    = criteria.get("cc_val_hi", 127)
         pgm_lo       = criteria.get("pgm_lo", 0)
         pgm_hi       = criteria.get("pgm_hi", 127)
+        channel      = criteria.get("channel")
 
         matched = set()
         for i, e in enumerate(events):
@@ -272,6 +277,8 @@ class MidiEditor:
             if pos_from is not None and offset < pos_from:
                 continue
             if pos_to is not None and offset >= int(pos_to) + 1:   # pas de pos_to inclus (6g2)
+                continue
+            if channel is not None and ("channel" not in e or e["channel"] != channel):
                 continue
 
             if etype_filter == "mod":

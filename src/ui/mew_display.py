@@ -232,7 +232,8 @@ class DisplayMixin:
         """Format du mode Tous les événements (Ctrl+2) — liste plate,
         "index: position, canal, type, numéro, val1, val2". i = position
         0-based dans self._events, affichée en index 1-based en tête de
-        ligne. Canal : vrai TapeEvent.channel (0-15, Phase 7 étape 1i) pour
+        ligne. Canal : vrai TapeEvent.channel (0-15, Phase 7 étape 1i),
+        affiché de 1 à 16 (Phase 9 étape 26b1, § 26a1 F5), pour
         tous les types — notes, CC générique/Program Change (Phase 7 étape
         4m) et Pitch Bend (ETYPE_BEND de _tape depuis l'étape 6d1, même
         format que les autres types). CC#1 (Mod Wheel) n'a plus de
@@ -244,11 +245,11 @@ class DisplayMixin:
         if e["type"] == "note":
             name   = self._event_note_name(e)
             number = self._event_pitch_number(e)
-            canal  = e.get("channel", 0)
+            canal  = e.get("channel", 0) + 1
             return (f"{mark}{i+1}: {bbt}, Canal {canal}, Note, "
                     f"{number} ({name}), Durée {e['dur']}ms, Vel {e['vel']}")
         elif e["type"] == "bend":
-            return (f"{mark}{i+1}: {bbt}, Canal {e.get('channel', 0)}, Pitch Bend, "
+            return (f"{mark}{i+1}: {bbt}, Canal {e.get('channel', 0) + 1}, Pitch Bend, "
                     f"Valeur {e['value']:+d}")
         elif e["type"] == "cc":
             # CC générique capturé dans _tape : vrai canal du TapeEvent, et
@@ -257,7 +258,7 @@ class DisplayMixin:
             cc_num = e["cc_num"]
             name   = describe_cc(cc_num)
             num    = f"{cc_num} ({name})" if name else str(cc_num)
-            return (f"{mark}{i+1}: {bbt}, Canal {e.get('channel', 0)}, CC, "
+            return (f"{mark}{i+1}: {bbt}, Canal {e.get('channel', 0) + 1}, CC, "
                     f"Numéro {num}, Valeur {e['value']}")
         elif e["type"] == "tempo":
             # Piste « Tempo » (Phase 7 étape 19f1, § 19a1 T9) : pas de canal
@@ -269,8 +270,8 @@ class DisplayMixin:
             program = e["program"]
             channel = e.get("channel", 0)
             name    = describe_program(program, is_drum=(channel == 9))
-            prog    = f"{program} ({name})" if name else str(program)
-            return (f"{mark}{i+1}: {bbt}, Canal {channel}, Program Change, "
+            prog    = f"{program + 1} ({name})" if name else str(program + 1)   # 1-128 (26b1)
+            return (f"{mark}{i+1}: {bbt}, Canal {channel + 1}, Program Change, "
                     f"Program {prog}")
         return str(e)
 

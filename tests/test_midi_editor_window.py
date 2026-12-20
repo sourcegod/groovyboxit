@@ -266,7 +266,7 @@ def test_event_label_all_note_patch_format():
     ev   = _note_ev(track=0, pad=60, vel=100, dur=500, channel=0)
     name = midi_to_note_name(60)
     assert win._event_label_all(0, ev) == \
-        f"  1: 1:1:1, Canal 0, Note, 60 ({name}), Durée 500ms, Vel 100"
+        f"  1: 1:1:1, Canal 1, Note, 60 ({name}), Durée 500ms, Vel 100"
 
 
 def test_event_label_all_note_selected_marks_line():
@@ -279,13 +279,13 @@ def test_event_label_all_note_canal_is_real_channel():
     """Canal = TapeEvent.channel réel (Phase 7 étape 1i), indépendant de la piste."""
     win = _FakeEventLabelWindow()
     ev  = _note_ev(track=4, channel=9)
-    assert "Canal 9" in win._event_label_all(0, ev)
+    assert "Canal 10" in win._event_label_all(0, ev)
 
 def test_event_label_all_note_canal_defaults_to_zero():
     win = _FakeEventLabelWindow()
     ev  = _note_ev(track=4)
     del ev["channel"]   # simule un event_info sans champ "channel" (défensif)
-    assert "Canal 0" in win._event_label_all(0, ev)
+    assert "Canal 1" in win._event_label_all(0, ev)
 
 
 def test_event_label_all_note_index_is_list_position():
@@ -299,20 +299,20 @@ def test_event_label_all_cc1_shows_modulation_wheel_name():
     il s'affiche comme un CC générique, avec son nom standard MIDI 1.0."""
     win = _FakeEventLabelWindow()
     assert win._event_label_all(0, _cc_ev(cc_num=1, value=90, channel=2)) == \
-        "  1: 1:1:1, Canal 2, CC, Numéro 1 (Modulation Wheel), Valeur 90"
+        "  1: 1:1:1, Canal 3, CC, Numéro 1 (Modulation Wheel), Valeur 90"
 
 
 def test_event_label_all_bend_format():
     """Phase 7 étape 6d1 : même format que les autres types (index, canal)."""
     win = _FakeEventLabelWindow()
     ev  = {"type": "bend", "track": 0, "bar": 0, "step": 0, "value": 500, "channel": 3}
-    assert win._event_label_all(0, ev) == "  1: 1:1:1, Canal 3, Pitch Bend, Valeur +500"
+    assert win._event_label_all(0, ev) == "  1: 1:1:1, Canal 4, Pitch Bend, Valeur +500"
 
 
 def test_event_label_all_bend_negative_value():
     win = _FakeEventLabelWindow()
     ev  = {"type": "bend", "track": 0, "bar": 0, "step": 0, "value": -8192, "channel": 0}
-    assert win._event_label_all(4, ev) == "  5: 1:1:1, Canal 0, Pitch Bend, Valeur -8192"
+    assert win._event_label_all(4, ev) == "  5: 1:1:1, Canal 1, Pitch Bend, Valeur -8192"
 
 
 # ---------------------------------------------------------------------------
@@ -332,27 +332,27 @@ def _pgm_ev(track=0, program=41, channel=0):
 def test_event_label_all_cc_known_controller_shows_name():
     win = _FakeEventLabelWindow()
     assert win._event_label_all(0, _cc_ev(cc_num=74, value=90)) == \
-        "  1: 1:1:1, Canal 0, CC, Numéro 74 (Brightness), Valeur 90"
+        "  1: 1:1:1, Canal 1, CC, Numéro 74 (Brightness), Valeur 90"
 
 
 def test_event_label_all_cc_unknown_controller_shows_number_only():
     win = _FakeEventLabelWindow()
     assert win._event_label_all(0, _cc_ev(cc_num=3, value=10)) == \
-        "  1: 1:1:1, Canal 0, CC, Numéro 3, Valeur 10"
+        "  1: 1:1:1, Canal 1, CC, Numéro 3, Valeur 10"
 
 
 def test_event_label_all_cc_uses_real_channel_not_track():
     """CC générique vit dans _tape : vrai canal, pas le numéro de piste en
     substitut comme pour mod/bend."""
     win = _FakeEventLabelWindow()
-    assert "Canal 9" in win._event_label_all(0, _cc_ev(track=4, channel=9))
+    assert "Canal 10" in win._event_label_all(0, _cc_ev(track=4, channel=9))
 
 
 def test_event_label_all_cc_channel_defaults_to_zero():
     win = _FakeEventLabelWindow()
     ev  = _cc_ev(track=4)
     del ev["channel"]
-    assert "Canal 0" in win._event_label_all(0, ev)
+    assert "Canal 1" in win._event_label_all(0, ev)
 
 
 def test_event_label_all_cc_selected_marks_line():
@@ -363,20 +363,20 @@ def test_event_label_all_cc_selected_marks_line():
 def test_event_label_all_pgm_melodic_shows_gm_patch_name():
     win = _FakeEventLabelWindow()
     assert win._event_label_all(0, _pgm_ev(program=41)) == \
-        "  1: 1:1:1, Canal 0, Program Change, Program 41 (Viola)"
+        "  1: 1:1:1, Canal 1, Program Change, Program 42 (Viola)"     # 1-128 (26b1)
 
 
 def test_event_label_all_pgm_channel_10_shows_gm2_drumkit_name():
     """Canal 10 (0-indexé 9) = percussion GM : table des kits GM2."""
     win = _FakeEventLabelWindow()
     assert win._event_label_all(0, _pgm_ev(program=25, channel=9)) == \
-        "  1: 1:1:1, Canal 9, Program Change, Program 25 (TR-808 Kit)"
+        "  1: 1:1:1, Canal 10, Program Change, Program 26 (TR-808 Kit)"
 
 
 def test_event_label_all_pgm_unnamed_drumkit_shows_number_only():
     win = _FakeEventLabelWindow()
     assert win._event_label_all(0, _pgm_ev(program=1, channel=9)) == \
-        "  1: 1:1:1, Canal 9, Program Change, Program 1"
+        "  1: 1:1:1, Canal 10, Program Change, Program 2"
 
 
 def test_event_label_all_pgm_index_is_list_position():

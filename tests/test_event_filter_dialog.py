@@ -348,7 +348,7 @@ def test_clear_filter_resets_to_permissive_state():
         "note_lo": 0, "note_hi": 127, "vel_lo": 0, "vel_hi": 127,
         "bend_lo": -8192, "bend_hi": 8191,
         "cc_num_lo": 0, "cc_num_hi": 127, "cc_val_lo": 0, "cc_val_hi": 127,
-        "pgm_lo": 0, "pgm_hi": 127,
+        "pgm_lo": 0, "pgm_hi": 127, "channel": None,          # tous les canaux (26b1)
         "pos_from": 0, "pos_to": TOTAL - 1,
     }
     teardown(app, frame, dlg)
@@ -532,9 +532,9 @@ def test_cc_group_enabled_only_when_type_cc():
     app, frame, dlg = make_dlg()
     dlg._type_lb.SetSelection(TYPE_CC)
     dlg._update_group_enabled()
-    assert dlg._cc_num_lo_spin.IsEnabled() is True
+    assert dlg._cc_num_lo_lb.IsEnabled() is True
     assert dlg._cc_val_hi_spin.IsEnabled() is True
-    assert dlg._pgm_lo_spin.IsEnabled()    is False
+    assert dlg._pgm_lo_lb.IsEnabled()    is False
     assert dlg._note_lo_lb.IsEnabled()     is False
     assert dlg._pitch_lo_spin.IsEnabled()  is False
     teardown(app, frame, dlg)
@@ -544,9 +544,9 @@ def test_pgm_group_enabled_only_when_type_pgm():
     app, frame, dlg = make_dlg()
     dlg._type_lb.SetSelection(TYPE_PGM)
     dlg._update_group_enabled()
-    assert dlg._pgm_lo_spin.IsEnabled()    is True
-    assert dlg._pgm_hi_spin.IsEnabled()    is True
-    assert dlg._cc_num_lo_spin.IsEnabled() is False
+    assert dlg._pgm_lo_lb.IsEnabled()    is True
+    assert dlg._pgm_hi_lb.IsEnabled()    is True
+    assert dlg._cc_num_lo_lb.IsEnabled() is False
     teardown(app, frame, dlg)
 
 
@@ -554,8 +554,8 @@ def test_cc_and_pgm_groups_disabled_when_type_all():
     app, frame, dlg = make_dlg()
     dlg._type_lb.SetSelection(0)
     dlg._update_group_enabled()
-    assert dlg._cc_num_lo_spin.IsEnabled() is False
-    assert dlg._pgm_lo_spin.IsEnabled()    is False
+    assert dlg._cc_num_lo_lb.IsEnabled() is False
+    assert dlg._pgm_lo_lb.IsEnabled()    is False
     teardown(app, frame, dlg)
 
 
@@ -570,12 +570,12 @@ def test_cc_pgm_default_ranges_are_permissive():
 
 def test_cc_pgm_ranges_passed_through_get_criteria():
     app, frame, dlg = make_dlg()
-    dlg._cc_num_lo_spin.SetValue(70)
-    dlg._cc_num_hi_spin.SetValue(80)
+    dlg._cc_num_lo_lb.SetSelection(70)
+    dlg._cc_num_hi_lb.SetSelection(80)
     dlg._cc_val_lo_spin.SetValue(10)
     dlg._cc_val_hi_spin.SetValue(90)
-    dlg._pgm_lo_spin.SetValue(40)
-    dlg._pgm_hi_spin.SetValue(50)
+    dlg._pgm_lo_lb.SetSelection(40)
+    dlg._pgm_hi_lb.SetSelection(50)
     c = dlg.get_criteria()
     assert (c["cc_num_lo"], c["cc_num_hi"]) == (70, 80)
     assert (c["cc_val_lo"], c["cc_val_hi"]) == (10, 90)
@@ -621,9 +621,9 @@ def test_tab_order_includes_cc_group_when_type_cc():
     dlg._type_lb.SetSelection(TYPE_CC)
     dlg._update_group_enabled()
     order = [w for w in dlg._tab_order_full if w.IsEnabled()]
-    assert dlg._cc_num_lo_spin in order
+    assert dlg._cc_num_lo_lb in order
     assert dlg._cc_val_hi_spin in order
-    assert dlg._pgm_lo_spin not in order
+    assert dlg._pgm_lo_lb not in order
     assert dlg._note_lo_lb  not in order
     teardown(app, frame, dlg)
 
@@ -632,12 +632,12 @@ def test_cc_pgm_spinctrls_have_accessible_names():
     """Un SpinCtrl seul n'annonce que sa valeur : nom accessible obligatoire
     (cf. feedback_accessibility_spinctrl)."""
     app, frame, dlg = make_dlg()
-    assert dlg._cc_num_lo_spin.GetName() == "Numéro CC Bas"
-    assert dlg._cc_num_hi_spin.GetName() == "Numéro CC Haut"
+    assert dlg._cc_num_lo_lb.GetName() == "Numéro CC Bas"
+    assert dlg._cc_num_hi_lb.GetName() == "Numéro CC Haut"
     assert dlg._cc_val_lo_spin.GetName() == "Valeur CC Bas"
     assert dlg._cc_val_hi_spin.GetName() == "Valeur CC Haut"
-    assert dlg._pgm_lo_spin.GetName()    == "Program Bas"
-    assert dlg._pgm_hi_spin.GetName()    == "Program Haut"
+    assert dlg._pgm_lo_lb.GetName()    == "Program Bas"
+    assert dlg._pgm_hi_lb.GetName()    == "Program Haut"
     teardown(app, frame, dlg)
 
 

@@ -23733,3 +23733,40 @@ perte du focus et à la validation.
 des canaux des propriétés (essai) → 26c1 tests de 26b1 et 26b2 → 26d1
 données de la série (sans wx) → 26e1 tests des données → 26f1 dialogue,
 menu, appli, aide F1 (essai) → 26g1 tests → 26h1 clôture.
+
+### Avancement 26b1 (filtre : canal, noms des CC ; canaux 1 à 16 dans l'éditeur)
+
+- `filter_events` : critère `channel` (None = tous ; tous types ; une
+  ligne Tempo, sans canal, ne passe qu'avec None).
+- `EventFilterDialog` : groupe « Canal » après le Type (« Tous les
+  canaux », Canal 1 à 16 ; `CHANNEL_LABELS`), dans l'ordre de Tab, l'état
+  gardé et « Effacer le filtre » ; Numéro CC Bas / Haut en listes de 128
+  lignes « 7 Channel Volume » (`CC_NUMBER_LABELS`, depuis `CC_NAMES`) ;
+  curseur GTK posé à l'arrivée du focus dans ces trois listes (recette de
+  24d4, point 4).
+- F5 : liste Ctrl+2 « Canal 1 » à « Canal 16 » ; dialogues d'édition
+  et d'insertion d'une note « Canal (1..16) » (nom accessible « Canal »),
+  données 0-15 (`get_channel` − 1) ; le dialogue des CC l'était déjà.
+- Demande à l'essai (points 1 à 6 concluants) : programmes en listes
+  nommées. Program Bas / Haut en listes de 128 lignes « 1 - Acoustic
+  Grand Piano » (`PROGRAM_LABELS`, format des propriétés de la piste,
+  noms GM mélodiques) ; programmes affichés de 1 à 128 dans la liste
+  Ctrl+2 (« Program 42 (Viola) ») et le dialogue d'édition du Program
+  Change (« Program (1..128) », `get_value` − 1) ; données 0-127. Le type
+  Program Change du filtre n'est proposé qu'en mode Tous les événements
+  (Ctrl+2), comme le Pitch Bend et les CC (comportement de la Phase 7
+  étape 4k).
+- Tests ajustés : `test_event_filter_dialog.py` (listes, critère canal),
+  `test_midi_editor_window.py` (libellés Canal 1-16, Program 1-128),
+  `test_cc_event_edit_dialog.py` (Program 1-128).
+- Aide F1 (filtre, canaux, programmes).
+- Notes de l'utilisateur à l'essai, pour la suite :
+  - ordre de Tab des boutons non standard selon les dialogues (Annuler
+    avant Ok dans les uns, après dans les autres) : à uniformiser, comme
+    les listes (chantier à venir) ;
+  - série de contrôleurs : champ « Palier » après Valeur de départ /
+    d'arrivée (défaut 1), écart de valeur entre deux événements ; à
+    évaluer au dialogue (26f1) ;
+  - pas d'élément de menu pour insérer un événement quelconque (note, CC,
+    Pitch Bend, Program Change) sur une piste MIDI : avenant 26b3.
+

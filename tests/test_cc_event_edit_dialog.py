@@ -76,15 +76,16 @@ def test_cc_dialog_value_bounds_and_initial():
 def test_pgm_dialog_title_and_bounds():
     frame, dlg = make_dlg(_pgm_ev(program=41))
     assert dlg.GetTitle() == "Éditer Program Change"
-    assert dlg._val_sp.GetMin()   == 0
-    assert dlg._val_sp.GetMax()   == 127
+    assert dlg._val_sp.GetMin()   == 1          # affiché de 1 à 128 (26b1)
+    assert dlg._val_sp.GetMax()   == 128
     teardown(frame, dlg)
 
 
 def test_pgm_dialog_initial_value_read_from_program_field():
-    """Program Change porte sa valeur dans "program", pas dans "value"."""
+    """Program Change porte sa valeur dans "program", pas dans "value" ;
+    affichée de 1 à 128, rendue de 0 à 127 (26b1)."""
     frame, dlg = make_dlg(_pgm_ev(program=41))
-    assert dlg._val_sp.GetValue() == 41
+    assert dlg._val_sp.GetValue() == 42 and dlg.get_value() == 41
     teardown(frame, dlg)
 
 
@@ -100,7 +101,7 @@ def test_bend_dialog_unchanged():
 def test_value_spinctrl_has_accessible_name():
     """Un SpinCtrl seul n'annonce que sa valeur (cf. feedback_accessibility_spinctrl)."""
     frame, dlg = make_dlg(_pgm_ev())
-    assert dlg._val_sp.GetName() == "Program (0..127)"
+    assert dlg._val_sp.GetName() == "Program (1..128)"
     teardown(frame, dlg)
 
 
