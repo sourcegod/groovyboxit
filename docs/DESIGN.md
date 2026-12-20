@@ -23929,3 +23929,52 @@ en 26c1 (`test_editor_dialog_on_the_editor_cursor_on_the_event`).
   de message : `wx.MessageBox` remplacé par un faux dans tout le fichier.
 - SPECS (arborescence, table) : 162 fichiers. Avancé vert sur secteur
   (7497 + 275 + 28), code 0.
+
+### Avancement 26d1 (données — `src/controller_series.py`)
+
+- Types `CC`, `BEND`, `PGM` et plages `VALUE_RANGES` (S2) : contrôleur et
+  Program Change 0 à 127 (numéro réel, décision de 26b3 : le « 1 à 128 »
+  de S2 et S3 ne vaut plus ; défauts du dialogue 0 et 127), Pitch Bend
+  −8192 à 8191 ; canal 0 à 15, affiché 1 à 16 par l'UI (l'annonce de S9
+  dira « canal 1 »).
+- `series_points(start, end, v_from, v_to, curve, tick)` (S4) : première
+  valeur exactement au début, dernière exactement à la fin ; chaque
+  valeur entière intermédiaire au moment où la courbe l'atteint, posée au
+  tick le plus proche (`tick_steps` : une noire = 480 ticks, comme
+  l'export) ; à un tick déjà pris, la valeur la plus avancée l'emporte,
+  la première et la dernière restent. Ex. 0 → 127 sur une mesure 4/4 de
+  16 pas : 128 événements tous les 1/8 de pas ; Pitch Bend 8191 → −8192
+  sur un temps : 481 événements, un par tick. Deux valeurs égales : un
+  événement à chaque bout.
+- Palier (note de l'utilisateur à l'essai de 26b1, demandé dès les
+  données à la relecture de 26d1) : écart de valeur entre deux événements,
+  défaut 1, de 1 à l'étendue du type (127, 16383) ; valeurs v_from,
+  v_from ± palier… jusqu'avant v_to, puis v_to exactement à la fin. Ex.
+  CC 7 de 0 à 127, palier 10 : 0, 10, 20… 120, 127 (14 événements) ;
+  décroissant 127 → 0 palier 10 : 127, 117… 7, 0. Chaque valeur posée au
+  moment où la courbe l'atteint. Palier plus grand que l'écart des deux
+  valeurs : un événement à chaque bout. Champ du dialogue en 26f1, après
+  Valeur de départ / d'arrivée.
+- Courbes (S5) : `curve_x` est l'inverse de la progression ;
+  Exponentielle y = (e^(k·x) − 1) / (e^k − 1), lente puis rapide ;
+  Logarithmique, son inverse, rapide puis lente ; `CURVE_K` = 4 (à
+  régler à l'essai de 26f1). Le sens de la série ne change pas la forme
+  dans le temps.
+- `plan_series(pattern, kind, start, end, v_from, v_to, tracks, number=,
+  channel=, curve=)` → `SeriesPlan` : refus avant tout changement (« Type
+  d'événement inconnu », « Courbe inconnue », « Numéro de contrôleur hors
+  de 0 à 127 », « Canal hors de 1 à 16 », « Valeurs hors de … », « Palier
+  hors de 1 à … », « Début
+  à la fin ou après », « Plage hors du pattern », « Aucune piste ») ; la
+  fin peut être la fin du pattern (lue à la fin de la fenêtre, comme
+  `tape_events`) ; `points`, `replaced` (S6, toutes pistes visées),
+  `header`.
+- S6 et l'entête de banque : comme Insérer un événement (26b4), une
+  série de Program Change (ou de CC 0 / 32) qui part de 1.1.1 remplace
+  l'entête de la piste ; `plan.header` le signale, l'UI (26f1) suit la
+  banque par `sync_bank_after_edit` (accord de l'utilisateur à la relecture
+  de 26d1).
+- `apply_series(pattern, plan)` : événements remplacés retirés, série
+  ajoutée, piste triée, listes posées sous le verrou ; même plan
+  applicable au store puis au pattern joué. Pistes audio, gelées, Master
+  et enregistrement (S8) : filtrés par l'UI.
