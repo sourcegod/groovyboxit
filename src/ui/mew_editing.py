@@ -141,6 +141,8 @@ class EditingMixin:
         dlg = _CcEventEditDialog(self, ev, pat)
         if dlg.ShowModal() == wx.ID_OK:
             extra = {} if ev["type"] == "bend" else {"new_channel": dlg.get_channel()}
+            if ev["type"] == "cc":                       # contrôleur choisi (26b3)
+                extra["new_cc_num"] = dlg.get_cc_num()
             new_ev = edit_fn(
                 pat, ev,
                 new_value = dlg.get_value(),
@@ -164,6 +166,8 @@ class EditingMixin:
                 if found is not None:
                     self._navigate_to(found)
                 bbt = self._bbt_str(new_ev["bar"], new_ev["step"])
+                if new_ev["type"] == "cc":
+                    label = f"CC #{new_ev['cc_num']}"
                 self._set_status(f"{label} modifié → {bbt}  Valeur:{new_ev[val_key]}")
             else:
                 self._parent._pop_last_undo()

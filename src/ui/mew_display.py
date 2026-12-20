@@ -270,7 +270,7 @@ class DisplayMixin:
             program = e["program"]
             channel = e.get("channel", 0)
             name    = describe_program(program, is_drum=(channel == 9))
-            prog    = f"{program + 1} ({name})" if name else str(program + 1)   # 1-128 (26b1)
+            prog    = f"{program} ({name})" if name else str(program)   # numéro réel 0-127
             return (f"{mark}{i+1}: {bbt}, Canal {channel + 1}, Program Change, "
                     f"Program {prog}")
         return str(e)

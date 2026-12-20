@@ -665,14 +665,13 @@ class MidiEditor:
         return n_bar, n_step, new_time, new_idx, channel
 
     def edit_cc_event(self, pattern, ev, new_value=None, new_bar=None, new_step=None,
-                      new_channel=None):
-        """Modifie un CC générique de _tape (etype ETYPE_CC).
-
-        Seuls la valeur (0..127) et la position sont éditables — cc_num reste
-        inchangé dans ce chantier (voir docs/DESIGN.md § Phase 7 étape 4a,
+                      new_channel=None, new_cc_num=None):
+        """Modifie un CC générique de _tape (etype ETYPE_CC) : valeur
+        (0..127), position, canal, et numéro de contrôleur (new_cc_num,
+        Phase 9 étape 26b3 ; inchangé jusque-là, § Phase 7 étape 4a
         décision 3). Retourne le nouvel event_info ou None.
         """
-        cc_num = ev["cc_num"]
+        cc_num = ev["cc_num"] if new_cc_num is None else max(0, min(127, new_cc_num))
         n_val  = new_value if new_value is not None else ev["value"]
         n_val  = max(0, min(127, n_val))
         res = self._replace_tape_event(

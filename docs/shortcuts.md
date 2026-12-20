@@ -786,12 +786,13 @@ Alt+Shift+T      Dialogue Tempo, comme la fenêtre principale
   Alt+Shift+F    Ouvrir le dialog de filtre d'événements (type, canal — Tous les
                  canaux ou 1 à 16 —, note, vélocité, pitch bend, numéros de CC
                  en listes avec leurs noms, valeur de CC, programmes en listes
-                 de 1 à 128 avec leurs noms GM, position ; Pitch Bend, CC et
+                 de 0 à 127 avec leurs noms GM, position ; Pitch Bend, CC et
                  Program Change en mode Tous les événements (Ctrl+2) ;
                  Ok/Appliquer/Ajouter/Supprimer/Réinitialiser la sélection/
                  Effacer le filtre — le dernier état est mémorisé en session)
-                 Canaux (1 à 16) et programmes (1 à 128) affichés comme dans
-                 les propriétés de la piste, dans la liste et les dialogues
+                 Canaux (1 à 16) et programmes (numéro réel, 0 à 127)
+                 affichés comme dans les propriétés de la piste, dans la
+                 liste et les dialogues
 
   -- Édition --
   Ctrl+Q         Quantiser le pattern depuis la grille courante (sans dialog)

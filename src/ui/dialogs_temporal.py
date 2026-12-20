@@ -722,9 +722,9 @@ _TYPE_KEY = {_TYPE_ALL: "all", _TYPE_NOTE: "note", _TYPE_BEND: "bend", _TYPE_MOD
 # affichés de 1 à 16 (données 0-15) ; « 7 Channel Volume », « 3 » sans nom
 CHANNEL_LABELS = ["Tous les canaux"] + [f"Canal {c}" for c in range(1, 17)]
 CC_NUMBER_LABELS = [f"{n} {CC_NAMES[n]}" if n in CC_NAMES else str(n) for n in range(128)]
-# programmes affichés de 1 à 128 (données 0-127), « 1 - Acoustic Grand
-# Piano » comme les propriétés de la piste
-PROGRAM_LABELS = [f"{p + 1} - {name}" for p, name in enumerate(GM_PATCH_NAMES)]
+# programmes affichés avec leur numéro réel 0-127, « 0 - Acoustic Grand
+# Piano » comme les propriétés de la piste (demande à l'essai de 26b2)
+PROGRAM_LABELS = [f"{p} - {name}" for p, name in enumerate(GM_PATCH_NAMES)]
 
 
 def _list_value(listbox, default):
@@ -872,8 +872,9 @@ class EventFilterDialog(wx.Dialog):
         # --- StaticBox Program Change (Phase 7 étape 4k) ---
         pgm_box   = wx.StaticBox(self, label="Program Change")
         pgm_sizer = wx.StaticBoxSizer(pgm_box, wx.VERTICAL)
-        # programmes en listes de 1 à 128 avec leurs noms GM, comme les
-        # propriétés de la piste (Phase 9 étape 26b1, demande à l'essai)
+        # programmes en listes de 0 à 127 avec leurs noms GM, comme les
+        # propriétés de la piste (Phase 9 étape 26b1, demande à l'essai ;
+        # numéro réel du Program Change, demande à l'essai de 26b2)
         pgm_lo_label = wx.StaticText(self, label="Program Bas :")
         self._pgm_lo_lb = wx.ListBox(self, choices=PROGRAM_LABELS, style=wx.LB_SINGLE,
                                      size=(-1, 110))

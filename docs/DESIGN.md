@@ -23768,7 +23768,8 @@ menu, appli, aide F1 (essai) → 26g1 tests → 26h1 clôture.
     d'arrivée (défaut 1), écart de valeur entre deux événements ; à
     évaluer au dialogue (26f1) ;
   - pas d'élément de menu pour insérer un événement quelconque (note, CC,
-    Pitch Bend, Program Change) sur une piste MIDI : avenant 26b3.
+    Pitch Bend, Program Change) sur une piste MIDI : avenant 26b4 (26b3
+    pris par les programmes affichés de 0 à 127).
 
 ### Avenant 26b2 (liste des canaux des propriétés de la piste lue par Orca, § 26a1 P1)
 
@@ -23784,4 +23785,41 @@ menu, appli, aide F1 (essai) → 26g1 tests → 26h1 clôture.
   (`_select`), curseur GTK posé à l'arrivée du focus (`_show_cursor`).
 - Tests ajustés : `test_rack_mode_ui.py`, `test_bank_dialogs.py` (suivi
   fait par `_channel_follow_flush` ; curseur posé au focus).
+
+### Avenant 26b3 (programmes affichés avec leur numéro réel 0-127)
+
+- Demande à l'essai de 26b2 : l'affichage 1-128 (26b1, aligné sur les
+  propriétés de la piste) oblige à retrancher 1 pour connaître le vrai
+  numéro GM. Retour au numéro réel du Program Change, 0 à 127, partout
+  où il s'affiche : listes Program Bas / Haut du filtre
+  (`PROGRAM_LABELS` « 0 - Acoustic Grand Piano »), liste Ctrl+2
+  (« Program 41 (Viola) »), dialogue d'édition du Program Change, et liste des programmes des propriétés de la
+  piste (GM, kits GM2, banque, SFZ : « 0 - … »). Les canaux restent de
+  1 à 16. Données inchangées.
+- Remarque à l'essai : le dialogue d'édition du Program Change n'avait
+  pas de nom à côté du numéro. Son champ numérique devient une liste
+  « Program » de 128 lignes « N - nom » (`program_labels`, dans
+  `midi_editor_dialogs.py`) : instruments GM, ou kits GM2 au canal 10
+  (« N » seul pour un kit sans nom), comme la liste Ctrl+2 ; libellés
+  refaits, même numéro, quand le champ Canal passe à 10 ou le quitte ;
+  curseur GTK posé à l'arrivée du focus.
+- Demande à l'essai, même chose pour les CC : le dialogue d'édition d'un
+  CC porte le nom du contrôleur dans son titre (« Éditer CC #74
+  Brightness ») et gagne une liste « Contrôleur » avant la valeur
+  (`CC_NUMBER_LABELS` du filtre, « 7 Volume »), qui change le numéro du
+  CC : `edit_cc_event(new_cc_num=)`, `get_cc_num()` ; le numéro restait
+  fixe depuis § Phase 7 étape 4a décision 3. Libellé « Valeur du CC
+  (0..127) » ; annonce avec le nouveau numéro.
+- Remarque à l'essai : focus à l'ouverture sur le premier champ (la
+  liste Contrôleur d'un CC, la liste Program, la valeur d'un Pitch
+  Bend), et ordre de Tab explicite (`MoveAfterInTabOrder`) : contrôleur
+  ou programme, valeur, canal, position (Bar, Beat, Tick, bar:batt:tck),
+  Ok, Annuler — Annuler, Ok puis Tick avant. Demande à l'essai : même
+  principe pour les deux dialogues d'édition de note (`_tab_order`
+  commun) : note ou pad, vélocité, durée, canal, position, Ok, Annuler.
+- Reste en 1-128 : le compositeur de banque SFZ (champ Numéro, libellés
+  « Programme N ») — à aligner si l'utilisateur le demande.
+- Tests ajustés : `test_midi_editor_window.py`,
+  `test_cc_event_edit_dialog.py`, `test_track_properties_dialog.py`,
+  `test_bank_dialogs.py`, `test_sfz_dialogs.py`.
 

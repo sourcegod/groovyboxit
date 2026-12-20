@@ -1,6 +1,30 @@
 import wx
 from audio.synth_engine import midi_to_note_name
 from pattern import ETYPE_GRID, ETYPE_PATCH
+from midi.midi_parser import describe_cc, describe_program
+from ui.gtk_listbox import select_with_cursor
+
+DRUM_CHANNEL = 9          # canal 10 : kits GM2
+
+
+def program_labels(is_drum):
+    """128 libellés « N - nom » des programmes, numéro réel 0-127 (Phase 9
+    étape 26b3) : instruments GM, ou kits GM2 au canal 10 (« N » seul pour
+    un kit sans nom), comme la liste Ctrl+2."""
+    labels = []
+    for p in range(128):
+        name = describe_program(p, is_drum)
+        labels.append(f"{p} - {name}" if name else str(p))
+    return labels
+
+
+def _tab_order(*widgets):
+    """Ordre de Tab explicite des dialogues d'édition (Phase 9 étape 26b3) :
+    widgets dans l'ordre (None ignorés), focus sur le premier."""
+    order = [w for w in widgets if w is not None]
+    for prev, cur in zip(order, order[1:]):
+        cur.MoveAfterInTabOrder(prev)
+    order[0].SetFocus()
 
 
 class _NoteEditDialog(wx.Dialog):
@@ -93,7 +117,10 @@ class _NoteEditDialog(wx.Dialog):
         vbox.Add(btn_sizer, 0, wx.EXPAND | wx.ALL, 6)
         self.SetSizer(vbox)
         self.Fit()
-        self._inst_lb.SetFocus()
+        # ordre de Tab comme les autres dialogues d'édition (26b3) : note,
+        # vélocité, durée, canal, position, Ok, Annuler
+        _tab_order(self._inst_lb, self._vel_ctrl, self._dur_ctrl, self._chan_ctrl,
+                   self._bar_ctrl, self._step_ctrl, ok_btn, cancel_btn)
 
     def get_inst(self):
         return self._inst_lb.GetSelection()
@@ -247,7 +274,9 @@ class _MidiEventEditDialog(wx.Dialog):
         vbox.Add(btn_sizer, 0, wx.EXPAND | wx.ALL, 6)
         self.SetSizer(vbox)
         self.Fit()
-        self._note_lb.SetFocus()
+        _tab_order(self._note_lb, self._vel_sp, self._dur_txt, self._chan_sp,     # 26b3
+                   self._bar_sp, self._beat_sp, self._tick_sp, self._pos_txt,
+                   ok_btn, cancel_btn)
 
     def _on_spin_change(self, evt):
         if self._updating:
@@ -360,14 +389,15 @@ class _CcEventEditDialog(wx.Dialog):
             initial = ev["value"]
         elif kind == "cc":
             cc_num = ev.get("cc_num")
+            name   = describe_cc(cc_num)
             title, val_label, val_min, val_max = (
-                f"Éditer CC #{cc_num}", f"Valeur CC #{cc_num} (0..127) :", 0, 127)
+                f"Éditer CC #{cc_num}" + (f" {name}" if name else ""),
+                "Valeur du CC (0..127) :", 0, 127)
             initial = ev["value"]
         else:   # "pgm" — Program Change
             title, val_label, val_min, val_max = (
-                "Éditer Program Change", "Program (1..128) :", 1, 128)
-            initial = ev["program"] + 1          # affiché de 1 à 128 (26b1)
-        self._kind = kind
+                "Éditer Program Change", "Program (0..127) :", 0, 127)
+            initial = ev["program"]              # numéro réel 0-127
         super().__init__(parent, title=title,
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
 
@@ -395,11 +425,34 @@ class _CcEventEditDialog(wx.Dialog):
         self._pos_txt.Bind(wx.EVT_TEXT_ENTER, self._on_pos_confirm)
         self._pos_txt.Bind(wx.EVT_KILL_FOCUS, self._on_pos_confirm)
 
-        # --- Valeur ---
+        # --- Contrôleur (CC) : liste des numéros avec leurs noms, comme le
+        # filtre (Phase 9 étape 26b3, remarque à l'essai) ---
+        self._cc_lb = None
+        if kind == "cc":
+            from ui.dialogs_temporal import CC_NUMBER_LABELS
+            cc_lbl      = wx.StaticText(self, label="Contrôleur :")
+            self._cc_lb = wx.ListBox(self, choices=CC_NUMBER_LABELS, style=wx.LB_SINGLE,
+                                     size=(260, 160))
+            self._cc_lb.SetSelection(max(0, min(127, ev.get("cc_num") or 0)))
+            self._cc_lb.SetName("Contrôleur")
+            self._cc_lb.Bind(wx.EVT_SET_FOCUS, self._on_list_focus)
+
+        # --- Valeur --- (Program Change : liste nommée, 26b3)
         val_lbl      = wx.StaticText(self, label=val_label)
-        self._val_sp = wx.SpinCtrl(self, min=val_min, max=val_max,
-                                   initial=initial, size=(90, -1))
-        self._val_sp.SetName(val_label.rstrip(" :"))
+        self._val_sp = self._pgm_lb = None
+        if kind == "pgm":
+            self._pgm_lb = wx.ListBox(
+                self, choices=program_labels(ev.get("channel", 0) == DRUM_CHANNEL),
+                style=wx.LB_SINGLE, size=(260, 160))
+            self._pgm_lb.SetSelection(max(0, min(127, initial)))
+            self._pgm_lb.SetName("Program")
+            self._pgm_lb.Bind(wx.EVT_SET_FOCUS, self._on_list_focus)
+            val_ctrl = self._pgm_lb
+        else:
+            self._val_sp = wx.SpinCtrl(self, min=val_min, max=val_max,
+                                       initial=initial, size=(90, -1))
+            self._val_sp.SetName(val_label.rstrip(" :"))
+            val_ctrl = self._val_sp
 
         # --- Canal (CC et Program Change, Phase 7 étape 17h1, § 17e3 O3) :
         # 1..16 ; un Program Change porte le canal où passe la piste ---
@@ -409,6 +462,8 @@ class _CcEventEditDialog(wx.Dialog):
             self._chan_sp = wx.SpinCtrl(self, min=1, max=16,
                                         initial=ev.get("channel", 0) + 1, size=(90, -1))
             self._chan_sp.SetName("Canal")
+            if kind == "pgm":     # canal 10 ⇄ autre : noms des kits ou des instruments
+                self._chan_sp.Bind(wx.EVT_SPINCTRL, self._on_pgm_channel)
 
         # --- Boutons ---
         ok_btn     = wx.Button(self, wx.ID_OK,     "Ok")
@@ -433,15 +488,39 @@ class _CcEventEditDialog(wx.Dialog):
         vbox.Add(spin_hbox,      0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 6)
         vbox.Add(bbt_lbl,        0, wx.LEFT | wx.RIGHT, 6)
         vbox.Add(self._pos_txt,  0, wx.ALL, 6)
+        if self._cc_lb is not None:
+            vbox.Add(cc_lbl,      0, wx.LEFT | wx.RIGHT, 6)
+            vbox.Add(self._cc_lb, 0, wx.ALL, 6)
         vbox.Add(val_lbl,        0, wx.LEFT | wx.RIGHT, 6)
-        vbox.Add(self._val_sp,   0, wx.ALL, 6)
+        vbox.Add(val_ctrl,       0, wx.ALL, 6)
         if self._chan_sp is not None:
             vbox.Add(chan_lbl,      0, wx.LEFT | wx.RIGHT, 6)
             vbox.Add(self._chan_sp, 0, wx.ALL, 6)
         vbox.Add(btn_sizer,      0, wx.EXPAND | wx.ALL, 6)
         self.SetSizer(vbox)
         self.Fit()
-        self._val_sp.SetFocus()
+
+        # Ordre de Tab explicite (Phase 9 étape 26b3, remarque à l'essai) :
+        # contrôleur ou programme, valeur, canal, position, Ok, Annuler ;
+        # focus à l'ouverture sur le premier champ (le contrôleur d'un CC)
+        _tab_order(self._cc_lb, val_ctrl, self._chan_sp,
+                   self._bar_sp, self._beat_sp, self._tick_sp, self._pos_txt,
+                   ok_btn, cancel_btn)
+
+    def _on_list_focus(self, evt):
+        """Curseur GTK posé sur la ligne choisie à l'arrivée du focus
+        (programme, contrôleur ; § 24d4)."""
+        evt.Skip()
+        lb = evt.GetEventObject()
+        select_with_cursor(lb, lb.GetSelection())
+
+    def _on_pgm_channel(self, evt):
+        """Canal changé : libellés des kits (canal 10) ou des instruments,
+        même numéro."""
+        evt.Skip()
+        sel = self._pgm_lb.GetSelection()
+        self._pgm_lb.Set(program_labels(self._chan_sp.GetValue() - 1 == DRUM_CHANNEL))
+        self._pgm_lb.SetSelection(sel)
 
     def _on_spin_change(self, evt):
         if self._updating:
@@ -484,9 +563,14 @@ class _CcEventEditDialog(wx.Dialog):
         return beat * self._steps_per_beat + tick
 
     def get_value(self):
-        """Valeur ; programme 0..127 (affiché 1..128)."""
-        value = self._val_sp.GetValue()
-        return value - 1 if self._kind == "pgm" else value
+        """Valeur ; programme 0..127 choisi dans la liste (26b3)."""
+        if self._pgm_lb is not None:
+            return self._pgm_lb.GetSelection()
+        return self._val_sp.GetValue()
+
+    def get_cc_num(self):
+        """Numéro de contrôleur 0..127 choisi, None hors CC (26b3)."""
+        return self._cc_lb.GetSelection() if self._cc_lb is not None else None
 
     def get_channel(self):
         """Canal 0..15 choisi, None sans champ canal (bend)."""

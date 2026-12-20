@@ -333,21 +333,21 @@ def _fake_slot_program(slot_idx):
 def test_programs_list_for_synth_slot():
     app, frame, dlg = make_dlg(slot_program=_fake_slot_program)   # slot initial 2
     assert dlg._programs.GetCount() == 128
-    assert dlg._programs.GetString(0) == "1 - Acoustic Grand Piano"
-    assert dlg._programs.GetString(127) == "128 - Gunshot"
+    assert dlg._programs.GetString(0) == "0 - Acoustic Grand Piano"     # numéro réel (26b3)
+    assert dlg._programs.GetString(127) == "127 - Gunshot"
     assert dlg._programs.IsEnabled()
     assert dlg.get_program() == 16
-    assert dlg._programs.GetStringSelection() == "17 - Drawbar Organ"
+    assert dlg._programs.GetStringSelection() == "16 - Drawbar Organ"
     teardown(app, frame, dlg)
     print("  slot synthé : 128 instruments GM, programme du slot sélectionné : OK")
 
 def test_programs_list_for_kit_slot():
     app, frame, dlg = make_dlg(slot_program=_fake_slot_program, cur_slot_idx=0)
     assert dlg._programs.GetCount() == 9
-    assert dlg._programs.GetString(0) == "1 - Standard Kit"
-    assert dlg._programs.GetString(8) == "57 - SFX Kit"
+    assert dlg._programs.GetString(0) == "0 - Standard Kit"
+    assert dlg._programs.GetString(8) == "56 - SFX Kit"
     assert dlg.get_program() == 25
-    assert dlg._programs.GetStringSelection() == "26 - TR-808 Kit"
+    assert dlg._programs.GetStringSelection() == "25 - TR-808 Kit"
     teardown(app, frame, dlg)
     print("  slot kit : 9 kits GM2, kit du slot sélectionné : OK")
 

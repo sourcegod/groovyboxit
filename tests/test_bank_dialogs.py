@@ -139,8 +139,8 @@ def test_bank_dialog_shows_channel_program_list():
     frame, dlg = _dlg()
     assert dlg._program_label.GetLabel() == "Programme du canal 4 :"
     assert dlg._programs.GetCount() == 128 and dlg._programs.IsEnabled()
-    assert dlg._programs.GetString(0) == "1 - B0P0"
-    assert dlg._programs.GetString(1) == "2 - (vide)"
+    assert dlg._programs.GetString(0) == "0 - B0P0"
+    assert dlg._programs.GetString(1) == "1 - (vide)"
     assert dlg.get_program() == 33
     assert (dlg.get_msb(), dlg.get_lsb()) == (0, 0)
     assert dlg._msb.IsEnabled() and dlg._lsb.IsEnabled()
@@ -175,7 +175,7 @@ def test_bank_dialog_channel_10_drum_kits_and_bank_greyed():
     dlg._channels.SetSelection(KIT_CH)
     dlg._on_channel_change(_Evt())
     dlg._channel_follow_flush()
-    assert dlg._programs.GetString(0) == "1 - B128P0"
+    assert dlg._programs.GetString(0) == "0 - B128P0"
     assert dlg.get_program() == 8
     assert not dlg._msb.IsEnabled() and not dlg._lsb.IsEnabled()
     _close(frame, dlg)
@@ -187,7 +187,7 @@ def test_bank_dialog_msb_reloads_names_keeps_program():
     dlg._programs.SetSelection(4)
     dlg._msb.SetValue(8)
     dlg._on_bank_change(_Evt())
-    assert dlg._programs.GetString(0) == "1 - B8P0"
+    assert dlg._programs.GetString(0) == "0 - B8P0"
     assert dlg.get_program() == 4
     assert received[-1][5:7] == (0, 4) and received[-1][9:] == (8, 0)
     _close(frame, dlg)

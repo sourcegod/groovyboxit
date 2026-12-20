@@ -363,20 +363,20 @@ def test_event_label_all_cc_selected_marks_line():
 def test_event_label_all_pgm_melodic_shows_gm_patch_name():
     win = _FakeEventLabelWindow()
     assert win._event_label_all(0, _pgm_ev(program=41)) == \
-        "  1: 1:1:1, Canal 1, Program Change, Program 42 (Viola)"     # 1-128 (26b1)
+        "  1: 1:1:1, Canal 1, Program Change, Program 41 (Viola)"     # numéro réel
 
 
 def test_event_label_all_pgm_channel_10_shows_gm2_drumkit_name():
     """Canal 10 (0-indexé 9) = percussion GM : table des kits GM2."""
     win = _FakeEventLabelWindow()
     assert win._event_label_all(0, _pgm_ev(program=25, channel=9)) == \
-        "  1: 1:1:1, Canal 10, Program Change, Program 26 (TR-808 Kit)"
+        "  1: 1:1:1, Canal 10, Program Change, Program 25 (TR-808 Kit)"
 
 
 def test_event_label_all_pgm_unnamed_drumkit_shows_number_only():
     win = _FakeEventLabelWindow()
     assert win._event_label_all(0, _pgm_ev(program=1, channel=9)) == \
-        "  1: 1:1:1, Canal 10, Program Change, Program 2"
+        "  1: 1:1:1, Canal 10, Program Change, Program 1"
 
 
 def test_event_label_all_pgm_index_is_list_position():

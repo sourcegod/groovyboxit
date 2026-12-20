@@ -61,7 +61,7 @@ def _pgm_ev(program=41, bar=0, step=0):
 
 def test_cc_dialog_title_mentions_controller_number():
     frame, dlg = make_dlg(_cc_ev(cc_num=74))
-    assert dlg.GetTitle() == "Éditer CC #74"
+    assert dlg.GetTitle() == "Éditer CC #74 Brightness"       # nom (26b3)
     teardown(frame, dlg)
 
 
@@ -76,16 +76,18 @@ def test_cc_dialog_value_bounds_and_initial():
 def test_pgm_dialog_title_and_bounds():
     frame, dlg = make_dlg(_pgm_ev(program=41))
     assert dlg.GetTitle() == "Éditer Program Change"
-    assert dlg._val_sp.GetMin()   == 1          # affiché de 1 à 128 (26b1)
-    assert dlg._val_sp.GetMax()   == 128
+    assert dlg._val_sp is None                  # liste nommée (26b3)
+    assert dlg._pgm_lb.GetCount() == 128
+    assert dlg._pgm_lb.GetString(0)   == "0 - Acoustic Grand Piano"
+    assert dlg._pgm_lb.GetString(127) == "127 - Gunshot"
     teardown(frame, dlg)
 
 
 def test_pgm_dialog_initial_value_read_from_program_field():
     """Program Change porte sa valeur dans "program", pas dans "value" ;
-    affichée de 1 à 128, rendue de 0 à 127 (26b1)."""
+    numéro réel 0-127, affiché et rendu tel quel."""
     frame, dlg = make_dlg(_pgm_ev(program=41))
-    assert dlg._val_sp.GetValue() == 42 and dlg.get_value() == 41
+    assert dlg._pgm_lb.GetStringSelection() == "41 - Viola" and dlg.get_value() == 41
     teardown(frame, dlg)
 
 
@@ -101,7 +103,7 @@ def test_bend_dialog_unchanged():
 def test_value_spinctrl_has_accessible_name():
     """Un SpinCtrl seul n'annonce que sa valeur (cf. feedback_accessibility_spinctrl)."""
     frame, dlg = make_dlg(_pgm_ev())
-    assert dlg._val_sp.GetName() == "Program (1..128)"
+    assert dlg._pgm_lb.GetName() == "Program"
     teardown(frame, dlg)
 
 
@@ -164,6 +166,7 @@ class _StubDialog:
     def get_bar(self):    return self.bar
     def get_step(self):   return self.step
     def get_channel(self): return self.channel
+    def get_cc_num(self):  return None    # contrôleur inchangé (26b3)
     def Destroy(self):    pass
 
 

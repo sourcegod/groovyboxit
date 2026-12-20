@@ -371,8 +371,8 @@ def test_properties_dialog_on_sfz_slot():
                                 _sfz_info() if slot == 3 else None)
     try:
         assert dlg._program_label.GetLabel() == "Programme du canal 3 :"
-        assert dlg._programs.GetString(1) == "2 - 002-Rhodes (Dummy)"
-        assert dlg._programs.GetString(2) == "3 - (vide)"
+        assert dlg._programs.GetString(1) == "1 - 002-Rhodes (Dummy)"
+        assert dlg._programs.GetString(2) == "2 - (vide)"
         assert dlg.get_program() == 1
         assert not dlg._msb.IsEnabled() and not dlg._lsb.IsEnabled()
         assert dlg._lsb_label.GetLabel() == "Banque LSB (CC32, sans objet pour un SFZ) :"

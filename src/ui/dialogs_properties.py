@@ -271,7 +271,7 @@ class TrackPropertiesDialog(wx.Dialog):
         else:
             entries = []
         self._program_values = [p for p, _ in entries]
-        self._programs.Set([f"{p + 1} - {n}" for p, n in entries])
+        self._programs.Set([f"{p} - {n}" for p, n in entries])   # numéro réel 0-127 (26b2)
         if program in self._program_values:
             _select(self._programs, self._program_values.index(program))
         self._programs.Enable(bool(entries))
@@ -283,7 +283,7 @@ class TrackPropertiesDialog(wx.Dialog):
         channel = self._channels.GetSelection()
         self._program_label.SetLabel(f"Programme du canal {channel + 1} :")
         self._program_values = list(range(128))
-        self._programs.Set([f"{p + 1} - {name or '(vide)'}"
+        self._programs.Set([f"{p} - {name or '(vide)'}"
                             for p, name in enumerate(info["names"])])
         if program is not None:
             _select(self._programs, max(0, min(127, program)))
