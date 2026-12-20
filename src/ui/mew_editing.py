@@ -35,8 +35,11 @@ class EditingMixin:
     def _show_inserted_event(self, new_ev):
         """Curseur sur l'événement inséré ; complément d'annonce s'il n'est
         pas dans la liste affichée."""
+        # champs connus de l'événement inséré seulement : une note de grille
+        # n'a pas d'event_idx (essai des tests de 26c1 : curseur resté avant)
+        keys = [k for k in self._INSERTED_KEYS if k in new_ev]
         for i, e in enumerate(self._events):
-            if all(e.get(k) == new_ev.get(k) for k in self._INSERTED_KEYS):
+            if all(e.get(k) == new_ev[k] for k in keys):
                 self._navigate_to(i)
                 return ""
         if new_ev["type"] != "note" and self._view_mode == self.MODE_NOTES:

@@ -23901,3 +23901,15 @@ nom « Programme N » (numéro réel). Fichiers .sfzbank.json inchangés
 - I8 — Tests ajustés : `test_key_manager.py`, `test_menu_bar.py`,
   `test_quantize_notes.py`, `test_sfz_dialogs.py`, `test_sfz_sources.py` ;
   tests nouveaux en 26c1, avec ceux de 26b1 à 26b3.
+
+### Avenant 26b5 (curseur sur un pad inséré dans l'éditeur MIDI)
+
+Trouvé en écrivant les tests de 26c1 : dans l'éditeur MIDI, un pad inséré
+par Insérer un événement (piste de kit à pads) ne recevait pas le curseur.
+`_show_inserted_event` comparait `event_idx`, absent d'une note de grille
+(`insert_note` ne le rend pas), donc aucune ligne ne correspondait. La
+recherche ne compare plus que les champs de `_INSERTED_KEYS` présents dans
+l'événement inséré (`mew_editing.py`). CC, Pitch Bend, Program Change et
+notes de piste MIDI inchangés. Essais de l'utilisateur concluants ; tests
+en 26c1 (`test_editor_dialog_on_the_editor_cursor_on_the_event`).
+
