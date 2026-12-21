@@ -1299,3 +1299,152 @@ def test_real_keys_on_the_list(make, tree, trash_bin):
     send_real_key(_tree_view(dlg._list), GDK_KEY_PRESS, K_DELETE, SHIFT)
     _flush()
     assert dlg.ui.calls[-1][3] is False and not os.path.exists(os.path.join(tree[0], "c.mid"))
+
+
+# ----------------------------------------------------------------------
+# Nom déjà pris à la copie dans son dossier et au renommage (Phase 9
+# étape 27c4, tests de 27c3 ; docs/DESIGN.md § Phase 9 étape 27c3 N1-N5)
+# ----------------------------------------------------------------------
+
+def test_same_path(tree, tmp_path):
+    a, b = tree
+    assert fileops.same_path(os.path.join(a, "a.wav"), os.path.join(a, ".", "a.wav"))
+    assert not fileops.same_path(os.path.join(a, "a.wav"), os.path.join(b, "a.wav"))
+    link = str(tmp_path / "lien")
+    os.symlink(a, link)
+    assert fileops.same_path(os.path.join(link, "a.wav"), os.path.join(a, "a.wav"))
+
+
+@pytest.mark.parametrize("answer", [(SKIP, False), (SKIP, True)])
+def test_copy_in_its_own_folder_skip(tree, answer):
+    a, _b = tree
+    ask = Asker(answer)
+    r = fileops.transfer([os.path.join(a, "a.wav")], a, ask=ask)
+    assert r.ok and r.done == [] and r.skipped == [os.path.join(a, "a.wav")]
+    assert sorted(os.listdir(a)) == ["Sub", "a.wav", "b.wav", "c.mid"]
+
+
+def test_copy_in_its_own_folder_cancel(tree):
+    a, _b = tree
+    r = fileops.transfer([os.path.join(a, "a.wav"), os.path.join(a, "b.wav")], a,
+                         ask=Asker((CANCEL, False)))
+    assert r.cancelled and r.done == []
+    assert sorted(os.listdir(a)) == ["Sub", "a.wav", "b.wav", "c.mid"]
+
+
+@pytest.mark.parametrize("name", ["a.wav", "Sub"])
+def test_replace_by_itself_never_removes_the_source(tree, name):
+    """Garde-fou : Remplacer reçu pour un même élément vaut Ignorer."""
+    a, _b = tree
+    r = fileops.transfer([os.path.join(a, name)], a, ask=Asker((REPLACE, False)))
+    assert r.ok and r.done == [] and r.skipped == [os.path.join(a, name)]
+    assert _read(os.path.join(a, "a.wav")) == "a.wav"
+    assert os.path.exists(os.path.join(a, "Sub", "d.wav"))
+    assert sorted(os.listdir(a)) == ["Sub", "a.wav", "b.wav", "c.mid"]
+
+
+def test_replace_for_all_by_itself_skips_each(tree):
+    a, _b = tree
+    ask = Asker((REPLACE, True))
+    r = fileops.transfer([os.path.join(a, n) for n in ("a.wav", "b.wav")], a, ask=ask)
+    assert len(ask.asked) == 1 and r.done == [] and len(r.skipped) == 2
+    assert _read(os.path.join(a, "b.wav")) == "b.wav"
+
+
+def test_copy_in_its_own_folder_without_ask_skips(tree):
+    a, _b = tree
+    r = fileops.transfer([os.path.join(a, "a.wav")], a)
+    assert r.done == [] and r.skipped == [os.path.join(a, "a.wav")]
+
+
+def test_move_in_its_own_folder_not_asked(tree):
+    a, _b = tree
+    ask = Asker()
+    r = fileops.transfer([os.path.join(a, "a.wav")], a, move=True, ask=ask)
+    assert ask.asked == [] and r.skipped == [os.path.join(a, "a.wav")]
+
+
+def test_copy_elsewhere_still_asks_with_the_other_path(tree):
+    a, b = tree
+    ask = Asker((SKIP, False))
+    fileops.transfer([os.path.join(a, "a.wav")], b, ask=ask)
+    assert ask.asked == [("a.wav", os.path.join(b, "a.wav"))]
+
+
+@pytest.mark.parametrize("answer", [(SKIP, False), (CANCEL, False)])
+def test_paste_nothing_keeps_the_cursor(make, answer):
+    """Essai de 27c3 : Ignorer ou Annuler, le curseur reste sur sa ligne."""
+    dlg = make()
+    _at(dlg, "b.wav")
+    dlg.copy_to_clipboard()
+    dlg.ui.choices = [answer]
+    dlg.paste()
+    assert _cursor(dlg) == "b.wav" and _names(dlg) == ["Sub", "a.wav", "b.wav", "c.mid"]
+
+
+def test_paste_elsewhere_nothing_keeps_the_cursor(make, tree):
+    dlg = make()
+    _at(dlg, "a.wav")
+    dlg.copy_to_clipboard()
+    dlg.open_dir(tree[1])
+    dlg.ui.choices = [(CANCEL, False)]
+    dlg.paste()
+    assert _cursor(dlg) == "a.wav" and _read(os.path.join(tree[1], "a.wav")) == "old"
+
+
+def test_paste_several_in_its_own_folder_for_all(make, tree):
+    dlg = make()
+    for n in ("a.wav", "b.wav"):
+        dlg.toggle(_row(dlg, n))
+    dlg.copy_to_clipboard()
+    dlg.ui.choices = [(KEEP_BOTH, True)]
+    dlg.paste()
+    assert dlg.ui.calls == [("collision", "a.wav")]
+    assert {"a_2.wav", "b_2.wav"} <= set(_names(dlg)) and _cursor(dlg) == "a_2.wav"
+
+
+def test_rename_to_a_taken_name_keep_both(make, tree):
+    dlg = make()
+    _at(dlg, "b.wav")
+    dlg.ui.names = ["a.wav"]
+    dlg.ui.choices = [KEEP_BOTH]
+    assert dlg.rename_current() is True
+    assert dlg.ui.calls == [("ask_name", "b.wav"), ("rename_collision", "a.wav")]
+    assert _names(dlg) == ["Sub", "a.wav", "a_2.wav", "c.mid"] and _cursor(dlg) == "a_2.wav"
+    assert _read(os.path.join(tree[0], "a.wav")) == "a.wav"                  # l'autre gardé
+    assert _read(os.path.join(tree[0], "a_2.wav")) == "b.wav"
+    assert dlg.said == ["Renommé en « a_2.wav »"] and dlg.beeps == []
+
+
+def test_rename_to_a_taken_name_cancel(make, tree):
+    dlg = make()
+    _at(dlg, "b.wav")
+    dlg.ui.names = ["a.wav"]
+    dlg.ui.choices = [CANCEL]
+    assert dlg.rename_current() is False
+    assert dlg.said == ["Renommer annulé"] and dlg.beeps == []
+    assert _names(dlg) == ["Sub", "a.wav", "b.wav", "c.mid"] and _cursor(dlg) == "b.wav"
+
+
+def test_rename_a_folder_to_a_taken_name(make, tree):
+    dlg = make()
+    _at(dlg, "Sub")
+    dlg.ui.names = ["c.mid"]
+    dlg.ui.choices = [KEEP_BOTH]
+    assert dlg.rename_current() is True
+    assert os.path.exists(os.path.join(tree[0], "c_2.mid", "d.wav"))
+
+
+def test_rename_to_a_taken_name_unloads_the_playing_media(make, tree):
+    dlg, p = _playing(make, "b.wav", tree)
+    _at(dlg, "b.wav")
+    dlg.ui.names = ["a.wav"]
+    dlg.ui.choices = [KEEP_BOTH]
+    dlg.rename_current()
+    assert p.calls and p.calls[0][0] == "unload"
+
+
+def test_fileops_rename_still_refuses_a_taken_name(tree):
+    """Appel direct (sans dialogue) : refus gardé."""
+    with pytest.raises(FileOpError, match="existe déjà"):
+        fileops.rename(os.path.join(tree[0], "b.wav"), "a.wav")

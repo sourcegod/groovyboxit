@@ -24341,3 +24341,23 @@ nom pris ; autre dossier inchangé ; curseur gardé après N5).
 
 Étapes : 27c3 implémentation (essai) → 27c4 tests de 27c2 et 27c3 →
 27d1 clôture.
+
+### Avancement 27c4 (tests de 27c2 et 27c3)
+
+- Nouveau `tests/test_message_dialogs.py` (31 tests) : `gtk_alert` et sa
+  copie du navigateur (rôle, nom « titre : message », tenus à l'affichage,
+  rien hors d'un vrai `wx.Dialog` ni sans GTK, corps identiques), demande
+  d'enregistrer par le vrai chemin (Quitter, Nouveau projet, Ouvrir un
+  projet), `CollisionDialog` (choix, focus, case, dossier) et
+  `FileDialogsUI` (`collision` sans Remplacer pour un même élément,
+  `rename_collision`).
+- `tests/test_mediabrowser_files.py` (+19, 129 tests) : `same_path`, copie
+  dans son dossier (Ignorer, Annuler, Pour tous, garde-fou Remplacer sur
+  lui-même, sans `ask`), déplacement non demandé, curseur gardé, F2 vers un
+  nom pris (Garder les deux, Annuler, dossier, pré-écoute déchargée),
+  `fileops.rename` qui refuse toujours.
+- 22 mutations (rôle, nom, `spoken`, garde-fous, choix et focus du
+  dialogue, copie numérotée d'office remise, renommage, curseur) : toutes
+  tuées ; une mutation équivalente sous GTK écartée d'avance (test de la
+  plateforme).
+- SPECS (arborescence, table : 166 fichiers).
