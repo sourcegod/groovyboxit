@@ -24415,3 +24415,176 @@ Préférences y était faux (Ok, Annuler, Appliquer), corrigé.
   `as_alert()` à poser au cas par cas (à l'essai de l'utilisateur) ;
 - mode Ripple ; plage de suppression de Ctrl+D ; autopan (Effets MIDI) ;
   RPN / NRPN (suites de l'étape 26, toujours ouvertes).
+
+
+## Phase 9 étape 28a1 — Couper avec silence (Ctrl+X), Couper sans silence (Ctrl+D) (plan)
+
+Demande de l'utilisateur (2026-12-21) : Ctrl+X et Ctrl+D, écrits avant les
+pistes audio, le gel et les limiteurs exclus, étaient devenus des doublons.
+Décisions de l'utilisateur, avant et pendant la relecture :
+- **Ctrl+X = Couper avec silence** (Erase) : sans limiteurs, tout le contenu
+  des pistes visées ; avec, seulement entre eux ; la place reste silencieuse ;
+- **Ctrl+D = Couper sans silence** (Delete) : pareil, puis la suite recule,
+  avec ou sans le futur mode Ripple ;
+- pistes MIDI et audio ; **refus** sur les pistes gelées et la ligne Master,
+  et pour toutes les commandes du chantier pendant la lecture et
+  l'enregistrement, sans arrêter ni la lecture ni l'enregistrement ;
+- menu Edition renommé ; Suppr ne supprime les pistes que dans la liste des
+  pistes.
+
+### État des lieux (mesuré le 2026-12-21)
+
+- `TrackEditor.erase_grid` (Ctrl+X) sans limiteurs : n'efface que la
+  grille, alors que le presse-papier prend tout.
+- `TrackEditor.cut` (Ctrl+D) : copie les pistes entières même avec
+  limiteurs, n'efface que la plage, laisse un silence.
+- `_extract` avec limiteurs copie des mesures entières : limiteurs sur les
+  pas 4 à 7, notes aux pas 0, 4, 8, 12 : une note effacée, quatre dans le
+  presse-papier. Ctrl+C a le même défaut.
+- Un seul limiteur : Ctrl+X et Ctrl+D font comme s'il n'y en avait aucun ;
+  Ctrl+D efface alors toute la piste. Alt+Fin et le rendu prennent, eux, le
+  début ou la fin du pattern pour le limiteur absent.
+- `_erase_tape_range` ne regarde que le début des événements : un clip ou
+  une note commencés avant la plage y sonnent encore ; un clip commencé
+  dedans disparaît en entier, même sa partie après la plage.
+- Ligne Master : Ctrl+X, Ctrl+D, Ctrl+C, Ctrl+V, Ctrl+Suppr agissent sur la
+  piste courante, qu'on ne voit pas. Ctrl+D n'est pas refusé sur une piste
+  gelée (le rendu est effacé, le contenu mis de côté reste) ; Ctrl+V ne
+  vérifie que la première piste d'arrivée.
+- Edition > Supprimer (Suppr) : hors de la liste des pistes, efface le
+  contenu des pistes. Suppr sur la grille : rien.
+- `_clipboard_to_dict` (`.gvp`, Undo) n'a pas de branche `ETYPE_AUDIO` : les
+  clips quittent le presse-papier après un Ctrl+Z ou une réouverture ; la
+  durée propre des notes de grille s'y perd aussi.
+- **Défaut de l'étape 24 dans `time_insert.py`** : la durée d'une note est
+  en millisecondes, `_shift_track` l'additionne à une position en pas. À 100
+  BPM, insérer une mesure au pas 32 raccourcit une note du pas 0 de 400 à
+  32 ms, alors qu'elle finit au pas 2,7 ; presque toute note avant le point
+  est touchée. Les tests de 24c1 donnaient des durées en pas. Concerne aussi
+  l'éditeur MIDI (25b1).
+
+### Décisions
+
+**X1 — Plage.** `[G, F[`, F exclue (pas du limiteur droit + 1). Aucun
+limiteur : tout le pattern. Un seul : l'autre vaut le début ou la fin du
+pattern (comme Alt+Fin). Gauche après droit : refusé, bip, rien de changé.
+
+**X2 — Couper avec silence (Ctrl+X)**, sur chaque piste visée :
+- effacé : tout événement qui commence dans la plage (grille, notes, CC,
+  Program Change, Pitch Bend, clips) ;
+- note commencée avant G et finie après : raccourcie jusqu'à G (règle I5 de
+  l'étape 24) ; elle ne reprend pas après F ;
+- note commencée dans la plage et finie après F : effacée en entier ;
+- clip à cheval sur G ou F : coupé en fenêtres du même fichier (`start` /
+  `length`) ; les parties avant G et après F restent à leur place ;
+- entête de banque à 1.1.1 (Program Change, CC0, CC32) : gardée, réglage de
+  la piste (règle de l'étape 24, confirmée à l'essai).
+
+**X3 — Couper sans silence (Ctrl+D)** : X2, puis tout ce qui est à F ou
+après recule de F − G, sur les pistes visées seulement. Ne bougent pas : les
+autres pistes, les tempos, la boucle, les limiteurs, la longueur du pattern
+(le silence se retrouve à la fin). Sans limiteurs, ou avec une plage qui va
+jusqu'à la fin : rien ne recule, même résultat que Ctrl+X.
+
+**X4 — Presse-papier = ce qui est dans la plage**, pour Ctrl+C, Ctrl+X et
+Ctrl+D : événements qui y commencent, partie des clips comprise entre G et
+F, entête de banque si la plage part du début (copiée sans être effacée :
+collée sur une autre piste, elle garde l'instrument). Ctrl+C sur une piste
+gelée : permis (rien ne change), le clip du rendu.
+
+**X5 — Coller (Ctrl+V, Shift+V)** : toujours à la mesure de la position
+courante, chaque événement à sa place dans la mesure ; seule la plage copiée
+est remplacée à l'arrivée, plus les mesures entières. Le presse-papier
+retient sa plage (clé ajoutée au `.gvp` ; absente : mesures entières).
+Clips et durées des notes de grille sauvegardés.
+
+**X6 — Effacer sans presse-papier (Ctrl+Suppr)** : les règles de Ctrl+X,
+sans presse-papier.
+
+**X7 — Supprimer la sélection (Suppr)** : dans la liste des pistes,
+supprime les pistes (inchangé) ; dans l'éditeur MIDI, les événements
+(inchangé). Ailleurs dans la fenêtre principale, la touche comme l'élément
+du menu : bip, « Supprimer la sélection : dans la liste des pistes » ; pour
+effacer le contenu, Ctrl+Suppr.
+
+**X8 — Refus** (bip, annonce, rien de changé, aucun point d'Undo) :
+- lecture ou enregistrement en cours (décompte compris), pour Ctrl+X,
+  Ctrl+D, Ctrl+Suppr, Ctrl+V, Shift+V et Suppr sur les pistes : « Couper
+  sans silence : impossible pendant la lecture » (ou « pendant
+  l'enregistrement ») ; la lecture et l'enregistrement continuent, rien
+  n'est arrêté ni coupé.
+  Rendu et export : déjà bloqués par leur dialogue ;
+- piste gelée parmi les pistes visées (pistes d'arrivée pour Coller) :
+  toute la commande refusée, pistes gelées nommées (règle G11 ; dégeler,
+  couper, regeler) ;
+- ligne Master : « Master : sans objet », pour ces commandes et Ctrl+C ;
+- rien dans la plage : Ctrl+X et Ctrl+Suppr l'annoncent, presse-papier
+  gardé ; Ctrl+D referme quand même le vide s'il y a une suite.
+
+**X9 — Undo et annonces.** Un point par commande : « Couper avec silence
+pistes 1, 3 de 2:1:1 à 3:1:1 ». Annonces : « Coupé avec silence : pistes 1,
+3 de 2:1:1 à 3:1:1 » ; « Coupé sans silence : … ; suite reculée de 16
+ticks » ; puis notes raccourcies et clips coupés.
+
+**X10 — Menu Edition**, dans cet ordre pour ces éléments :
+- « Co&uper avec silence » (Ctrl+X), puis juste après « Couper sa&ns
+  silence » (Ctrl+D) ;
+- « &Supprimer la sélection » (Suppr) ;
+- « &Effacer sans presse-papier » (Ctrl+Suppr).
+
+Lettres : « u », « s », « e » gardées ; « n » prise à « Renommer le
+so&ng… » (Songs), qui devient « Renommer le son&g… » (« g » libre) ; « v »
+de l'ancien « Supprimer a&vec presse-papier » libérée. Une lettre partagée
+casse l'alternance GTK. Dans l'éditeur MIDI, Ctrl+X reste « couper les
+événements » : le libellé commun dit ce que fait la fenêtre principale,
+l'aide F1 dit les deux.
+
+**X11 — Correctif de `time_insert.py`, en premier** : fin d'une note et
+nouvelle durée calculées en millisecondes par la carte de tempo ; un PATCH
+sans durée : 500 ms (`DEFAULT_NOTE_MS`) ; grille et kit sans durée propre :
+jamais raccourcis. Les projets où des mesures ont été insérées depuis
+l'étape 24 gardent leurs durées raccourcies : rien ne permet de les
+retrouver.
+
+**X12 — Données sans wx** : nouveau `src/time_remove.py`, sur le modèle de
+`time_insert.py`. `plan_remove(pattern, G, F, tracks, close, clip_info)`
+calcule sans rien changer ; `apply_remove(pattern, plan)` est appliqué au
+pattern gardé puis au pattern joué. Coupe des notes et des clips partagée
+avec `time_insert.py`. `erase_grid`, `cut`, `_erase_tracks` et
+`_erase_tape_range` disparaissent.
+
+**X13 — Aide et docs** : aide F1 (Edition, presse-papier), `shortcuts.md`,
+SPECS, changeLog à la clôture.
+
+### Laissé
+
+- Suppr sur la grille (effacer le pas ou la ligne selon une sélection à
+  créer) ; édition des pads et de la grille pendant la lecture et
+  l'enregistrement : chantiers à part.
+- Dupliquer une piste gelée.
+- Mode Ripple ; Ctrl+X / Ctrl+D de l'éditeur MIDI.
+- Coller exactement à la position courante, hors du début de mesure.
+- Fondu court aux coupes des clips ; coller un clip sur une piste MIDI.
+- CC et Pitch Bend : effacer un relâchement de pédale ou un retour au
+  centre laisse l'état d'avant, comme aujourd'hui.
+
+### Étapes
+
+| Étape | Contenu |
+|---|---|
+| 28b1 / 28b2 | X11 : correctif des durées de l'étape 24 (essai) ; tests |
+| 28c1 / 28c2 | données : `time_remove.py`, presse-papier exact, `.gvp` (X1-X5, X12) ; tests |
+| 28d1 / 28d2 | appli : touches, refus, annonces, menu, F1 (X6-X10, X13) (essai) ; tests |
+| 28e1 | clôture : SPECS, changeLog, tag |
+
+### Risques
+
+- Deux patterns (gardé et joué) tenus d'accord ; listes remplacées sous le
+  verrou, jamais changées en place (partagées avec l'Undo).
+- Clip coupé en deux points : ni trou ni doublon d'un échantillon entre les
+  parties, presse-papier compris.
+- Le refus pendant la lecture change une habitude (Ctrl+X en boucle) : à
+  confirmer à l'essai.
+- Tests existants à ajuster : `test_track_editor.py`, `test_key_manager.py`,
+  `test_menu_items.py`, `test_time_insert.py` (durées en pas),
+  `test_master_track.py`.
