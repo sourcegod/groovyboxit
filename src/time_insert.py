@@ -185,10 +185,11 @@ def cut_note_ms(ev, pos, tempo_map):
     ms = note_ms(ev)
     if ms is None or ev.time >= pos:
         return None
-    room = tempo_map.secs_between(ev.time, pos) * 1000.0
-    if ms <= room:
-        return None
-    return max(1, int(round(room)))
+    # Comparée arrondie à la ms (28b2) : 599,99999 ms de place pour une note
+    # de 600 ms finie pile au point (calcul flottant de la carte de tempo)
+    # ne la raccourcit pas
+    cut = max(1, int(round(tempo_map.secs_between(ev.time, pos) * 1000.0)))
+    return cut if cut < ms else None
 
 
 def _shift_track(events, plan, count_only=False):

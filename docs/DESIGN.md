@@ -24608,3 +24608,17 @@ SPECS, changeLog à la clôture.
   calculée au tempo du player).
 - Essai de l'utilisateur (2026-12-22) : concluant. Avancé vert sur secteur
   (7769 + 275 + 28), code 0.
+
+### Correctif 28b2 (note finie pile au point, trouvé par les tests de 28b3)
+
+- `cut_note_ms` comparait la place calculée (flottante) à la durée : une
+  note de 600 ms finie pile au point, avec un changement de tempo entre les
+  deux, avait 599,99999 ms de place ; elle était recréée avec la même
+  durée et comptée « raccourcie » dans l'annonce. Même cas sans changement
+  de tempo (6 pas à 150 ms = 900,0000001 ms).
+- Maintenant la nouvelle durée est arrondie à la ms d'abord ; la note n'est
+  raccourcie que si elle est plus courte que sa durée.
+- Essai de l'utilisateur (2026-12-22) : concluant (note finie pile sur la
+  barre, aucune note annoncée raccourcie). Avancé vert sur secteur (7796 +
+  275 + 28), code 0.
+
