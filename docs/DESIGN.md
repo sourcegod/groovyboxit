@@ -24203,7 +24203,7 @@ d'action à la place d'Appliquer chez GTK (décision de l'utilisateur).
 `SaveConfirmDialog` (ordre de GTK) ; `CollisionDialog` (choix entre
 actions, Remplacer en premier avec le focus).
 
-**B6 — Documentation.** `docs/accessibility.md` § 4.2 (exceptions
+**B6 — Documentation.** `docs/accessibility_orca_gtk.md` § 4.2 (exceptions
 retirées), aide F1 si un ordre y est dit ; tests ajustés (ordres de Tab).
 
 **B7 — Renommage à la clôture** (demande de l'utilisateur) :
@@ -24227,7 +24227,7 @@ historique).
 - Mesure sous Xvfb après coup : tous les dialogues Ok / Annuler en
   Annuler, Ok ; Appliquer, Annuler, Ok ; Insérer, Annuler, Ok.
 - B6 : aide F1 (Préférences : Appliquer, Annuler, Ok ; filtre),
-  `docs/accessibility.md` § 4.2 (règle, plus d'exceptions) ; tests
+  `docs/accessibility_orca_gtk.md` § 4.2 (règle, plus d'exceptions) ; tests
   ajustés (`test_event_filter_channels.py`, `test_insert_event.py`).
 - Essais de l'utilisateur concluants ; Avancé vert sur secteur (7669 + 275 +
   28), code 0.
@@ -24278,7 +24278,7 @@ comme `gtk_cursor.py`).
 lit toujours pas le message, focus (et Entrée sans bouton) sur Non pour
 `SaveConfirmDialog`, dans un avenant suivant.
 
-**A4 — Documentation.** `docs/accessibility.md` § 4.5.
+**A4 — Documentation.** `docs/accessibility_orca_gtk.md` § 4.5.
 
 **A5 — Message dans le nom accessible** (essai de 27c2 par l'utilisateur :
 Orca dit « Alerte, Quitter, Oui », le rôle est lu mais pas le texte ;
@@ -24361,3 +24361,57 @@ nom pris ; autre dossier inchangé ; curseur gardé après N5).
   tuées ; une mutation équivalente sous GTK écartée d'avance (test de la
   plateforme).
 - SPECS (arborescence, table : 166 fichiers).
+
+### Clôture de l'étape 27 (27d1)
+
+**Bilan** (2026-12-21, 7769 + 275 + 28 tests verts) :
+- Ordre des boutons : B1 — règle de GTK partout, Annuler puis Ok ;
+  Appliquer, Annuler, Ok ; Ok par défaut, Échap = Annuler ; B2 — cinq
+  dialogues d'édition de l'éditeur MIDI et Insérer un événement
+  (`_tab_order`) ; B3 — filtre d'événements (rangée et Tab maison) ;
+  B4 — navigateur des medias Insérer, Annuler, Ok ; B5 — dialogues à
+  choix inchangés ; B6 — aide F1 (Préférences, filtre), documentation ;
+  B7 — `docs/accessibility.md` renommé `docs/accessibility_orca_gtk.md`
+  (avec les mises en forme de l'utilisateur, pour la lecture par Orca).
+- Avenant 27c2 : dialogues de message lus en entier par Orca — rôle ATK
+  « alert » et nom accessible « titre : message » (`ui/gtk_alert.py`,
+  copie autonome du navigateur) ; demande d'enregistrer (Quitter, Nouveau
+  projet, Ouvrir un projet) et Nom déjà pris. Repli « focus sur Non »
+  inutile.
+- Avenant 27c3 : Nom déjà pris aussi à la copie dans son propre dossier
+  (sans Remplacer, garde-fou : jamais un fichier remplacé par lui-même) et
+  à F2 vers un nom pris (Garder les deux ou Annuler) ; curseur gardé quand
+  rien n'est collé.
+- `docs/accessibility_orca_gtk.md` : § 4.2 (ordre de Tab des boutons),
+  § 4.5 (dialogue de message, astuces de 27c2 et 27c3), § 9 (rôle et nom
+  ATK, ordre des boutons, focus, vérifiés sans Orca).
+
+Écarts au plan : deux avenants nés de l'essai — 27c2 (demande de
+l'utilisateur pendant le chantier : Orca ne lisait que le titre du
+dialogue « modifié ») et 27c3 (demande à l'essai de 27c2 : le dialogue
+Nom déjà pris n'apparaissait que dans un autre dossier) ; le rôle seul
+n'a pas suffi (essai de 27c2), le message a dû passer dans le nom
+accessible (idée de l'utilisateur) ; aide F1 : l'ordre des boutons des
+Préférences y était faux (Ok, Annuler, Appliquer), corrigé.
+
+**Commits** : 27a1 (plan), 27b1 (boutons), 27c1 (tests), 27c2, 27c3
+(avenants), 27c4 (tests de 27c2 et 27c3), 27d1 (clôture).
+
+**Leçons** :
+- Mesurer avant de corriger : la piste du libellé relié au bouton était
+  fausse ; le rôle « frame » de tout `wx.Dialog` était la cause, visible
+  en une mesure ATK.
+- Ce qu'Orca lit d'un dialogue à l'ouverture, c'est son nom accessible :
+  le rôle « alert » ne fait pas lire nos textes statiques, le nom si.
+- Un dialogue ne doit proposer que des boutons qui ont un effet ; le
+  premier proposé prend le focus.
+- Un dialogue sans effet (Ignorer, Annuler) ne doit pas déplacer le
+  curseur de la liste : l'utilisateur perd sa place.
+- Les mutations ont trouvé un trou (bouton par défaut de la note de
+  grille non testé) : un test par dialogue, pas un échantillon.
+
+**Suites** (notées pendant le chantier) :
+- autres dialogues maison qui posent une question par un message :
+  `as_alert()` à poser au cas par cas (à l'essai de l'utilisateur) ;
+- mode Ripple ; plage de suppression de Ctrl+D ; autopan (Effets MIDI) ;
+  RPN / NRPN (suites de l'étape 26, toujours ouvertes).

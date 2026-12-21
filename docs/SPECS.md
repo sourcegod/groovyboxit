@@ -223,7 +223,7 @@ groovyboxit/
 │   ├── find_loop_points.py   # Détection points de bouclage
 │   └── sfizz_probe.py        # Essai de libsfizz par ctypes (Phase 8 étape 7a1)
 ├── docs/
-│   ├── accessibility.md  # Astuces et recettes d'accessibilité (Orca, GTK) (Phase 9 étape 26h1)
+│   ├── accessibility_orca_gtk.md  # Astuces et recettes d'accessibilité (Orca, GTK) (Phase 9 étapes 26h1, 27d1)
 │   ├── sfizz_build.md    # Compiler et installer libsfizz, de A à Z
 │   └── shortcuts.md      # Liste des raccourcis clavier
 └── tests/
@@ -2771,7 +2771,8 @@ Sur Linux/GTK, la touche Entrée sur une `wx.ListBox` est interceptée par GTK e
 Toutes les astuces et recettes d'accessibilité (listes, SpinCtrl,
 libellés des champs, dialogues, ligne d'état, barre de menus, focus entre
 fenêtres, clavier, vérifications sans Orca et tests) sont rassemblées
-dans `docs/accessibility.md` (Phase 9 étape 26h1).
+dans `docs/accessibility_orca_gtk.md` (Phase 9 étape 26h1 ; renommé à la
+Phase 9 étape 27d1, ancien nom `docs/accessibility.md`).
 
 ---
 

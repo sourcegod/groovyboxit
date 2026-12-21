@@ -17,6 +17,40 @@ Rubriques :
 
 # Phase 9 — Interface
 
+## Phase 9 étape 27 — Ordre des boutons, messages lus par Orca, Nom déjà pris
+
+2026-12-21 · tag `Phase_9_Etape_27_Ordre_Boutons_Alertes_Orca_Complet`
+
+### Ajouté
+- Navigateur des medias : coller un fichier dans son propre dossier
+  ouvre le dialogue Nom déjà pris (Garder les deux, Ignorer, Annuler, case
+  « Pour tous les suivants ») ; F2 vers un nom déjà pris aussi (Garder les
+  deux, avec un nom numéroté, ou Annuler).
+- `docs/accessibility_orca_gtk.md` : ordre de Tab des boutons, dialogues
+  de message lus par Orca, vérifications sans Orca.
+
+### Modifié
+- Même ordre des boutons dans tous les dialogues, celui de GTK : Annuler
+  puis Ok ; Appliquer, Annuler, Ok (Préférences, filtre d'événements) ;
+  Insérer, Annuler, Ok (navigateur des medias). Concerne les dialogues
+  d'édition de l'éditeur MIDI et Insérer un événement.
+- `docs/accessibility.md` renommé `docs/accessibility_orca_gtk.md`.
+
+### Corrigé
+- Orca ne lisait que le titre du dialogue « Le projet a été modifié »
+  (Quitter, Nouveau projet, Ouvrir un projet), puis « Oui » : il lit
+  maintenant « Alerte, Quitter : Le projet a été modifié. Enregistrer
+  avant de quitter ? » avant le bouton. Même chose pour Nom déjà pris.
+- Navigateur des medias : après Ignorer ou Annuler au collage, le curseur
+  reste sur sa ligne au lieu de repartir en haut du dossier.
+- Aide F1 : ordre des boutons des Préférences.
+
+### Technique
+- `src/ui/gtk_alert.py` et sa copie `src/mediabrowser/gtk_alert.py`
+  (rôle ATK « alert », nom accessible) ; `fileops.same_path`,
+  `CollisionDialog(choices=, for_all=)`, `FileDialogsUI.rename_collision` ;
+  tests `test_buttons_order`, `test_message_dialogs`.
+
 ## Phase 9 étape 26 — Filtre par canal, Insérer un événement, Série de contrôleurs
 
 2026-12-21 · tag `Phase_9_Etape_26_Filtre_Canaux_Serie_Controleurs_Complet`

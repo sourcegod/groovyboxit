@@ -2,21 +2,23 @@
 
 GroovyboxIt est conçu pour être utilisé sans voir l'écran, au clavier,
 avec le lecteur d'écran **Orca** (GNOME, AT-SPI) sous Linux, wxPython 4
-sur GTK 3. Ce fichier rassemble les astuces et les recettes trouvées au
-fil des étapes : ce qu'Orca lit ou ne lit pas, et comment écrire un
-widget, une liste ou un dialogue pour qu'il soit lu. Le détail de chaque
-trouvaille (constat, essais, commits) est dans `docs/DESIGN.md`, aux
-sections citées.
+sur GTK 3. 
+Ce fichier rassemble les astuces et les recettes trouvées au fil des étapes : 
+ce qu'Orca lit ou ne lit pas, et comment écrire un
+widget, une liste ou un dialogue pour qu'il soit lu. 
+Le détail de chaque trouvaille (constat, essais, commits) 
+est dans `docs/DESIGN.md`, aux sections citées.
 
 Règles de travail :
-- l'utilisateur juge à l'oreille : chaque fonction est essayée par lui,
-  avec Orca, avant d'être committée ; une simulation (écran virtuel,
-  tests) ne remplace pas son essai ;
+- l'utilisateur juge à l'oreille : 
+  chaque fonction est essayée par lui, avec Orca, avant d'être committée ; 
+  une simulation (écran virtuel, tests) ne remplace pas son essai ;
 - une même règle dans toutes les listes et tous les dialogues vaut
-  mieux qu'un réglage fin par endroit : l'utilisateur la retrouve
-  partout (§ Clôture de l'étape 25) ;
-- en cas de doute sur ce que lit Orca, vérifier dans GTK (§ 9) avant de
-  supposer.
+  mieux qu'un réglage fin par endroit : 
+  l'utilisateur la retrouve partout (§ Clôture de l'étape 25) ;
+
+- en cas de doute sur ce que lit Orca, vérifier dans GTK (§ 9) 
+  avant de supposer.
 
 Rassemblé à la Phase 9 étape 26h1 (2026-12-21), depuis la section
 « Astuces d'accessibilité » de `docs/SPECS.md` et les recettes du DESIGN.
@@ -104,7 +106,7 @@ Validée sur le navigateur de medias, la liste des pistes, la liste de
 l'éditeur MIDI (25b2) et la liste des canaux des propriétés de la piste
 (26b2) :
 
-1. **Pendant le défilement, rien d'autre ne bouge à l'écran** : ni autre
+a. **Pendant le défilement, rien d'autre ne bouge à l'écran** : ni autre
    liste (`select_with_cursor` sur une autre ListBox vole Orca : il lit
    la 1re ligne puis se tait), ni gros rafraîchissement (grille, ligne
    d'état, liste rechargée). Le travail lourd suit après un délai sans
@@ -112,11 +114,11 @@ l'éditeur MIDI (25b2) et la liste des canaux des propriétés de la piste
    `CHANNEL_FOLLOW_MS`) ; il est fait tout de suite avant toute autre
    touche, à la perte du focus (`EVT_KILL_FOCUS`), à tout autre réglage
    et à la fermeture (`EndModal`, `Destroy` arrête le délai).
-2. **L'état logique change tout de suite** (piste courante, canal
+b. **L'état logique change tout de suite** (piste courante, canal
    choisi), pour que les touches suivantes visent la bonne ligne.
-3. **Quand le programme déplace lui-même le curseur** (touche
+c. **Quand le programme déplace lui-même le curseur** (touche
    consommée) : refaire d'abord les libellés, puis `select_with_cursor`.
-4. **Une liste hors focus ne reçoit que `SetSelection`** ; son curseur
+d. **Une liste hors focus ne reçoit que `SetSelection`** ; son curseur
    GTK est posé quand elle reçoit le focus (`EVT_SET_FOCUS` →
    `select_with_cursor` sur la ligne sélectionnée). Toute liste d'un
    dialogue (filtre, Insérer un événement, Série de contrôleurs) a ce
@@ -276,6 +278,19 @@ dialogues depuis la Phase 9 étape 27b1 :
   (Non, Annuler, Oui : ordre de GTK), nom déjà pris du navigateur
   (Remplacer en premier, avec le focus).
 
+Ce qui fixe l'ordre de Tab des boutons (mesuré en 27a1 et 27c1) :
+- `StdDialogButtonSizer.Realize()` range les boutons dans l'ordre de GTK,
+  quel que soit l'ordre de création. Exemple mesuré : Ok, Appliquer,
+  Annuler créés dans cet ordre donnent Appliquer, Annuler, Ok.
+- Sans `StdDialogButtonSizer`, l'ordre de Tab est l'ordre de création
+  des boutons. 
+  La position à l'écran suit l'ordre d'ajout dans le sizer :
+  les deux doivent aller ensemble.
+- Un `_tab_order(…)` ou un `MoveAfterInTabOrder` passe après tout cela :
+  il refait l'ordre, boutons compris.
+- Un Tab maison (liste `_tab_order_full` du filtre d'événements) doit
+  suivre le même ordre que la rangée affichée.
+
 ### 4.3 Focus et refus
 
 - Focus d'arrivée sur le **premier champ** de l'ordre de Tab (souvent un
@@ -294,26 +309,63 @@ dialogues depuis la Phase 9 étape 27b1 :
 ### 4.5 Dialogue de message : rôle ATK « alerte » (Phase 9 étape 27c2)
 
 Sous wxGTK, un `wx.Dialog` se présente à ATK comme une simple fenêtre
-(rôle « frame ») : à l'ouverture, Orca n'en lit que le titre, puis le
-bouton qui a le focus. Pour un dialogue qui pose une question par un
+(rôle « frame ») : 
+à l'ouverture, Orca n'en lit que le titre, puis le
+bouton qui a le focus. 
+Pour un dialogue qui pose une question par un
 message (« Le projet a été modifié. Enregistrer avant de quitter ? »),
 c'est trompeur : on entend « Quitter, Oui bouton » sans la question.
 Les messages natifs de GTK (`GtkMessageDialog`, `wx.MessageBox`) ont le
 rôle « alert », et Orca lit alors le titre puis tout le texte.
 
 Le rôle seul ne suffit pas pour nos dialogues : Orca dit « Alerte,
-Quitter, Oui » sans lire le texte (essai de 27c2). Il faut aussi mettre
-le message **dans le nom accessible**, à la suite du titre : c'est ce
-qu'Orca lit comme titre, et le titre visible ne change pas.
+Quitter, Oui » sans lire le texte (essai de 27c2). 
+Il faut aussi mettre le message **dans le nom accessible**, à la suite du titre : 
+c'est ce qu'Orca lit comme titre, et le titre visible ne change pas.
 
-Remède : `gtk_alert.as_alert(dialog, message)` (`src/ui/gtk_alert.py`,
+Remède : 
+`gtk_alert.as_alert(dialog, message)` (`src/ui/gtk_alert.py`,
 copie autonome dans `src/mediabrowser/`), appelé dans le constructeur
-après `Fit()` : rôle « alert » et nom ATK « Quitter : Le projet a été
-modifié. Enregistrer avant de quitter ? » ; les deux tiennent quand le
-dialogue est affiché. Posé sur la demande d'enregistrer
+après `Fit()` : 
+rôle « alert » et nom ATK « Quitter : Le projet a été
+modifié. Enregistrer avant de quitter ? » ; 
+les deux tiennent quand le dialogue est affiché. 
+Posé sur la demande d'enregistrer
 (`SaveConfirmDialog`) et sur « Nom déjà pris » (`CollisionDialog`).
-Vérifier sans Orca : `gtk_alert.role(dialog)` rend « alert »,
+Vérifier sans Orca : 
+`gtk_alert.role(dialog)` rend « alert »,
 `gtk_alert.name(dialog)` le titre suivi du message.
+
+Astuces trouvées en chemin (27c2, 27c3) :
+- **Fausse piste d'abord** : on pouvait croire le message relié au
+  bouton Oui (lien libellé → champ, § 3), donc lu comme son nom. Mesuré :
+  il n'est relié à rien. Le vrai défaut était le rôle. Mesurer avant de
+  corriger (§ 9).
+- **Orca lit ce qu'il entend comme titre** : le nom accessible. Ce qu'on
+  y met est lu à l'ouverture, en entier, avant le bouton qui a le focus.
+  Les retours à la ligne du message deviennent des espaces
+  (`gtk_alert.spoken()`), pour une seule phrase lue d'un trait.
+- **Quand l'appeler** : dans le constructeur, une fois le titre posé et
+  le message connu, après `Fit()`. GTK ne remet ni le rôle ni le nom
+  quand le dialogue s'affiche ou se ré-affiche (mesuré).
+- **Seulement sur un vrai `wx.Dialog`** : l'outil ne fait rien sur une
+  autre fenêtre ou un faux objet. Donner à GTK une adresse qui n'est pas
+  un widget le ferait planter.
+- **Le focus garde son sens** : le message étant lu, le bouton par défaut
+  peut rester Oui (ordre de GTK). Le repli « focus sur Non » n'a pas été
+  nécessaire.
+- **Ne proposer que des boutons utiles** : à la copie d'un fichier dans
+  son propre dossier, Remplacer ne ferait rien (un fichier ne se remplace
+  pas lui-même). Il n'est pas proposé. Le premier bouton proposé prend le
+  focus et répond à Entrée. Au renommage (F2) : Garder les deux et
+  Annuler seulement, sans la case « Pour tous ».
+- **Message natif ou dialogue maison** : une question Oui / Non simple
+  passe par `wx.MessageDialog` (rôle « alert » d'office, libellés par
+  `SetYesNoLabels`). Un dialogue maison (touches O / N / A, plus de deux
+  choix, case à cocher) reçoit `as_alert()`.
+- **Après un dialogue sans effet** (Ignorer, Annuler), le curseur d'une
+  liste revient sur la ligne où il était, jamais en haut : Orca la relit,
+  et l'utilisateur sait où il en est.
 
 ### 4.4 Dialogue à onglets (Phase 8 étape 10d1)
 
@@ -437,6 +489,20 @@ les annonces vont sur sa ligne d'état (`status=`).
   Pas de `wx.Yield()` dans les tests de listes : en pleine suite, il
   traite des événements d'autres fichiers et Python plante à la sortie ;
   le signal GTK est synchrone.
+- **Rôle et nom ATK d'un dialogue** (27c2) : `gtk_alert.role(dialog)` et
+  `gtk_alert.name(dialog)`. Par ctypes : `gtk_widget_get_toplevel`, puis
+  `gtk_widget_get_accessible`, puis `atk_object_get_role` +
+  `atk_role_get_name`, et `atk_object_get_name`. Un `wx.Dialog` sans rien
+  rend « frame » ; un message natif, « alert ». Tests :
+  `tests/test_message_dialogs.py`, par le vrai chemin (Quitter, Nouveau
+  projet, Ouvrir un projet : `ShowModal` remplacé, qui note rôle et nom).
+- **Ordre des boutons** (27c1) : l'ordre des enfants
+  (`dialog.GetChildren()`) est l'ordre de Tab de wx ; les positions
+  (`GetPosition().x`) donnent l'ordre à l'écran. Tests :
+  `tests/test_buttons_order.py`.
+- **Focus à l'ouverture** : `Show()`, `wx.Yield()`, puis
+  `wx.Window.FindFocus()` ; `Hide()` ensuite. Le bouton par défaut :
+  `GetDefaultItem()`.
 - `"__WXGTK__" in wx.PlatformInfo` pour sauter un test propre à GTK
   (`wx.PlatformInfo` est un tuple : pas `"gtk" in`).
 - Tests qui envoient de vraies touches à un SpinCtrl : `gtk_spin.install()`
