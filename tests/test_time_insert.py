@@ -20,7 +20,14 @@
       absent ou en erreur, clip trop court ;
     - tempos, boucle, limiteurs selon les cases (bornes, fins absentes) ;
     - apply_insert_time : refusé sans effet, même plan sur deux patterns,
-      événements partagés décalés une seule fois, tempos et boucle posés.
+      événements partagés décalés une seule fois, tempos et boucle posés ;
+    - durées des notes en ms (Phase 9 étape 28b3, tests des correctifs 28b1
+      et 28b2, docs/DESIGN.md § Phase 9 étape 28a1 X11) : note_ms par type
+      (PATCH sans durée : 500 ms ; grille et kit sans durée : None ; CC,
+      Program Change, Pitch Bend, clips : None), cut_note_ms (place par la
+      carte de tempo, changement de tempo entre, note finie pile au point,
+      arrondi, au moins 1 ms), grille et kit sans durée jamais raccourcis,
+      tempo de départ du player, régression de l'étape 24.
     Date: Sat, 19/12/2026
     Author: Coolbrother
 """
@@ -478,3 +485,117 @@ def test_apply_sets_length_never_shortens():
     p.set_bar_count(9)                                  # allongé entre-temps
     ti.apply_insert_time(p, plan)
     assert p._num_bars == 9
+
+
+# ----------------------------------------------------------------------
+# Durées des notes en ms (correctif de la Phase 9 étape 28b1, X11)
+# ----------------------------------------------------------------------
+
+def _tm(bpm=100, changes=()):
+    p = _pattern(bpm=bpm)                              # 16 pas, 4/4 : 4 pas par noire
+    p.set_tempo_changes(list(changes))
+    return p.tempo_map()
+
+
+@pytest.mark.parametrize("etype", [ETYPE_PATCH, ETYPE_KIT, ETYPE_GRID])
+def test_note_ms_own_duration(etype):
+    assert ti.note_ms(_note(4, dur=320, etype=etype)) == 320
+
+
+@pytest.mark.parametrize("etype, ms", [(ETYPE_PATCH, 500), (ETYPE_KIT, None),
+                                       (ETYPE_GRID, None)])
+def test_note_ms_without_duration(etype, ms):
+    """PATCH sans durée : 500 ms, comme le routeur ; grille et kit : la durée
+    de la voix ou du son, inconnue des données."""
+    assert ti.note_ms(_note(4, dur=0, etype=etype)) == ms
+    assert ti.DEFAULT_NOTE_MS == 500
+
+
+def test_note_ms_negative_duration_is_no_duration():
+    assert ti.note_ms(_note(4, dur=-5)) == 500
+    assert ti.note_ms(_note(4, dur=-5, etype=ETYPE_KIT)) is None
+
+
+@pytest.mark.parametrize("ev", [
+    TapeEvent(ETYPE_CC, dur=900, payload={"cc_num": 1, "value": 3}, time=4),
+    TapeEvent(ETYPE_PGM, dur=900, payload={"program": 3}, time=4),
+    TapeEvent(ETYPE_BEND, dur=900, payload={"value": 10}, time=4),
+    TapeEvent(ETYPE_AUDIO, dur=900, payload={"file": "a.wav"}, time=4)])
+def test_note_ms_none_for_non_notes(ev):
+    assert ti.note_ms(ev) is None and ti.cut_note_ms(ev, 5, _tm()) is None
+
+
+def test_cut_note_ms_room_by_tempo():
+    """100 BPM : 0,15 s par pas ; note au pas 10, point au pas 16 : 900 ms."""
+    tm = _tm()
+    assert ti.cut_note_ms(_note(10, dur=1000), 16, tm) == 900
+    assert ti.cut_note_ms(_note(10, dur=901), 16, tm) == 900
+
+
+@pytest.mark.parametrize("dur", [900, 899, 1])
+def test_cut_note_ms_note_ending_at_or_before_point(dur):
+    assert ti.cut_note_ms(_note(10, dur=dur), 16, _tm()) is None
+
+
+@pytest.mark.parametrize("time", [16, 17, 16.5])
+def test_cut_note_ms_note_at_or_after_point(time):
+    assert ti.cut_note_ms(_note(time, dur=100000), 16, _tm()) is None
+
+
+def test_cut_note_ms_tempo_change_between():
+    """Tempo doublé au pas 12 : 2 pas à 150 ms puis 4 à 75 ms = 600 ms."""
+    tm = _tm(changes=[(12, 200)])
+    assert ti.cut_note_ms(_note(10, dur=5000), 16, tm) == 600
+    assert ti.cut_note_ms(_note(10, dur=600), 16, tm) is None
+
+
+def test_cut_note_ms_rounded_and_at_least_one():
+    tm = _tm(bpm=97)                                   # 60000 / (97 × 4) ≈ 154,64 ms par pas
+    assert ti.cut_note_ms(_note(15, dur=1000), 16, tm) == 155
+    assert ti.cut_note_ms(_note(15.999, dur=1000), 16, tm) == 1
+
+
+def test_cut_note_ms_patch_without_duration():
+    """PATCH sans durée (500 ms) : raccourci s'il dépasse, pas sinon."""
+    tm = _tm()
+    assert ti.cut_note_ms(_note(14, dur=0), 16, tm) == 300
+    assert ti.cut_note_ms(_note(12, dur=0), 16, tm) is None
+
+
+@pytest.mark.parametrize("etype", [ETYPE_KIT, ETYPE_GRID])
+def test_grid_and_kit_without_duration_never_cut(etype):
+    p = _pattern()
+    note = _note(15, dur=0, etype=etype)
+    p._tape[0] = [note]
+    plan = _apply(p, 16, 4)
+    assert p._tape[0][0] is note and plan.notes_cut == 0
+
+
+@pytest.mark.parametrize("etype", [ETYPE_KIT, ETYPE_GRID])
+def test_grid_and_kit_with_own_duration_cut(etype):
+    p = _pattern()
+    p._tape[0] = [_note(14, dur=1000, etype=etype)]
+    plan = _apply(p, 16, 4)
+    assert _times(p._tape[0]) == [(etype, 14, 300)] and plan.notes_cut == 1
+
+
+def test_regression_step_24_notes_far_before_point_untouched():
+    """Le défaut de l'étape 24 : time (pas) + dur (ms) > point raccourcissait
+    presque toute note avant le point (400 ms au pas 0 → 32 ms)."""
+    p = _pattern()
+    early = [_note(0, dur=400), _note(8, dur=400)]
+    p._tape[0] = early + [_note(31, dur=400)]
+    plan = _apply(p, 32, 16)
+    assert p._tape[0][:2] == early and [e.id for e in p._tape[0][:2]] == [e.id for e in early]
+    assert _times(p._tape[0]) == [(ETYPE_PATCH, 0, 400), (ETYPE_PATCH, 8, 400),
+                                  (ETYPE_PATCH, 31, 150)]
+    assert plan.notes_cut == 1
+
+
+def test_cut_uses_player_start_tempo():
+    """La carte du plan prend le tempo de départ donné (celui du player)."""
+    p = _pattern(bpm=100)
+    p._tape[0] = [_note(12, dur=5000)]
+    plan = ti.plan_insert_time(p, 16, 4, [0], start_bpm=200)
+    ti.apply_insert_time(p, plan)
+    assert _times(p._tape[0]) == [(ETYPE_PATCH, 12, 300)]

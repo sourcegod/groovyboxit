@@ -24622,3 +24622,21 @@ SPECS, changeLog à la clôture.
   barre, aucune note annoncée raccourcie). Avancé vert sur secteur (7796 +
   275 + 28), code 0.
 
+### Avancement 28b3 (tests de 28b1 et 28b2)
+
+- `tests/test_time_insert.py` (+27, 103 tests) : `note_ms` par type (durée
+  propre ; PATCH sans durée 500 ms ; grille et kit sans durée None ; durée
+  négative ; CC, Program Change, Pitch Bend, clips None), `cut_note_ms`
+  (place par la carte de tempo, note finie avant ou pile au point, note au
+  point ou après, changement de tempo entre la note et le point, arrondi,
+  au moins 1 ms, PATCH sans durée), grille et kit sans durée jamais
+  raccourcis, avec durée propre raccourcis, régression de l'étape 24, tempo
+  de départ du player.
+- Mutations (deux lots, 5 et 6) : 11, toutes tuées — durée négative gardée,
+  500 ms pour tous, grille hors des notes, note au point, minimum 0,
+  égalité raccourcie, troncature, place depuis 0, point décalé, durée
+  gardée, ancien défaut de l'étape 24 remis.
+- SPECS (table : `test_time_insert.py`, 103 tests) ; Avancé vert sur
+  secteur (7796 + 275 + 28), code 0.
+- Écart à la numérotation du plan : 28b2 devient le correctif trouvé par
+  les tests, les tests passent en 28b3.
