@@ -24231,3 +24231,19 @@ historique).
   ajustés (`test_event_filter_channels.py`, `test_insert_event.py`).
 - Essais de l'utilisateur concluants ; Avancé vert sur secteur (7669 + 275 +
   28), code 0.
+
+### Avancement 27c1 (tests)
+
+- Nouveau `tests/test_buttons_order.py` (51 tests) : ordre de Tab réel des
+  boutons (liste des enfants) — Annuler, Ok dans neuf dialogues (les cinq
+  d'édition, Insérer un événement, Insérer des mesures vides, Série de
+  contrôleurs, renommage du navigateur), boutons en dernier, Ok par défaut,
+  Annuler = Échap, libellés jamais suivis d'un bouton ; filtre Appliquer,
+  Annuler, Ok (enfants, `_tab_order_full`, positions, Tab maison) ;
+  navigateur Insérer, Annuler, Ok (sans Ok, sans action, après une case) ;
+  dialogues à choix inchangés.
+- 17 mutations (anciens ordres, rangée seule, création seule, Tab maison,
+  `SetDefault` retirés, trois ordres du navigateur) : 16 tuées d'emblée,
+  1 tuée après ajout de cas (`SetDefault` de la note de grille : le test
+  du bouton par défaut couvre maintenant les cinq dialogues d'édition).
+- SPECS (arborescence, table : 165 fichiers).

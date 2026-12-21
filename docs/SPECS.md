@@ -250,6 +250,7 @@ groovyboxit/
     ├── test_bank_dialogs.py
     ├── test_bank_slot.py
     ├── test_bend_log.py
+    ├── test_buttons_order.py
     ├── test_cc_event_edit_dialog.py
     ├── test_check_changelog.py
     ├── test_check_specs_tests.py
@@ -3033,6 +3034,7 @@ Cette table et l'arborescence plus haut doivent lister chaque `tests/test_*.py` 
 | `test_bank_dialogs.py` | Slot Banque, dialogues : entête de piste, propriétés de piste en direct (liste du canal, MSB / LSB, le canal impose son instrument, piste temporaire, autres pistes du canal, note d'aperçu, Annuler, Undo, aller-retour de canal), dialogue Banque de l'Explorateur |
 | `test_bank_slot.py` | Slot Banque, modèle « orchestre » : Rack et .gvp (slot = emplacement), instrument par canal, Program Change et Bank Select (canal de l'événement, la piste suit), poursuite, le canal impose son instrument, canal 10 = batterie, rejeu, jeu direct, poursuite par le player, export (Bank Select avant le programme, canal courant) ; pédale au canal de la piste, Zero Controllers à l'arrêt, poursuite de la pédale, du Pitch Bend et de la modulation, rappel de fin de lecture |
 | `test_bend_log.py` | bend_log partagé : drapeau, format des lignes, chemin par défaut |
+| `test_buttons_order.py` | Ordre des boutons de GTK dans tous les dialogues (Phase 9 étape 27c1, tests de 27b1) : Annuler, Ok dans les dialogues d'édition de l'éditeur MIDI (note, note de grille, CC, Pitch Bend, Program Change), Insérer un événement, Insérer des mesures vides, Série de contrôleurs, renommage du navigateur — boutons en dernier dans l'ordre de Tab, Ok bouton par défaut, Annuler = Échap, libellés jamais détachés de leur champ — ; filtre d'événements Appliquer, Annuler, Ok (ordre de Tab, positions de gauche à droite, Tab maison à travers les boutons, Ok par défaut) ; navigateur des medias Insérer, Annuler, Ok (avec ou sans Ok, avec ou sans action, après les champs) ; dialogues à choix inchangés (demande d'enregistrer, nom déjà pris) (51 tests) |
 | `test_cc_event_edit_dialog.py` | _CcEventEditDialog : bend/mod/CC générique/Program Change, champ Canal + dispatch d'édition, piste Banque suivie (19 tests) |
 | `test_check_changelog.py` | tools/check_changelog.py (Phase 9 étape 8i1) : lecture des entrées (avec ou sans numéro d'étape, phase du titre, ligne de repères), tags d'étape (Phase_N_Etape_M, vX.Y_Phase_N_Etape_M, deux tags pour une étape), tag sans entrée, doublon, ordre (phases, étapes, entrées sans numéro après celles de leur phase), mauvaise phase, repères absents, étape sans tag permise ; main sur un faux dépôt git, sans changeLog, sans git ; le vrai changeLog du dépôt à jour ; tags des repères (Phase 9 étape 10d1) : repères sur deux lignes, « clôture » refusé, étape taguée qui nomme son tag (l'un d'eux), tag d'une autre étape, tag inexistant, entrée la plus récente et son tag à poser (note, main), sans aucun tag rien d'exigé (36 tests) |
 | `test_check_specs_tests.py` | tools/check_specs_tests.py sur un faux dépôt : absents, disparus, ligne proposée, code de sortie |
