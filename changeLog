@@ -17,6 +17,60 @@ Rubriques :
 
 # Phase 9 — Interface
 
+## Phase 9 étape 26 — Filtre par canal, Insérer un événement, Série de contrôleurs
+
+2026-12-21 · tag `Phase_9_Etape_26_Filtre_Canaux_Serie_Controleurs_Complet`
+
+### Ajouté
+- Insertion > « Série de contrôleurs… » (fenêtre principale et éditeur
+  MIDI), comme Insert Series of Controllers de Sonar : CC, Pitch Bend ou
+  Program Change, de la valeur de départ à celle d'arrivée entre un début
+  et une fin (positions connues ou à taper), palier, courbe Linéaire,
+  Exponentielle ou Logarithmique, séries décroissantes ; sur les pistes
+  sélectionnées, chacune sur son canal (ou un canal choisi pour toutes) ;
+  les anciens événements du même contrôleur dans la plage sont
+  remplacés ; un seul Ctrl+Z.
+- Insertion > « Insérer un événement… » (Ctrl+Shift+E, fenêtre
+  principale et éditeur MIDI) : note, CC, Pitch Bend ou Program Change,
+  dans un seul dialogue où les champs des autres types sont grisés.
+- Filtre d'événements : critère Canal (Tous les canaux, 1 à 16) pour tous
+  les types ; Numéro CC et Program en listes nommées.
+- `docs/accessibility.md` : toutes les astuces et recettes
+  d'accessibilité en un seul fichier.
+
+### Modifié
+- Canaux affichés de 1 à 16 partout (liste Ctrl+2, dialogues d'édition),
+  comme les propriétés de la piste.
+- Programmes affichés avec leur numéro réel, de 0 à 127, avec leur nom
+  (« 25 - TR-808 Kit » au canal 10), partout, compositeur de banque SFZ
+  compris ; contrôleurs nommés « 7 - Channel Volume ».
+- Dialogues d'édition d'un CC ou d'un Program Change : liste nommée du
+  contrôleur (qui change son numéro) ou du programme ; focus sur le
+  premier champ, ordre de Tab dans l'ordre des champs.
+- Liste des canaux des propriétés de la piste lue par Orca à chaque
+  frappe : programmes et slot suivent un quart de seconde après l'arrêt.
+- « Générer un motif sur une ligne… » déplacé dans Traitement > Midi, sans
+  raccourci (Ctrl+Shift+E va à Insérer un événement).
+- Ctrl+1 / Ctrl+2 de l'éditeur MIDI : Orca lit la ligne courante de la
+  nouvelle liste sans attendre une flèche.
+
+### Corrigé
+- Orca disait « Bouton de réglage » sans nom sur les champs Bar, Beat,
+  Tick et d'autres des dialogues d'édition : chaque libellé est relié à
+  son champ.
+- Éditeur MIDI : le curseur se pose sur un pad inséré par Insérer un
+  événement.
+
+### Technique
+- `src/controller_series.py` sans wx (`series_points`, `plan_series`,
+  `apply_series`) ; `dialogs_controller_series.py`,
+  `mw_controller_series.py`, `dialogs_insert_event.py`,
+  `mw_insert_event.py` ; `filter_events(channel=)`, `insert_cc` /
+  `insert_bend` / `insert_pgm`, `edit_cc_event(new_cc_num=)` ;
+  `_tab_order` emmène les libellés ; tests `test_event_filter_channels`,
+  `test_track_channel_follow`, `test_insert_event`,
+  `test_controller_series`, `test_controller_series_window`.
+
 ## Phase 9 étape 25 — Insérer des mesures vides dans l'éditeur MIDI, listes homogènes
 
 2026-12-19 · tag `Phase_9_Etape_25_Mesures_Editeur_Listes_Complet`

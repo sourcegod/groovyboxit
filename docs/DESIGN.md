@@ -24088,3 +24088,71 @@ MIDI sélectionnées) et décisions à la relecture :
   événement.
 - 65 tests ; SPECS (arborescence, table) : 164 fichiers. Avancé vert sur
   secteur (7669 + 275 + 28), code 0.
+
+### Clôture de l'étape 26 (26h1)
+
+**Bilan** (2026-12-21, 7669 + 275 + 28 tests verts) :
+- Filtre d'événements : F1 — critère Canal (Tous les canaux, 1 à 16), tous
+  les types ; F2 — Numéro CC Bas / Haut en listes nommées
+  (« 7 - Channel Volume ») ; programmes en listes nommées au numéro réel
+  0-127 (demande à l'essai) ; F3 — état gardé ; F4 — inchangé ; F5 —
+  canaux affichés de 1 à 16 dans toute l'appli (données 0-15).
+- Série de contrôleurs : S1 — Insertion > Série de contrôleurs…,
+  principale et éditeur ; S2 — CC, Pitch Bend, Program Change (0-127) ;
+  S3 — dialogue dans l'ordre de Sonar, séries décroissantes, palier
+  (demande de l'utilisateur), réglages gardés par type ; S4 — première et
+  dernière valeur exactes, au plus un événement par tick (480 par
+  noire) ; S5 — Linéaire, Exponentielle, Logarithmique (`CURVE_K` = 4,
+  gardé à l'essai) ; S6 — remplacement dans la plage (canal comparé
+  seulement pour le Program Change et les CC 0 / 32, 26f2) ; S7 —
+  sélection sinon piste courante, piste de l'éditeur ; S8 — refus ; S9 —
+  un Undo, annonce ; S10 — `controller_series.py` sans wx ; S11 — portée
+  exclue respectée (autopan reporté aux Effets MIDI).
+- Avenants : 26b2 — liste des canaux des propriétés de la piste lue par
+  Orca (P1, recette de 24d4) ; 26b3 — programmes au numéro réel 0-127,
+  dialogues d'édition nommés, ordre de Tab ; 26b4 — Insérer un événement
+  (Ctrl+Shift+E, un seul dialogue), banque SFZ en 0-127, libellés reliés
+  à leurs champs (`_tab_order`), curseur posé après un délai à Ctrl+1 /
+  Ctrl+2 ; 26b5 — curseur sur un pad inséré ; 26f2 — canal de chaque
+  piste, règle commune des boutons (ordre de GTK).
+- `docs/accessibility.md` (demande de l'utilisateur) : toutes les astuces
+  et recettes d'accessibilité en un seul fichier ; la section de SPECS y
+  renvoie.
+
+Écarts au plan : quatre avenants d'accessibilité et de confort nés des
+essais (26b2 prévu, 26b3, 26b4, 26f2) et un correctif trouvé par les
+tests (26b5) ; programmes affichés de 1 à 128 en 26b1, revenus à 0-127
+en 26b3 (décision de l'utilisateur à l'usage) ; palier ajouté aux données
+(26d1) au lieu du dialogue ; case « Tous les canaux des pistes
+sélectionnées » remplacée par une liste Canal (26f2), après vérification
+du routeur et de l'export.
+
+**Commits** : 26a1 (plan), 26b1 (filtre), 26b2, 26b3, 26b4, 26b5
+(avenants), 26c1 (tests de 26b1 à 26b5), 26d1 (données de la série),
+26e1 (tests), 26f1 (dialogue, menu, appli), 26f2 (avenant), 26g1
+(tests), 26h1 (clôture).
+
+**Leçons** :
+- Orca nomme un champ d'après le libellé que GTK lui relie, et GTK relie
+  le libellé au champ qui le suit dans l'ordre de Tab : un ordre de Tab
+  changé sans les libellés rend tous les champs muets. Le vérifier dans
+  GTK (ctypes) avant de déplacer les libellés à l'aveugle.
+- Un numéro affiché doit être celui que l'utilisateur retrouve ailleurs
+  (programme 0-127 des listes GM, des fichiers, de Sonar) ; un « confort »
+  1-128 oblige à retrancher.
+- Avant d'ajouter un réglage (case des canaux), vérifier ce que fait
+  vraiment le moteur : les CC sonnent sur le canal de la piste, le
+  réglage était inutile, mais le remplacement par canal était un défaut.
+- Les tests d'un avenant trouvent ce que l'essai ne voit pas (pad sans
+  `event_idx`) ; une boîte de message réelle dans un test bloque les
+  mutations : la remplacer partout.
+
+**Suites** (notées pendant le chantier) :
+- uniformiser l'ordre des boutons sur la règle de GTK, Annuler puis Ok
+  (dialogues d'édition de l'éditeur MIDI, Insérer un événement, boutons
+  placés à la main) ;
+- mode Ripple : insérer un événement au-delà de la fin du pattern en
+  ajoutant les mesures vides nécessaires ;
+- plage de suppression de Ctrl+D à corriger ;
+- autopan et formes en cycles : chantier Effets MIDI ;
+- RPN / NRPN et aftertouch de canal dans la série : si modélisés un jour.
