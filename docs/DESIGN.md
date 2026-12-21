@@ -24156,3 +24156,61 @@ du routeur et de l'export.
 - plage de suppression de Ctrl+D à corriger ;
 - autopan et formes en cycles : chantier Effets MIDI ;
 - RPN / NRPN et aftertouch de canal dans la série : si modélisés un jour.
+
+## Phase 9 étape 27a1 — Ordre des boutons Annuler / Ok uniformisé (plan)
+
+Demande de l'utilisateur (essai de 26b1, puis décision de 26f2) : un même
+ordre des boutons dans tous les dialogues. Règle retenue en 26f2 : celle
+de GTK (`wx.StdDialogButtonSizer`), **Annuler puis Ok**, Ok en dernier
+(à droite) ; « ça fera moins de code à gérer ».
+
+**Inventaire** (mesuré sous Xvfb, ordre de Tab des boutons, 2026-12-21) :
+- déjà à la règle (`StdDialogButtonSizer` sans ordre imposé) : la grande
+  majorité — Insérer des mesures vides, Série de contrôleurs, propriétés
+  de la piste, préférences, quantisation, exports, rendu, tempos,
+  renommer (navigateur), etc. ;
+- Ok avant Annuler par `_tab_order(…, ok_btn, cancel_btn)` (26b3, 26b4) :
+  dialogues d'édition de l'éditeur MIDI — note (`_MidiEventEditDialog`),
+  note de grille (`_NoteEditDialog`), CC / Pitch Bend / Program Change
+  (`_CcEventEditDialog`) — et Insérer un événement
+  (`InsertEventDialog`) ;
+- boutons posés à la main, Ok en premier : filtre d'événements
+  (`EventFilterDialog` : Ok, Appliquer, Annuler, puis les boutons de
+  sélection) ; navigateur des medias (`MediaBrowserDialog` : Ok, Insérer,
+  Annuler) ;
+- dialogues à choix (pas Ok / Annuler) : demande d'enregistrer
+  (`SaveConfirmDialog`, déjà dans l'ordre de GTK : Non, Annuler, Oui) ;
+  nom déjà pris du navigateur (`CollisionDialog` : Remplacer, Garder les
+  deux, Ignorer, Annuler).
+
+**B1 — Règle.** Annuler puis Ok ; un bouton Appliquer passe avant,
+comme GTK le place (mesuré : Appliquer, Annuler, Ok). Ok reste le bouton
+par défaut : Entrée le valide depuis n'importe quel champ ; Échap =
+Annuler. L'ordre des champs ne change pas.
+
+**B2 — `_tab_order`.** Les cinq dialogues d'édition et Insérer un
+événement passent `cancel_btn, ok_btn` (ou laissent les boutons à
+`StdDialogButtonSizer`) ; libellés toujours emmenés.
+
+**B3 — Filtre d'événements.** Rangée Appliquer, Annuler, Ok
+(`StdDialogButtonSizer`, et même ordre dans `_tab_order_full`) ; les
+boutons de sélection restent à la suite.
+
+**B4 — Navigateur des medias.** Insérer, Annuler, Ok : le bouton
+d'action à la place d'Appliquer chez GTK (décision de l'utilisateur).
+
+**B5 — Dialogues à choix.** Inchangés (décision de l'utilisateur) :
+`SaveConfirmDialog` (ordre de GTK) ; `CollisionDialog` (choix entre
+actions, Remplacer en premier avec le focus).
+
+**B6 — Documentation.** `docs/accessibility.md` § 4.2 (exceptions
+retirées), aide F1 si un ordre y est dit ; tests ajustés (ordres de Tab).
+
+**B7 — Renommage à la clôture** (demande de l'utilisateur) :
+`docs/accessibility.md` devient `docs/accessibility_orca_gtk.md` (`git mv`),
+renvois mis à jour (SPECS : section « Astuces d'accessibilité » et
+arborescence ; DESIGN récent ; changeLog de l'étape 26 garde l'ancien nom,
+historique).
+
+**Étapes** : 27b1 implémentation (essai) → 27c1 tests → 27d1 clôture
+(avec B7).
