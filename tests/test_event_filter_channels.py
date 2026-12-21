@@ -284,7 +284,7 @@ def test_cc_dialog_tab_order_and_focus(edit_dlg):
     d = edit_dlg(_ev("cc"))
     names = _names(d)
     assert names[:3] == ["Contrôleur", "Valeur du CC (0..127)", "Canal"]
-    assert names[3:6] == ["Bar", "Beat", "Tick"] and names[-2:] == ["Ok", "Annuler"]
+    assert names[3:6] == ["Bar", "Beat", "Tick"] and names[-2:] == ["Annuler", "Ok"]          # ordre de GTK (27b1)
 
 
 def test_pgm_and_bend_tab_order(edit_dlg):

@@ -262,12 +262,19 @@ validait aucun bouton.
 ### 4.2 Ordre des boutons : celui de GTK (Phase 9 étape 26f2)
 
 Règle commune : l'ordre de `wx.StdDialogButtonSizer` sous GTK, **Annuler
-puis Ok** (Ok en dernier, à droite) ; Ok est le bouton par défaut, et
-Entrée le valide depuis n'importe quel champ. Déjà suivi par la grande
-majorité des dialogues. Exceptions à uniformiser (chantier à venir) :
-dialogues d'édition de l'éditeur MIDI (26b3) et Insérer un événement
-(26b4), où `_tab_order` met Ok avant Annuler, et quelques dialogues à
-boutons placés à la main.
+puis Ok** (Ok en dernier, à droite) ; un bouton Appliquer, ou un bouton
+d'action qui en tient lieu, passe avant : **Appliquer, Annuler, Ok**
+(Préférences, filtre d'événements ; Insérer, Annuler, Ok dans le
+navigateur des medias). Ok est le bouton par défaut, et Entrée le valide
+depuis n'importe quel champ ; Échap = Annuler. Suivie par tous les
+dialogues depuis la Phase 9 étape 27b1 :
+- un `_tab_order` qui ordonne aussi les boutons les met dans cet ordre
+  (`…, cancel_btn, ok_btn`) ;
+- des boutons posés à la main (sans `StdDialogButtonSizer`) sont créés
+  dans cet ordre ;
+- dialogues à choix entre actions, inchangés : demande d'enregistrer
+  (Non, Annuler, Oui : ordre de GTK), nom déjà pris du navigateur
+  (Remplacer en premier, avec le focus).
 
 ### 4.3 Focus et refus
 

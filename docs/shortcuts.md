@@ -26,8 +26,8 @@ Alt+Shift+P      Préférences (depuis toutes les fenêtres) : onglets Général
                  fichiers traités, raideur des fondus), Projet, Raccourcis, Divers ;
                  focus sur l'onglet :
                  Gauche / Droite = onglet voisin ; Ctrl+Tab / Ctrl+Shift+Tab =
-                 onglet suivant / précédent depuis n'importe quel champ ; Ok,
-                 Annuler, Appliquer (réglages écrits dans
+                 onglet suivant / précédent depuis n'importe quel champ ;
+                 Appliquer, Annuler, Ok (réglages écrits dans
                  ~/.config/groovyboxit/preferences.json)
 
 --- Pattern ---
@@ -839,7 +839,7 @@ Alt+Shift+T      Dialogue Tempo, comme la fenêtre principale
                  en listes avec leurs noms, valeur de CC, programmes en listes
                  de 0 à 127 avec leurs noms GM, position ; Pitch Bend, CC et
                  Program Change en mode Tous les événements (Ctrl+2) ;
-                 Ok/Appliquer/Ajouter/Supprimer/Réinitialiser la sélection/
+                 Appliquer/Annuler/Ok/Ajouter/Supprimer/Réinitialiser la sélection/
                  Effacer le filtre — le dernier état est mémorisé en session)
                  Canaux (1 à 16) et programmes (numéro réel, 0 à 127)
                  affichés comme dans les propriétés de la piste, dans la

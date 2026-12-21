@@ -250,12 +250,9 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
             self._option.SetValue(bool(option))
             self._option.Bind(wx.EVT_CHAR_HOOK, self._on_field_key)
 
+        # boutons dans l'ordre de GTK (Phase 9 étape 27b1, décision de
+        # l'utilisateur) : action (comme Appliquer), Annuler, Ok
         btn_sizer = wx.BoxSizer(wx.HORIZONTAL)
-        self._ok_btn = None
-        if ok_label is not None:
-            self._ok_btn = wx.Button(self, wx.ID_ANY, ok_label)      # pas wx.ID_OK : mode à poser
-            self._ok_btn.Bind(wx.EVT_BUTTON, lambda e: self.do_ok())
-            btn_sizer.Add(self._ok_btn, 0, wx.RIGHT, 6)
         self._action_btn = None
         if action_label is not None:
             self._action_btn = wx.Button(self, wx.ID_ANY, action_label)
@@ -264,6 +261,11 @@ class MediaBrowserDialog(FileCommandsMixin, wx.Dialog):
         cancel = wx.Button(self, wx.ID_CANCEL, "Annuler")
         cancel.Bind(wx.EVT_BUTTON, self._on_cancel)                 # Échap aussi
         btn_sizer.Add(cancel, 0)
+        self._ok_btn = None
+        if ok_label is not None:
+            self._ok_btn = wx.Button(self, wx.ID_ANY, ok_label)      # pas wx.ID_OK : mode à poser
+            self._ok_btn.Bind(wx.EVT_BUTTON, lambda e: self.do_ok())
+            btn_sizer.Add(self._ok_btn, 0, wx.LEFT, 6)
         self.Bind(wx.EVT_CLOSE, self._on_cancel)
         self.Bind(wx.EVT_WINDOW_DESTROY, self._on_destroy)
 

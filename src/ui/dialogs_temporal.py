@@ -917,14 +917,15 @@ class EventFilterDialog(wx.Dialog):
         self._status_ctrl = wx.ListBox(self, choices=[""], style=wx.LB_SINGLE)
 
         # --- Boutons ---
-        self._ok_btn     = wx.Button(self, wx.ID_OK,     "Ok")
+        # ordre de GTK (Phase 9 étape 27b1) : Appliquer, Annuler, Ok
         self._apply_btn  = wx.Button(self, wx.ID_APPLY,  "Appliquer")
         self._cancel_btn = wx.Button(self, wx.ID_CANCEL, "Annuler")
+        self._ok_btn     = wx.Button(self, wx.ID_OK,     "Ok")
         self._ok_btn.SetDefault()
         row1 = wx.BoxSizer(wx.HORIZONTAL)
-        row1.Add(self._ok_btn,     0, wx.RIGHT, 6)
         row1.Add(self._apply_btn,  0, wx.RIGHT, 6)
-        row1.Add(self._cancel_btn, 0)
+        row1.Add(self._cancel_btn, 0, wx.RIGHT, 6)
+        row1.Add(self._ok_btn,     0)
 
         self._add_btn        = wx.Button(self, wx.ID_ANY, "Ajouter à la sélection")
         self._remove_btn     = wx.Button(self, wx.ID_ANY, "Supprimer de la sélection")
@@ -971,7 +972,7 @@ class EventFilterDialog(wx.Dialog):
             self._pgm_lo_lb, self._pgm_hi_lb,
             self._pos_from_ctrl, self._pos_to_ctrl,
             self._active_cb, self._invert_cb,
-            self._ok_btn, self._apply_btn, self._cancel_btn,
+            self._apply_btn, self._cancel_btn, self._ok_btn,
             self._add_btn, self._remove_btn, self._reset_sel_btn, self._clear_btn,
         ]
 

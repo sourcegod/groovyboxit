@@ -130,9 +130,9 @@ class _NoteEditDialog(wx.Dialog):
         self.SetSizer(vbox)
         self.Fit()
         # ordre de Tab comme les autres dialogues d'édition (26b3) : note,
-        # vélocité, durée, canal, position, Ok, Annuler
+        # vélocité, durée, canal, position, Annuler, Ok (ordre de GTK, 27b1)
         _tab_order(self._inst_lb, self._vel_ctrl, self._dur_ctrl, self._chan_ctrl,
-                   self._bar_ctrl, self._step_ctrl, ok_btn, cancel_btn)
+                   self._bar_ctrl, self._step_ctrl, cancel_btn, ok_btn)
 
     def get_inst(self):
         return self._inst_lb.GetSelection()
@@ -290,7 +290,7 @@ class _MidiEventEditDialog(wx.Dialog):
         self.Fit()
         _tab_order(self._note_lb, self._vel_sp, self._dur_txt, self._chan_sp,     # 26b3
                    self._bar_sp, self._beat_sp, self._tick_sp, self._pos_txt,
-                   ok_btn, cancel_btn)
+                   cancel_btn, ok_btn)                                    # 27b1
 
     def _on_spin_change(self, evt):
         if self._updating:
@@ -517,11 +517,12 @@ class _CcEventEditDialog(wx.Dialog):
         self.Fit()
 
         # Ordre de Tab explicite (Phase 9 étape 26b3, remarque à l'essai) :
-        # contrôleur ou programme, valeur, canal, position, Ok, Annuler ;
-        # focus à l'ouverture sur le premier champ (le contrôleur d'un CC)
+        # contrôleur ou programme, valeur, canal, position, Annuler, Ok
+        # (ordre de GTK, 27b1) ; focus à l'ouverture sur le premier champ
+        # (le contrôleur d'un CC)
         _tab_order(self._cc_lb, val_ctrl, self._chan_sp,
                    self._bar_sp, self._beat_sp, self._tick_sp, self._pos_txt,
-                   ok_btn, cancel_btn)
+                   cancel_btn, ok_btn)
 
     def _on_list_focus(self, evt):
         """Curseur GTK posé sur la ligne choisie à l'arrivée du focus

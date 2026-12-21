@@ -24214,3 +24214,20 @@ historique).
 
 **Étapes** : 27b1 implémentation (essai) → 27c1 tests → 27d1 clôture
 (avec B7).
+
+### Avancement 27b1 (implémentation)
+
+- B2 : `_tab_order(…, cancel_btn, ok_btn)` dans `_NoteEditDialog`,
+  `_MidiEventEditDialog`, `_CcEventEditDialog` (`midi_editor_dialogs.py`)
+  et `InsertEventDialog`.
+- B3 : filtre d'événements, boutons créés et rangés Appliquer, Annuler,
+  Ok, même ordre dans `_tab_order_full` ; Ok reste le bouton par défaut.
+- B4 : navigateur des medias, Insérer, Annuler, Ok (créés dans cet ordre).
+- B5 : dialogues à choix inchangés.
+- Mesure sous Xvfb après coup : tous les dialogues Ok / Annuler en
+  Annuler, Ok ; Appliquer, Annuler, Ok ; Insérer, Annuler, Ok.
+- B6 : aide F1 (Préférences : Appliquer, Annuler, Ok ; filtre),
+  `docs/accessibility.md` § 4.2 (règle, plus d'exceptions) ; tests
+  ajustés (`test_event_filter_channels.py`, `test_insert_event.py`).
+- Essais de l'utilisateur concluants ; Avancé vert sur secteur (7669 + 275 +
+  28), code 0.

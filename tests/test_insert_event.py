@@ -204,7 +204,7 @@ def test_tab_order(dlg):
     assert names == ["Type d'événement", "Note", "Vélocité", "Durée (mes:batt:tck)",
                      "Contrôleur", "Valeur du CC (0..127)", "Pitch Bend (-8192..8191)",
                      "Program", "Canal (1..16)", "Bar", "Beat", "Tick",
-                     "Position (bar:batt:tck)", "Ok", "Annuler"]
+                     "Position (bar:batt:tck)", "Annuler", "Ok"]   # 27b1
 
 
 def test_each_label_just_before_its_field(dlg):

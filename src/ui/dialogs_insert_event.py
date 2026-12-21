@@ -6,7 +6,7 @@
     les champs de chaque type ; ceux des autres types sont grisés (Tab les
     saute), comme dans le filtre d'événements. Ordre de Tab : type, note,
     vélocité, durée, contrôleur, valeur du CC, Pitch Bend, programme,
-    canal, position, Ok, Annuler.
+    canal, position, Annuler, Ok (ordre de GTK, Phase 9 étape 27b1).
     Date: Sun, 20/12/2026
     Author: Coolbrother
 """
@@ -118,7 +118,7 @@ class InsertEventDialog(wx.Dialog):
         _tab_order(self._type_lb, self._note_lb, self._vel_sp, self._dur_txt,
                    self._cc_lb, self._cc_sp, self._bend_sp, self._pgm_lb, self._chan_sp,
                    self._bar_sp, self._beat_sp, self._tick_sp, self._pos_txt,
-                   ok_btn, cancel_btn)
+                   cancel_btn, ok_btn)                     # ordre de GTK (27b1)
 
     # ------------------------------------------------------------------
     # Construction : libellé créé avant chaque champ (lu par Orca)
