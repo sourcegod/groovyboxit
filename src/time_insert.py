@@ -15,7 +15,10 @@
       carte de tempo à partir du point, arrondie au pas, au moins 1 ;
     - I5 (case « Événements des pistes ») : sur les pistes visées, tout
       événement à P ou après est décalé de n pas ; une note commencée avant
-      P et finie après est raccourcie jusqu'à P ; un clip audio qui
+      P et finie après est raccourcie jusqu'à P (durée en ms, fin trouvée
+      par la carte de tempo : correctif de la Phase 9 étape 28b1, X11 ;
+      un PATCH sans durée sonne 500 ms ; grille et kit sans durée propre
+      ne sont jamais raccourcis) ; un clip audio qui
       traverse P est coupé en deux fenêtres du même fichier, la 2e à P + n ;
       entête de banque (Program Change, CC0, CC32 à 1.1.1) gardée à sa
       place quand P = 0 (réglage de la piste, pas de la musique) ;
@@ -30,8 +33,11 @@
 """
 import math
 
-from pattern import ETYPE_AUDIO, Pattern, TapeEvent, _is_header_event, clip_window
+from pattern import (ETYPE_AUDIO, ETYPE_GRID, ETYPE_KIT, ETYPE_PATCH, Pattern, TapeEvent,
+                     _is_header_event, clip_window)
+from player.tape_events import DEFAULT_NOTE_MS
 
+NOTE_ETYPES = (ETYPE_GRID, ETYPE_KIT, ETYPE_PATCH)     # durée en ms (X11)
 MEASURES, BEATS, TICKS, SECONDS, FRAMES = "measures", "beats", "ticks", "seconds", "frames"
 UNITS = (MEASURES, BEATS, TICKS, SECONDS, FRAMES)
 FRAMES_PER_SECOND = 30                      # défaut de Sonar (I3)
@@ -159,6 +165,32 @@ def _clip_split(ev, plan):
     return first if 0 < first < length else None
 
 
+def note_ms(ev):
+    """Durée jouée d'une note en millisecondes (X11, Phase 9 étape 28b1) :
+    sa durée propre ; un PATCH sans durée sonne DEFAULT_NOTE_MS ; None pour
+    ce qui n'a pas de durée connue des données (CC, Program Change, Pitch
+    Bend, clips, grille et kit sans durée propre : leur durée vient de la
+    voix ou du son, jamais raccourcie)."""
+    if ev.etype not in NOTE_ETYPES:
+        return None
+    if ev.dur and ev.dur > 0:
+        return ev.dur
+    return DEFAULT_NOTE_MS if ev.etype == ETYPE_PATCH else None
+
+
+def cut_note_ms(ev, pos, tempo_map):
+    """Nouvelle durée en ms d'une note commencée avant pos et qui sonne
+    encore après (fin calculée par la carte de tempo : dur est en ms, time
+    en pas), au moins 1 ; None si elle n'est pas à raccourcir."""
+    ms = note_ms(ev)
+    if ms is None or ev.time >= pos:
+        return None
+    room = tempo_map.secs_between(ev.time, pos) * 1000.0
+    if ms <= room:
+        return None
+    return max(1, int(round(room)))
+
+
 def _shift_track(events, plan, count_only=False):
     """Nouvelle liste d'événements d'une piste (I5) ; count_only : comptes
     du plan seulement."""
@@ -189,11 +221,11 @@ def _shift_track(events, plan, count_only=False):
                                  payload=head, time=ev.time))
             out.append(TapeEvent(ev.etype, dur=ev.dur, channel=ev.channel,
                                  payload=tail, time=p + n))
-        elif ev.dur and ev.time + ev.dur > p:
+        elif (cut := cut_note_ms(ev, p, plan.tempo_map)) is not None:
             if count_only:
                 plan.notes_cut += 1
                 continue
-            out.append(TapeEvent(ev.etype, dur=p - ev.time, channel=ev.channel,
+            out.append(TapeEvent(ev.etype, dur=cut, channel=ev.channel,
                                  payload=ev.payload, time=ev.time))
         elif not count_only:
             out.append(ev)

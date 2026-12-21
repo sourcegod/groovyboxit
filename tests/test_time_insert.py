@@ -164,7 +164,7 @@ def test_plan_length_in_whole_bars(steps, bars):
 
 def test_plan_counts_and_leaves_the_pattern_alone():
     p = _pattern()
-    events = [_note(2), _note(10, dur=8), _note(16), TapeEvent(ETYPE_CC, time=20.5,
+    events = [_note(2), _note(10, dur=1000), _note(16), TapeEvent(ETYPE_CC, time=20.5,
               payload={"cc_num": 1, "value": 3}), _clip(8)]
     p._tape[0] = list(events)
     plan = ti.plan_insert_time(p, 16, 16, [0], clip_info=_info())
@@ -207,15 +207,16 @@ def test_events_before_point_kept_as_is():
 
 def test_note_across_point_shortened():
     p = _pattern()
-    p._tape[0] = [_note(10, dur=8), _note(12, dur=4), _note(14, dur=2.5)]
+    # durées en ms, 0,15 s par pas à 100 BPM (correctif 28b1, X11)
+    p._tape[0] = [_note(10, dur=1000), _note(12, dur=600), _note(14, dur=400)]
     _apply(p, 16, 4)
-    assert _times(p._tape[0]) == [(ETYPE_PATCH, 10, 6), (ETYPE_PATCH, 12, 4),
-                                  (ETYPE_PATCH, 14, 2)]
+    assert _times(p._tape[0]) == [(ETYPE_PATCH, 10, 900), (ETYPE_PATCH, 12, 600),
+                                  (ETYPE_PATCH, 14, 300)]
 
 
 def test_note_ending_at_point_untouched():
     p = _pattern()
-    note = _note(12, dur=4)
+    note = _note(12, dur=600)                         # finit au pas 16 pile
     p._tape[0] = [note]
     plan = _apply(p, 16, 4)
     assert p._tape[0][0] is note and plan.notes_cut == 0
@@ -450,12 +451,12 @@ def test_marks_limiters(lims, pos, after):
 def test_same_plan_on_store_and_live_pattern():
     store, live = _pattern(), _pattern()
     for p in (store, live):
-        p._tape[0] = [_note(4), _note(12, dur=8), _note(20)]
+        p._tape[0] = [_note(4), _note(12, dur=1000), _note(20)]
     plan = ti.plan_insert_time(store, 16, 16, [0])
     ti.apply_insert_time(store, plan)
     ti.apply_insert_time(live, plan)
     assert _times(store._tape[0]) == _times(live._tape[0]) == [
-        (ETYPE_PATCH, 4, 1), (ETYPE_PATCH, 12, 4), (ETYPE_PATCH, 36, 1)]
+        (ETYPE_PATCH, 4, 1), (ETYPE_PATCH, 12, 600), (ETYPE_PATCH, 36, 1)]
     assert store._num_bars == live._num_bars == 5
 
 

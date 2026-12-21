@@ -24588,3 +24588,23 @@ SPECS, changeLog à la clôture.
 - Tests existants à ajuster : `test_track_editor.py`, `test_key_manager.py`,
   `test_menu_items.py`, `test_time_insert.py` (durées en pas),
   `test_master_track.py`.
+
+### Avancement 28b1 (X11 : correctif des durées de l'étape 24)
+
+- `time_insert.py` : `note_ms(ev)` (durée jouée en ms : la durée propre ;
+  PATCH sans durée : `DEFAULT_NOTE_MS`, 500 ms ; grille, kit sans durée
+  propre et tout le reste : None, jamais raccourcis) et `cut_note_ms(ev,
+  pos, tempo_map)` (place jusqu'au point par la carte de tempo ; nouvelle
+  durée arrondie à la ms, au moins 1 ; None si la note finit avant ou au
+  point). `_shift_track` s'en sert ; `cut_note_ms` servira aussi à
+  `time_remove.py` (28c1, X12).
+- Reproduit avant le correctif (100 BPM, 0,15 s par pas, notes de 400 ms
+  aux pas 0, 8, 31, une mesure insérée au pas 32) : trois notes
+  « raccourcies » à 32, 24 et 1 ms. Après : seule celle du pas 31, à
+  150 ms.
+- Même chemin pour l'éditeur MIDI (25b1) : rien d'autre à changer.
+- Tests ajustés (durées en ms) : `test_time_insert.py` (quatre),
+  `test_insert_time_window.py` (note longue de 5 000 ms, durée attendue
+  calculée au tempo du player).
+- Essai de l'utilisateur (2026-12-22) : concluant. Avancé vert sur secteur
+  (7769 + 275 + 28), code 0.

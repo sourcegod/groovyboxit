@@ -363,7 +363,7 @@ def app(win, monkeypatch):
     dialogue factice."""
     win._resize_live_pattern(4, 16)
     live = win._player._pattern
-    live._tape[0] = [_note(4), _note(12, dur=8), _note(20)]
+    live._tape[0] = [_note(4), _note(12, dur=5000), _note(20)]   # ms (28b1)
     live._tape[1] = [_note(20)]
     _store(win).copy_from(live)
     monkeypatch.setattr(win, "_insert_time_dialog_factory", FakeDialog)
@@ -398,10 +398,17 @@ def test_cancel_changes_nothing(app):
     assert len(app._undo.history_list()) == hist and _times(app._player._pattern, 0)[2] == (20, 1)
 
 
+def _room_ms(app, start, end):
+    """Durée en ms de start à end au tempo du player (notes raccourcies, 28b1)."""
+    p = app._player
+    return int(round(p._pattern.tempo_map(p.bpm).secs_between(start, end) * 1000))
+
+
 def test_insert_on_current_track_store_and_live(app):
     assert app._insert_time_dialog() is True
+    cut = _room_ms(app, 12, 16)
     for pat in (app._player._pattern, _store(app)):
-        assert _times(pat, 0) == [(4, 1), (12, 4), (52, 1)]
+        assert _times(pat, 0) == [(4, 1), (12, cut), (52, 1)]
         assert _times(pat, 1) == [(20, 1)]              # piste non visée
         assert pat._num_bars == 6
     assert app.statuses[-1] == ("2 mesures vides insérées à 2:1:1 : piste 1 ; "
@@ -430,7 +437,7 @@ def test_one_undo_restores_everything(app):
     assert app._player._pattern._tempo_changes == [(64, 140)]
     app._undo_action()
     live = app._player._pattern
-    assert _times(live, 0) == [(4, 1), (12, 8), (20, 1)] and live._num_bars == 4
+    assert _times(live, 0) == [(4, 1), (12, 5000), (20, 1)] and live._num_bars == 4
     assert live._tempo_changes == [(32, 140)]
     assert (te._lim_left, te._lim_right) == (16, 31)
 
