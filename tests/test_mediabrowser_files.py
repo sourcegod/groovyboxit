@@ -83,6 +83,10 @@ class FakeUI:
         self.calls.append(("collision", os.path.basename(dst)))
         return self.choices.pop(0)
 
+    def rename_collision(self, path, name):
+        self.calls.append(("rename_collision", name))
+        return self.choices.pop(0)
+
     def ask_name(self, name):
         self.calls.append(("ask_name", name))
         return self.names.pop(0)
@@ -208,11 +212,12 @@ def test_copy_to_another_folder(tree):
     assert os.path.exists(os.path.join(a, "b.wav"))                    # copie : source gardée
 
 
-def test_copy_in_its_own_folder_numbers_without_asking(tree):
+def test_copy_in_its_own_folder_asks_then_numbers(tree):
+    """Phase 9 étape 27c3 : demandé comme un nom pris (source = destination)."""
     a, _b = tree
-    ask = Asker()
+    ask = Asker((KEEP_BOTH, False), (KEEP_BOTH, False))
     r = fileops.transfer([os.path.join(a, "a.wav"), os.path.join(a, "Sub")], a, ask=ask)
-    assert r.ok and ask.asked == []
+    assert r.ok and ask.asked == [("a.wav", os.path.join(a, "a.wav")), ("Sub", os.path.join(a, "Sub"))]
     assert r.done == [os.path.join(a, "a_2.wav"), os.path.join(a, "Sub_2")]
     assert _read(os.path.join(a, "a_2.wav")) == "a.wav"
     assert os.path.exists(os.path.join(a, "Sub_2", "d.wav"))
@@ -676,8 +681,10 @@ def test_paste_in_its_own_folder(make, tree):
     dlg = make()
     _at(dlg, "a.wav")
     dlg.copy_to_clipboard()
+    dlg.ui.choices = [(KEEP_BOTH, False)]                                # 27c3 : demandé
     dlg.paste()
-    assert "a_2.wav" in _names(dlg) and _cursor(dlg) == "a_2.wav" and dlg.ui.calls == []
+    assert "a_2.wav" in _names(dlg) and _cursor(dlg) == "a_2.wav"
+    assert dlg.ui.calls == [("collision", "a.wav")]
     assert dlg.said[-1] == "1 élément collé"
 
 
@@ -896,7 +903,6 @@ def test_rename_cancel_or_same_name(make):
 
 @pytest.mark.parametrize("name, text", [("", "Renommer : nom vide"),
                                         ("x/y.wav", "Renommer : « / » interdit dans un nom"),
-                                        ("a.wav", "Renommer : « a.wav » existe déjà"),
                                         ("..", "Renommer : nom réservé")])
 def test_rename_refused(make, name, text):
     dlg = make()
@@ -963,6 +969,7 @@ def test_rename_refused_keeps_the_playing_media(make, tree):
     dlg, p = _playing(make, "b.wav", tree)
     _at(dlg, "b.wav")
     dlg.ui.names = ["a.wav"]
+    dlg.ui.choices = [CANCEL]                                            # nom pris : Annuler (27c3)
     dlg.rename_current()
     assert p.calls == [] and p.state == PLAYING
 
@@ -1015,15 +1022,17 @@ def test_status_line_shows_the_result(make, tree, trash_bin):
     assert dlg._status.GetValue() == "Renommé : b.wav → voix.wav"
     dlg.delete_targets()
     assert dlg._status.GetValue() == "Mis à la corbeille : voix.wav"
+    dlg.ui.choices = [(KEEP_BOTH, False)]                                # dans son dossier (27c3)
     dlg.paste()
     assert dlg._status.GetValue() == "Collé : b_2.wav" or dlg._status.GetValue().startswith("Collé")
     dlg.board.clear()
     dlg.paste()
     assert dlg._status.GetValue() == "Coller : rien à coller"
     dlg.ui.names = ["a.wav"]
+    dlg.ui.choices = [CANCEL]                                            # nom pris : Annuler (27c3)
     _at(dlg, _names(dlg)[-1])
     dlg.rename_current()
-    assert dlg._status.GetValue().startswith("Renommer : ")
+    assert dlg._status.GetValue() == "Renommer annulé"
 
 
 def test_status_line_several_and_errors(make, tree, monkeypatch):
@@ -1275,6 +1284,7 @@ def test_real_keys_on_the_list(make, tree, trash_bin):
     send_real_key(view, GDK_KEY_PRESS, K_C, CONTROL)
     _flush()
     assert dlg.said == ["1 élément copié"]
+    dlg.ui.choices = [(KEEP_BOTH, False)]                                # dans son dossier (27c3)
     send_real_key(view, GDK_KEY_PRESS, K_V, CONTROL)
     _flush()
     assert dlg.said[-1] == "1 élément collé" and "b_2.wav" in _names(dlg)

@@ -24297,3 +24297,47 @@ renommage vers un nom pris → dialogue Nom déjà pris).
 
 Étapes : 27c2 implémentation (essai) → 27c3 avenant du navigateur
 (essai) → 27c4 tests de 27c2 et 27c3 → 27d1 clôture.
+
+## Phase 9 étape 27c3 — Avenant : Nom déjà pris à la copie dans son dossier et au renommage
+
+Demande de l'utilisateur (essai de 27c2) : le dialogue Nom déjà pris
+n'apparaissait qu'en collant dans un autre dossier qui avait déjà le
+nom ; coller dans son propre dossier faisait une copie numérotée d'office
+(comme Caja, 22h1) et F2 vers un nom pris était refusé. Attendu :
+« quel que soit le dossier, une copie ou un renommage du même fichier
+doit déclencher le dialogue ».
+
+**N1 — Copie dans son dossier** (`fileops.transfer`) : demandée à
+`ask(src, dst)` avec dst = src, comme un nom pris. Boutons (décision de
+l'utilisateur) : Garder les deux (focus, copie « voix_2.wav »), Ignorer,
+Annuler, case « Pour tous les suivants » ; pas de Remplacer (un élément
+ne se remplace pas lui-même). Garde-fou : Remplacer reçu pour un même
+chemin (`fileops.same_path`) vaut Ignorer — jamais la source effacée.
+Couper-coller dans son dossier : inchangé (ignoré, déjà là).
+
+**N2 — Renommer vers un nom pris** (`filecmds.rename_current`) : dialogue
+Nom déjà pris, Garder les deux (focus, nom numéroté par
+`fileops.unique_name`) ou Annuler (décision de l'utilisateur : pas de
+Remplacer au renommage, F2 ne supprime jamais un autre fichier) ; sans la
+case. Annuler : « Renommer annulé ». `fileops.rename` garde son refus
+(appel direct).
+
+**N3 — Dialogue** : `CollisionDialog(…, choices=, for_all=)` ; le premier
+bouton proposé a le focus et répond à Entrée ; rôle alerte et message lu
+(27c2) partout. `FileDialogsUI.collision` ôte Remplacer pour un même
+chemin ; nouveau `FileDialogsUI.rename_collision(path, name)`.
+
+**N5 — Curseur gardé** (essai de 27c3 : Ignorer ou Annuler ramenait le
+curseur en haut du dossier) : coller sans rien poser dans le dossier
+courant recharge la liste avec le curseur sur la ligne qu'il avait.
+
+**N4 — Aide F1** (commandes de fichiers du navigateur) ; tests ajustés
+(`test_mediabrowser_files.py` : copie dans son dossier demandée, F2 vers
+un nom pris).
+
+Essais de l'utilisateur concluants (copie dans son dossier : Garder les
+deux, Ignorer, Annuler, plusieurs fichiers avec « Pour tous » ; F2 vers un
+nom pris ; autre dossier inchangé ; curseur gardé après N5).
+
+Étapes : 27c3 implémentation (essai) → 27c4 tests de 27c2 et 27c3 →
+27d1 clôture.

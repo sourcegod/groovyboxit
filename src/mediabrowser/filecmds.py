@@ -123,12 +123,16 @@ class FileCommandsMixin:
             self._tell("rien à coller", "Coller : rien à coller", refused=True)
             return False
         names = [os.path.join(self._dir, os.path.basename(p)) for p in paths]
+        current = self._entry(self._list.GetSelection())
         self._release_preview((paths if cut else []) + names)
         result = fileops.transfer(paths, self._dir, move=cut, ask=self._ui.collision)
         if cut and result.done:
             self._clipboard.clear()                      # comme Caja
         here = [d for d in result.done if os.path.dirname(d) == os.path.abspath(self._dir)]
-        self._reload(focus_name=os.path.basename(here[0]) if here else None)
+        # rien de collé ici (Ignorer, Annuler) : le curseur reste sur sa
+        # ligne, pas en haut du dossier (essai de 27c3)
+        keep = current.name if current is not None else None
+        self._reload(focus_name=os.path.basename(here[0]) if here else keep)
         return self._report(result, "move" if cut else "paste")
 
     def _report(self, result, verb):
@@ -180,7 +184,11 @@ class FileCommandsMixin:
         try:
             fileops.check_name(name)
             if os.path.lexists(os.path.join(self._dir, name)):
-                raise fileops.FileOpError(f"« {name} » existe déjà")
+                # nom pris : Garder les deux (nom numéroté) ou Annuler (27c3)
+                if self._ui.rename_collision(entry.path, name) != fileops.KEEP_BOTH:
+                    self._tell("Renommer annulé")
+                    return False
+                name = fileops.unique_name(self._dir, name)
             self._release_preview([entry.path])
             new = fileops.rename(entry.path, name)
         except fileops.FileOpError as e:

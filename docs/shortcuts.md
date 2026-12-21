@@ -370,14 +370,17 @@ Alt+X            Ouvrir l'explorateur (Projects, Preset, Kit, Patch, Sound, Banq
   Commandes de fichiers, sur la liste (sélection, sinon la ligne du
   curseur, dossiers compris) :
   Ctrl+C / Ctrl+X  Copier / couper ; Ctrl+V : coller dans le dossier
-                 courant (dans le même dossier : copie « voix_2.wav ») ;
-                 nom déjà pris dans un autre dossier : Remplacer (Fusionner
-                 pour un dossier), Garder les deux, Ignorer, Annuler, case
-                 « Pour tous les suivants »
+                 courant ; nom déjà pris : dialogue Nom déjà pris, message
+                 lu par Orca — Remplacer (Fusionner pour un dossier),
+                 Garder les deux (copie « voix_2.wav »), Ignorer, Annuler,
+                 case « Pour tous les suivants » ; copie dans le même
+                 dossier : demandée aussi, sans Remplacer
   Suppr          Mettre à la corbeille (confirmation, Oui par défaut ; disque
                  sans corbeille, comme /tmp : refusé)
   Shift+Suppr    Supprimer définitivement (confirmation, Non par défaut)
-  F2             Renommer (nom déjà pris, vide ou avec « / » : refusé)
+  F2             Renommer (vide ou avec « / » : refusé ; nom déjà pris :
+                 dialogue Nom déjà pris, Garder les deux — nom
+                 « voix_2.wav » — ou Annuler)
   Alt+T          Type de fichiers : Medias, Audio, puis chaque format audio
                  (AIFF, FLAC, MP3, OGG, WAV, avec leurs extensions), MIDI,
                  Tous les fichiers (*.*). MP3 lu par libsndfile 1.1.0 et plus

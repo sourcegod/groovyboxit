@@ -10,7 +10,9 @@
     - transfer(chemins, dossier, move, ask) : copie ou déplacement dans
       dossier ; un nom déjà pris est demandé à ask(source, destination) →
       (REPLACE | KEEP_BOTH | SKIP | CANCEL, pour_tous) ; coller dans son
-      propre dossier (copie) : Garder les deux d'office, comme Caja ; un
+      propre dossier (copie) : demandé aussi, avec source = destination
+      (Phase 9 étape 27c3, demande de l'utilisateur ; Remplacer y vaut
+      Ignorer : un élément ne se remplace pas lui-même) ; un
       dossier remplacé est fusionné (ses fichiers un à un, même question) ;
       dossier dans lui-même ou un de ses sous-dossiers : refusé ; une erreur
       arrête l'opération, ce qui est fait reste (Result) ;
@@ -73,6 +75,11 @@ def unique_name(folder, name):
     return f"{stem}_{n}{ext}"
 
 
+def same_path(a, b):
+    """Même élément (chemins réels) : copie dans son propre dossier (27c3)."""
+    return os.path.realpath(a) == os.path.realpath(b)
+
+
 def is_inside(path, folder):
     """Vrai si path est folder ou dans un de ses sous-dossiers."""
     path, folder = os.path.realpath(path), os.path.realpath(folder)
@@ -119,8 +126,7 @@ def transfer(paths, folder, move=False, ask=None):
                 continue
             name = os.path.basename(src)
             dst = os.path.join(folder, name)
-            if same:                                     # coller dans son dossier : copie numérotée
-                dst = os.path.join(folder, unique_name(folder, name))
+            # coller dans son dossier : dst = src, demandé comme un nom pris (27c3)
             if not _put(src, dst, move, decide, result):
                 break
     except (OSError, shutil.Error, FileOpError) as e:
@@ -135,8 +141,8 @@ def _put(src, dst, move, decide, result):
         if choice == CANCEL:
             result.cancelled = True
             return False
-        if choice == SKIP:
-            result.skipped.append(src)
+        if choice == SKIP or (choice == REPLACE and same_path(src, dst)):
+            result.skipped.append(src)                   # jamais remplacé par lui-même (27c3)
             return True
         if choice == KEEP_BOTH:
             folder = os.path.dirname(dst)
