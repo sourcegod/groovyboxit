@@ -291,6 +291,30 @@ dialogues depuis la Phase 9 étape 27b1 :
   remplit le champ, une frappe dans le champ remet la liste sur
   « Personnalisé ».
 
+### 4.5 Dialogue de message : rôle ATK « alerte » (Phase 9 étape 27c2)
+
+Sous wxGTK, un `wx.Dialog` se présente à ATK comme une simple fenêtre
+(rôle « frame ») : à l'ouverture, Orca n'en lit que le titre, puis le
+bouton qui a le focus. Pour un dialogue qui pose une question par un
+message (« Le projet a été modifié. Enregistrer avant de quitter ? »),
+c'est trompeur : on entend « Quitter, Oui bouton » sans la question.
+Les messages natifs de GTK (`GtkMessageDialog`, `wx.MessageBox`) ont le
+rôle « alert », et Orca lit alors le titre puis tout le texte.
+
+Le rôle seul ne suffit pas pour nos dialogues : Orca dit « Alerte,
+Quitter, Oui » sans lire le texte (essai de 27c2). Il faut aussi mettre
+le message **dans le nom accessible**, à la suite du titre : c'est ce
+qu'Orca lit comme titre, et le titre visible ne change pas.
+
+Remède : `gtk_alert.as_alert(dialog, message)` (`src/ui/gtk_alert.py`,
+copie autonome dans `src/mediabrowser/`), appelé dans le constructeur
+après `Fit()` : rôle « alert » et nom ATK « Quitter : Le projet a été
+modifié. Enregistrer avant de quitter ? » ; les deux tiennent quand le
+dialogue est affiché. Posé sur la demande d'enregistrer
+(`SaveConfirmDialog`) et sur « Nom déjà pris » (`CollisionDialog`).
+Vérifier sans Orca : `gtk_alert.role(dialog)` rend « alert »,
+`gtk_alert.name(dialog)` le titre suivi du message.
+
 ### 4.4 Dialogue à onglets (Phase 8 étape 10d1)
 
 Modèle : `ui/dialogs_preferences.py` (PreferencesDialog).

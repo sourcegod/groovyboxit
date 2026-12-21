@@ -2,7 +2,7 @@ import os
 import wx
 from pattern import Pattern
 from ui.dialogs_temporal import BBTHelper
-from ui import ui_beep
+from ui import gtk_alert, ui_beep
 from ui.gtk_listbox import select_with_cursor
 
 
@@ -1051,6 +1051,10 @@ class SaveConfirmDialog(wx.Dialog):
         vbox.Add(btn_sizer, 0, wx.EXPAND | wx.ALL, 6)
         self.SetSizer(vbox)
         self.Fit()
+        # rôle « alerte » et message à la suite du titre : Orca lit
+        # « Alerte, Quitter : Le projet a été modifié… » avant le bouton Oui
+        # (Phase 9 étape 27c2 ; sinon le titre seul)
+        gtk_alert.as_alert(self, message)
         self._yes_btn.SetFocus()
 
         # EVT_BUTTON explicite (plutôt que de compter sur la fin de modal

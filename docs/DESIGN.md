@@ -24247,3 +24247,53 @@ historique).
   1 tuée après ajout de cas (`SetDefault` de la note de grille : le test
   du bouton par défaut couvre maintenant les cinq dialogues d'édition).
 - SPECS (arborescence, table : 165 fichiers).
+
+## Phase 9 étape 27c2 — Avenant : dialogues de message lus en entier par Orca
+
+Demande de l'utilisateur : à Alt+F4 sur un projet modifié, Orca ne lit
+que le titre « Quitter » du dialogue de confirmation, puis « Oui » qui a
+le focus — sans le message « Le projet a été modifié. Enregistrer avant
+de quitter ? » ; trompeur, incite à valider Oui. Il faut qu'Orca lise le
+message entier, sinon, faute de mieux, le focus sur Non.
+
+**Cause** (mesurée sous Xvfb) : le message n'est relié à aucun bouton ;
+c'est le rôle ATK du dialogue : tout `wx.Dialog` se présente comme une
+simple fenêtre (« frame »), et Orca n'en lit que le titre. Les messages
+natifs de GTK ont le rôle « alert », dont Orca lit tout le texte.
+
+**A1 — Rôle « alerte ».** Nouveau `src/ui/gtk_alert.py` : `as_alert(dialog)`
+pose le rôle « alert » sur l'objet ATK de la fenêtre GTK
+(`atk_object_set_role`) ; `role(dialog)` le lit (vérification, tests).
+Rien hors de GTK, ou sur autre chose qu'un vrai `wx.Dialog` (renvoie
+False / None). Le rôle tient à l'affichage (mesuré).
+
+**A2 — Dialogues visés** (décision de l'utilisateur : les deux) :
+`SaveConfirmDialog` (Quitter, Nouveau projet, Ouvrir un projet ; focus
+toujours sur Oui) et `CollisionDialog` du navigateur (« Nom déjà pris »,
+même défaut, focus sur Remplacer) — copie autonome
+`src/mediabrowser/gtk_alert.py` (le paquet n'importe rien de l'appli,
+comme `gtk_cursor.py`).
+
+**A3 — Repli** (décision de l'utilisateur) : si l'essai montre qu'Orca ne
+lit toujours pas le message, focus (et Entrée sans bouton) sur Non pour
+`SaveConfirmDialog`, dans un avenant suivant.
+
+**A4 — Documentation.** `docs/accessibility.md` § 4.5.
+
+**A5 — Message dans le nom accessible** (essai de 27c2 par l'utilisateur :
+Orca dit « Alerte, Quitter, Oui », le rôle est lu mais pas le texte ;
+idée de l'utilisateur : le message à la suite du titre, dans le même
+texte). `as_alert(dialog, message)` pose aussi le nom ATK « titre :
+message » (retours à la ligne en espaces, `spoken()`), ce qu'Orca lit
+comme titre ; le titre visible ne change pas ; `name(dialog)` le lit.
+Mesuré : le nom tient à l'affichage. Attendu : « Alerte, Quitter : Le
+projet a été modifié. Enregistrer avant de quitter ?, Oui bouton ».
+
+Essais de l'utilisateur concluants (Alt+F4, Ctrl+N, Ctrl+O, Nom déjà pris,
+touches O / N / A / Échap / Entrée) : le message est lu en entier ; le
+repli A3 (focus sur Non) n'est pas nécessaire. À l'essai, demande
+nouvelle pour le navigateur : avenant 27c3 (copie dans son dossier et
+renommage vers un nom pris → dialogue Nom déjà pris).
+
+Étapes : 27c2 implémentation (essai) → 27c3 avenant du navigateur
+(essai) → 27c4 tests de 27c2 et 27c3 → 27d1 clôture.

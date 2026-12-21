@@ -18,6 +18,7 @@ import os
 import wx
 
 from . import fileops
+from . import gtk_alert
 
 
 class CollisionDialog(wx.Dialog):
@@ -47,6 +48,10 @@ class CollisionDialog(wx.Dialog):
         self.Fit()
         self.Centre()
         self._buttons[fileops.REPLACE].SetDefault()
+        # rôle « alerte » et message à la suite du titre : Orca lit
+        # « … existe déjà dans … » avant le bouton Remplacer (Phase 9
+        # étape 27c2 ; sinon le titre seul)
+        gtk_alert.as_alert(self, text.GetLabel())
         self._buttons[fileops.REPLACE].SetFocus()
 
     def _end(self, choice):
