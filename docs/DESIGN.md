@@ -24884,3 +24884,149 @@ ajouts de l'essai de 28d1, hors plan.
 - CC et Pitch Bend : état laissé par un effacement (relâchement de pédale,
   retour au centre) ;
 - autopan (Effets MIDI) ; RPN / NRPN (suites de l'étape 26).
+
+
+## Phase 9 étape 29a1 — Couper avec / sans silence dans l'éditeur MIDI (plan)
+
+Demande de l'utilisateur (2026-12-22) : suite de l'étape 28, Ctrl+X /
+Ctrl+D dans l'éditeur MIDI. Décisions de l'utilisateur, avant le plan :
+- **Portée** : les événements sélectionnés d'abord ; sans sélection, la
+  plage des limiteurs, aux règles de la fenêtre principale (comme Sonar
+  dans l'Event List) ;
+- **Types** : tous les événements MIDI (notes, CC, Program Change, Pitch
+  Bend), comme Suppr ;
+- **Coller** : au pas de la ligne du curseur, comme aujourd'hui ; à la
+  relecture : Ctrl+V remplace et Shift+V fusionne, comme dans la fenêtre
+  principale ;
+- **Refus, annonces, bips** : les mêmes que dans la fenêtre principale ;
+- **Alt+I** (ajout à la relecture du plan) : « Insérer une note sans
+  avancer » passe sur Ctrl+U, Alt+I ouvre le menu Insertion, comme dans la
+  fenêtre principale.
+
+### État des lieux (mesuré le 2026-12-22)
+
+- `mew_keymap.py` : Ctrl+C `_copy_events`, Ctrl+X `_cut_events`, Ctrl+V
+  `_paste_events` (`mew_delete_clipboard.py`) ; D / Shift+D dupliquent ;
+  Ctrl+D et Ctrl+Suppr ne font rien ; Suppr supprime la sélection, sinon
+  la ligne CC / PGM / Bend ou l'accord du curseur.
+- `_source_events` : la sélection, sinon les notes entre les limiteurs
+  (limiteur droit **compris**), sinon l'accord du curseur ; **notes
+  seules**.
+- `TrackEditor.copy_events` : notes seules, `rel_offset` depuis la
+  première note copiée ; `paste_events` ajoute (jamais ne remplace) au pas
+  du curseur, notes de grille, KIT et PATCH seulement.
+- La liste ne montre que ce qui est entre les limiteurs ; mode Notes : la
+  piste courante ; mode Tous : les pistes sélectionnées, sinon la
+  courante. Sélectionner des lignes pose les limiteurs sur le premier et
+  le dernier pas sélectionnés (`_sync_lims_from_selection`).
+- Aucun refus (lecture, enregistrement, piste gelée), aucune annonce de
+  plage, aucun bip ; annonces « 3 note(s) coupée(s) ». Le menu Edition
+  propose Couper avec silence, Copier, Coller et Supprimer la sélection
+  dans l'éditeur ; pas Couper sans silence ni Effacer sans presse-papier.
+- Deux presse-papiers : des pistes (fenêtre principale) et des événements
+  (éditeur) ; Ctrl+V de la principale prend celui des événements d'abord.
+
+### Décisions
+
+**Y1 — Ce qui est visé.** Lignes sélectionnées : ces événements (tous les
+types ; les lignes Tempo ignorées, X1 de l'étape 28 : les tempos ne sont
+pas aux pistes). Sans sélection : la plage `[G, F[` des limiteurs (aucun :
+tout le pattern ; un seul : l'autre au début ou à la fin), sur les pistes
+de l'éditeur (mode Notes : la courante ; mode Tous : les sélectionnées,
+sinon la courante). L'accord du curseur n'est plus visé par Ctrl+C /
+Ctrl+X (Suppr le garde).
+
+**Y2 — Couper avec silence (Ctrl+X).** Sélection : les événements
+sélectionnés vont au presse-papier et sont effacés, rien d'autre ne bouge.
+Plage : les règles de Ctrl+X de la fenêtre principale (`time_remove`,
+notes d'avant raccourcies, entête de banque gardée).
+
+**Y3 — Couper sans silence (Ctrl+D)** : Y2, puis la suite des pistes visées
+recule de la longueur de la plage. Avec une sélection, la plage va du
+premier au dernier pas sélectionné, fin exclue (ce sont les limiteurs que
+la sélection a posés) ; un événement non sélectionné **dans** cette plage
+est refusé (« Couper sans silence : 2 événements non sélectionnés dans la
+plage »), pour ne rien empiler au recul.
+
+**Y4 — Effacer sans presse-papier (Ctrl+Suppr)** : Y2 sans copier.
+
+**Y5 — Copier (Ctrl+C)** : ce que vise Y1, tous les types ; permis sur une
+piste gelée et pendant la lecture.
+
+**Y6 — Presse-papier des événements** : tous les types MIDI (CC, Program
+Change, Pitch Bend avec leur fraction de pas) ; `rel_offset` depuis le
+**début de la plage** (G) quand la plage est visée, pour garder le silence
+du début, depuis le premier événement pour une sélection ; la longueur de
+la plage retenue. Une copie dans un presse-papier vide l'autre : Ctrl+V
+colle toujours la dernière copie, dans les deux fenêtres.
+
+**Y7 — Coller (Ctrl+V) et Coller par fusion (Shift+V) dans l'éditeur**
+(décision de l'utilisateur à la relecture : comme la fenêtre principale).
+Au pas de la ligne du curseur (liste vide : le début de la plage visible).
+Presse-papier des événements : Ctrl+V **remplace** — sur les pistes
+d'arrivée, tout ce qui commence dans la plage d'arrivée (du pas du
+curseur, sur la longueur copiée, fin exclue) est retiré, sauf l'entête de
+banque, puis les événements copiés sont posés ; Shift+V **fusionne** — rien
+n'est retiré, les événements copiés s'ajoutent (aujourd'hui, Ctrl+V fait
+cela). Presse-papier des pistes (copie de la fenêtre principale) : les
+règles de Ctrl+V et Shift+V de la fenêtre principale, à la mesure de la
+ligne du curseur. Dans la fenêtre principale, Ctrl+V d'un presse-papier
+des événements remplace aussi sa plage d'arrivée, Shift+V fusionne (même
+code) ; à la position courante, comme aujourd'hui.
+
+**Y8 — Refus** (bip, annonce sur la ligne d'état de l'éditeur, rien de
+changé, aucun point d'Undo) : pendant la lecture et l'enregistrement (rien
+n'est arrêté), piste gelée parmi les pistes visées ou d'arrivée (sauf
+Ctrl+C), piste audio (l'éditeur ne montre pas les clips), MIDI vers audio
+au collage.
+
+**Y9 — Annonces et Undo** : comme X9 de l'étape 28. Plage : « Coupé sans
+silence : piste 1 de 2:1:1 à 3:1:1 ; suite reculée de 16 ticks ».
+Sélection : « Coupé avec silence : 3 événements, piste 1 » ; Ctrl+D avec
+une sélection annonce aussi la plage. Rien à copier ou presse-papier
+vide : bip. Le titre d'Undo reprend l'annonce, sans le compte rendu.
+
+**Y10 — Menu Edition** : Couper sans silence (Ctrl+D), Coller par fusion
+(Shift+V) et Effacer sans presse-papier (Ctrl+Suppr) proposés aussi dans
+l'éditeur ; aide F1
+(section de l'éditeur MIDI), SPECS.
+
+**Y11 — Code** : la logique commune passe dans `EditRangeMixin` de la
+fenêtre principale, appelée par l'éditeur avec ses pistes, sa position de
+collage et sa ligne d'état (comme `_insert_time_dialog`, étape 25) ; le
+presse-papier des événements dans `TrackEditor`, sans wx.
+
+**Y12 — Insérer une note sans avancer : Ctrl+U** (demande de
+l'utilisateur). Alt+I ouvre le menu Insertion de l'éditeur, comme dans la
+fenêtre principale : `menu_bar.TAKEN[MIDI]` vide (la lettre I rendue au
+titre « &Insertion »), élément du menu « Insérer une note sans a&vancer »
+avec Ctrl+U, aide F1, SPECS ; Ctrl+I (insérer et avancer) inchangé, à côté
+sur le clavier. Les tests qui figeaient Alt+I (K3 dans `test_menu_bar.py`,
+`test_menu_items.py`) changent avec.
+
+### Laissé
+
+- Respect du filtre d'événements pour la plage (Sonar n'agit que sur les
+  types visibles) : retiré à la relecture, sans objet ici — le filtre de
+  l'éditeur sélectionne, et la sélection est visée d'abord (Y1).
+- Mode Ripple ; coller exactement à la position dans la fenêtre
+  principale.
+
+### Étapes
+
+| Étape | Contenu |
+|---|---|
+| 29b1 / 29b2 | données : presse-papier des événements (tous types, ancre, longueur, l'un vide l'autre, collage qui remplace ou fusionne) ; tests |
+| 29c1 / 29c2 | appli : touches de l'éditeur, refus, annonces, menu, F1 (Y1-Y11) (essai) ; tests |
+| 29d1 / 29d2 | Ctrl+U au lieu d'Alt+I, menu Insertion par Alt+I dans l'éditeur (Y12) (essai) ; tests |
+| 29e1 | clôture : SPECS, changeLog, tag |
+
+### Risques
+
+- Les indices de la sélection changent après chaque `_refresh` : prendre
+  les événements visés avant toute modification.
+- Les CC et Pitch Bend en temps flottant : garder leur fraction de pas au
+  copier / coller.
+- La liste de l'éditeur est bornée aux limiteurs : après Ctrl+D, la suite
+  reculée entre dans la plage visible ; le curseur doit rester sur une
+  ligne valide.
