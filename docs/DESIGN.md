@@ -24814,3 +24814,73 @@ Les tests de 28d1, écrits en 28d3 (écart : 28d2 devient un correctif, comme
   sans boîte, fin de plage à l'arrivée, mesure d'arrivée, 2e piste
   d'arrivée gelée, notes de l'éditeur sans fenêtre).
 - SPECS (arborescence, table : 168 fichiers).
+
+### Clôture de l'étape 28 (28e1)
+
+**Bilan** (2026-12-22, 7942 + 275 + 28 tests verts) :
+- X1 à X6 : une plage `[G, F[` (limiteur droit exclu ; aucun limiteur :
+  tout le pattern ; un seul : l'autre au début ou à la fin) pour Ctrl+C,
+  Ctrl+X (Couper avec silence), Ctrl+D (Couper sans silence : la suite des
+  pistes visées recule), Ctrl+Suppr (Effacer sans presse-papier) ; notes
+  d'avant raccourcies en ms, clips coupés en fenêtres, entête de banque
+  gardée ; Coller à la mesure de la position, plage copiée seule remplacée
+  (tout ce qui y commence, correctif 28d2), fusion inchangée.
+- X7 : Supprimer la sélection (Suppr) : les pistes, dans la liste des
+  pistes seulement ; ailleurs, un message.
+- X8 : refus pendant la lecture et l'enregistrement sans rien arrêter, sur
+  la ligne Master, sur une piste gelée (sauf Ctrl+C).
+- X9 : chaque commande annonce sa plage, fin exclue, et la donne au titre
+  de son Undo ; rien dans la plage : bip, pas d'Undo.
+- X10 : menu Edition (Couper avec silence, Couper sans silence, Supprimer
+  la sélection, Effacer sans presse-papier ; Renommer le son&g).
+- X11 : correctif de l'étape 24 (durées des notes en ms additionnées à des
+  pas), `note_ms` / `cut_note_ms` partagés par `time_insert` et
+  `time_remove`.
+- X12 : `src/time_remove.py`, sans wx ; X13 : aide F1, SPECS.
+- X14 (décidé à l'essai de 28c1) : presse-papier de session, jamais dans le
+  `.gvp`, mais copier / coller entre projets ; un clip collé dans un autre
+  projet y voit son fichier copié.
+- Demandes nées des essais (dans 28d1) : export audio du presse-papier
+  limité à la plage copiée ; bips presse-papier vide et rien à copier ;
+  Coller refusé audio ↔ MIDI.
+- `docs/accessibility_orca_gtk.md` § 6 : lettres soulignées des menus lues
+  par Orca (réglage « Lire les raccourcis des objets », trouvé par
+  l'utilisateur).
+
+Écarts au plan : deux correctifs nés des tests, numérotés comme des commits
+imprévus — 28b2 (note finie pile au point comptée raccourcie, arrondi) et
+28d2 (Coller ne vidait que la grille dans la plage ; pluriel) ; tests
+décalés en 28b3 et 28d3. X5 prévoyait la plage dans le `.gvp` : abandonné
+en 28c1 (X14). Export du presse-papier à la plage et refus audio ↔ MIDI :
+ajouts de l'essai de 28d1, hors plan.
+
+**Commits** : 28a1 (plan), 28b1 (correctif des durées), 28b2 (correctif),
+28b3 (tests), 28c1 (données), 28c2 (tests), 28d1 (appli), 28d2
+(correctif), 28d3 (tests), 28e1 (clôture).
+
+**Leçons** :
+- Une unité à chaque grandeur : les durées en ms et les positions en pas
+  mêlées ont faussé l'étape 24 sans qu'un test le voie ; les tests doivent
+  donner des durées réalistes, en ms.
+- Arrondir avant de comparer des temps calculés par la carte de tempo
+  (599,99999 ms pour 600).
+- Un essai doit vérifier une promesse réelle : le presse-papier n'avait
+  jamais été dans le `.gvp`, l'essai le supposait.
+- Un ancien test peut figer un ancien contrat (tape remplacée aux seuls
+  pas du presse-papier) : le relire contre le plan, ne pas l'adapter à
+  l'aveugle.
+- Dans un test à vraie fenêtre, remplacer toute boîte possible par un faux
+  dans la fixture : une mutation peut ouvrir une boîte que le code normal
+  n'ouvre jamais, et bloquer pytest.
+
+**Suites** (Laissé, et notées pendant le chantier) :
+- Suppr sur la grille (pas ou ligne selon une sélection) ; édition des pads
+  et de la grille pendant la lecture et l'enregistrement ;
+- Dupliquer une piste gelée ;
+- mode Ripple ; Ctrl+X / Ctrl+D de l'éditeur MIDI ;
+- coller exactement à la position courante ; fondu court aux coupes des
+  clips ; un clip de la piste d'arrivée commencé avant la plage n'est pas
+  coupé au collage ;
+- CC et Pitch Bend : état laissé par un effacement (relâchement de pédale,
+  retour au centre) ;
+- autopan (Effets MIDI) ; RPN / NRPN (suites de l'étape 26).

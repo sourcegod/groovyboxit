@@ -17,6 +17,55 @@ Rubriques :
 
 # Phase 9 — Interface
 
+## Phase 9 étape 28 — Couper avec silence, Couper sans silence
+
+2026-12-22 · tag `Phase_9_Etape_28_Couper_Avec_Sans_Silence_Complet`
+
+### Ajouté
+- Ctrl+D, Couper sans silence : coupe la plage des pistes visées, puis
+  leur suite recule de la longueur de la plage ; les autres pistes, les
+  tempos, la boucle et la longueur du pattern ne bougent pas.
+- Copier / coller entre projets : le presse-papier dure la session ; un
+  clip audio collé dans un autre projet y est copié, dans son dossier des
+  prises.
+- Bips : presse-papier vide, rien à copier dans la plage ; Coller refusé
+  pour un clip audio vers une piste MIDI ou des notes vers une piste
+  audio.
+- `docs/accessibility_orca_gtk.md` : faire lire par Orca les lettres
+  soulignées des menus (préférences d'Orca, Synthèse vocale, « Lire les
+  raccourcis des objets »).
+
+### Modifié
+- Ctrl+X, Couper avec silence ; Ctrl+C ; Ctrl+Suppr, Effacer sans
+  presse-papier : la plage des limiteurs, le limiteur droit exclu
+  (sans limiteurs : tout le pattern ; un seul : l'autre au début ou à la
+  fin). Une note commencée avant s'arrête au limiteur gauche, un clip à
+  cheval est coupé, l'entête de banque reste.
+- Chaque commande annonce ses pistes et sa plage (« Coupé sans silence :
+  piste 1 de 2:1:1 à 3:1:1 ; suite reculée de 16 ticks »), et l'historique
+  des annulations aussi.
+- Refusées pendant la lecture et l'enregistrement (rien n'est arrêté), sur
+  une piste gelée (sauf Ctrl+C) et sur la ligne Master.
+- Coller remplace tout ce qui commence dans la plage copiée, à la mesure
+  de la position courante ; Coller par fusion garde tout.
+- Supprimer la sélection (Suppr) supprime les pistes dans la liste des
+  pistes seulement ; ailleurs, rien.
+- Menu Edition : Couper avec silence (Ctrl+X), Couper sans silence
+  (Ctrl+D), Supprimer la sélection (Suppr), Effacer sans presse-papier
+  (Ctrl+Suppr) ; « Supprimer avec presse-papier » retiré ; Renommer le
+  son&g.
+- Export audio du presse-papier : la plage copiée seule, sans le silence
+  avant.
+
+### Corrigé
+- Insérer des mesures vides raccourcissait presque toutes les notes
+  d'avant le point (durée en ms ajoutée à une position en pas).
+
+### Technique
+- `src/time_remove.py` (plage, recul, clips, presse-papier) ;
+  `src/ui/mw_edit_range.py` ; `time_insert.note_ms` / `cut_note_ms`
+  partagés. Tests : `test_time_remove.py`, `test_edit_range_window.py`.
+
 ## Phase 9 étape 27 — Ordre des boutons, messages lus par Orca, Nom déjà pris
 
 2026-12-21 · tag `Phase_9_Etape_27_Ordre_Boutons_Alertes_Orca_Complet`

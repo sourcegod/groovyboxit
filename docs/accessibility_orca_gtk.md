@@ -438,6 +438,13 @@ Une annonce faite pendant le défilement d'une liste la fait taire
   Alt+lettre ou lettre sélectionnent le titre seul, sans élément ;
   Droite / Gauche changent de menu ; Bas ou Entrée vont au premier
   élément, Haut au dernier.
+- **Lettres soulignées des éléments : réglage d'Orca** (trouvé par
+  l'utilisateur, Phase 9 étape 28e1). Par défaut, Orca lit le raccourci
+  d'un élément de menu (« Ctrl+X »), pas sa lettre soulignée, même quand
+  la lettre marche. Pour qu'il la lise : préférences d'Orca (touche
+  Orca+Espace), onglet « Synthèse vocale », cocher la case « Lire les
+  raccourcis des objets ». Rien à faire dans l'appli : la lettre est déjà
+  donnée à GTK par le libellé (« Co&uper avec silence »).
 
 ---
 
