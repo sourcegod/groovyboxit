@@ -24640,3 +24640,58 @@ SPECS, changeLog à la clôture.
   secteur (7796 + 275 + 28), code 0.
 - Écart à la numérotation du plan : 28b2 devient le correctif trouvé par
   les tests, les tests passent en 28b3.
+
+### Avancement 28c1 (données : `time_remove.py`, presse-papier exact, `.gvp`)
+
+- Nouveau `src/time_remove.py` (sans wx) : `range_of(gauche, droit, total)`
+  (X1 : aucun limiteur, tout le pattern ; un seul, l'autre au début ou à la
+  fin ; None si gauche après droit) ; `plan_remove(pattern, G, F, tracks,
+  close, clip_info, start_bpm)` → `RemovePlan` (nouvelles listes, événements
+  de la plage, comptes `removed`, `notes_cut`, `clips_cut`, `moved`,
+  `is_empty()`) sans rien changer ; `apply_remove` (listes neuves sous le
+  verrou) ; `clipboard_parts` (presse-papier depuis la mesure de G, avec la
+  plage relative à cette mesure).
+- X2 : notes raccourcies par `time_insert.cut_note_ms` (28b1) ; clips
+  coupés en trois fenêtres au plus (tête gardée, milieu copié, reste après F
+  gardé, à F ou reculé à G) ; sans `clip_info`, un clip est pris en entier
+  s'il commence dans la plage. Entête de banque gardée et copiée quand G = 0.
+- `TrackEditor` : `range_of`, `plan`, `copy` (plage exacte, False si refusée),
+  `remove(close, to_clipboard, clip_info, start_bpm)` (presse-papier gardé si
+  rien dans la plage ; None si la plage est refusée) ; `erase_grid`, `cut`,
+  `erase` ne sont plus que des appels de `remove`, retirés en 28d1 avec le
+  passage des touches ; `_extract`, `_erase_tracks`, `_erase_tape_range`
+  retirés. `_ClipboardData.range` (None : mesures entières).
+- `paste` (X5) : sans fusion, seule la plage copiée est vidée à l'arrivée
+  (notes de grille), à la mesure de la position courante.
+- `.gvp` et Undo (`mw_project`) : clips (`[AUDIO, t, b, s, payload, canal,
+  frac]`), durée propre des notes de grille (9e champ), clé `range` ; anciens
+  presse-papiers relus comme avant.
+- Changements visibles dès cette étape (les touches appellent les mêmes
+  méthodes) : Ctrl+X et Ctrl+Suppr sans limiteurs effacent tout le contenu
+  (plus seulement la grille) ; Ctrl+D efface la plage et fait reculer la
+  suite ; Ctrl+C et Ctrl+X copient la plage exacte ; un seul limiteur borne
+  la plage ; notes raccourcies et clips coupés aux limiteurs. Les clips ne
+  sont coupés qu'à partir de 28d1 (`clip_info` passé par l'appli) : d'ici là
+  un clip est pris en entier.
+- Tests ajustés : `test_track_editor.py` (deux tests de l'ancien Ctrl+X sans
+  limiteurs, qui gardait les notes), `test_key_manager.py` (faux pattern avec
+  carte de tempo ; Ctrl+D vérifié sur le contenu).
+- À voir en 28d1 : l'export audio du presse-papier rend depuis le début de
+  la 1re mesure, donc avec le silence avant G.
+- Essai de l'utilisateur (2026-12-22) : points 1 à 5 concluants (Ctrl+X
+  sans limiteurs, plage en milieu de mesure, note longue raccourcie, collage
+  à sa place dans la mesure, Ctrl+D qui fait reculer la suite, un seul
+  limiteur). Point 6 (presse-papier après réouverture du projet) : essai mal
+  posé — le presse-papier n'a jamais été enregistré dans le `.gvp`, seulement
+  dans l'Undo ; phrase trompeuse de SPECS corrigée. Avancé vert sur secteur
+  (7796 + 275 + 28), code 0.
+- Décisions de l'utilisateur à l'essai, pour 28d1 :
+  - **X9 précisé** : chaque commande annonce sa plage, fin exclue comme les
+    limiteurs (règle de Sonar, 4d1) : « Couper avec silence piste 1 de
+    1:1:1 à 5:1:1 » ; Ctrl+C aussi (« Copié : piste 1 de 1:2:1 à 1:3:1 »).
+  - **X14 — Presse-papier entre projets** : pas enregistré dans le projet
+    (il dure la session), mais copier / coller d'un projet à l'autre doit
+    marcher, pour compléter un projet. Pour les clips : le chemin, relatif au
+    dossier du projet d'origine, serait introuvable dans un autre ; au
+    collage dans un autre projet, le fichier est copié dans le dossier des
+    prises du projet d'arrivée (chemin absolu retenu à la copie).

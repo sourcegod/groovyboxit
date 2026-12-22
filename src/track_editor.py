@@ -7,11 +7,15 @@
     Author: Coolbrother
 """
 from pattern import TapeEvent, ETYPE_GRID, ETYPE_KIT, ETYPE_PATCH
+import time_remove
+
+
+_range = range
 
 
 class _ClipboardData:
     """Données copiées depuis une sélection de pistes."""
-    def __init__(self, num_tracks, num_bars, num_steps, tape, tracks=None):
+    def __init__(self, num_tracks, num_bars, num_steps, tape, tracks=None, range=None):
         self.num_tracks = num_tracks   # nombre de pistes copiées
         self.num_bars   = num_bars     # mesures dans la source
         self.num_steps  = num_steps    # pas par mesure dans la source
@@ -19,7 +23,11 @@ class _ClipboardData:
         # Pistes d'origine (rel_track → piste), pour l'export audio du
         # presse-papier avec leurs instruments (Phase 8 étape 1h12, § 1h11
         # W14) ; None (presse-papier d'avant) : 0..num_tracks-1
-        self.tracks     = list(tracks) if tracks is not None else list(range(num_tracks))
+        self.tracks     = list(tracks) if tracks is not None else list(_range(num_tracks))
+        # Plage copiée (Phase 9 étape 28c1, § 28a1 X4, X5) : (début, fin
+        # exclue) en pas depuis le début de la 1re mesure ; None : mesures
+        # entières (presse-papier d'avant)
+        self.range      = tuple(range) if range is not None else None
 
 
 class _EventClipboard:
@@ -158,21 +166,58 @@ class TrackEditor:
     # Opérations presse-papier
     # ------------------------------------------------------------------
 
-    def copy(self, pattern, cur_track):
-        """Copie les pistes sélectionnées dans le presse-papier.
+    def range_of(self, pattern):
+        """Plage [G, F[ des limiteurs (§ 28a1 X1) : aucun limiteur, tout le
+        pattern ; un seul, l'autre au début ou à la fin ; None si le gauche
+        est après le droit."""
+        total = pattern._num_bars * pattern._num_steps
+        return time_remove.range_of(self._lim_left, self._lim_right, total)
 
-        Si des limiteurs sont posés, copie uniquement la plage limitée.
-        Sans limiteurs, copie toutes les mesures du pattern.
-        """
-        tracks = self.get_effective_tracks(cur_track)
-        self._clipboard = self._extract(pattern, tracks, self._lim_left, self._lim_right)
+    def plan(self, pattern, cur_track, close=False, clip_info=None, start_bpm=None):
+        """Plan (time_remove.RemovePlan) de la plage des limiteurs sur les
+        pistes visées, sans rien changer ; None si la plage est refusée."""
+        rng = self.range_of(pattern)
+        if rng is None:
+            return None
+        return time_remove.plan_remove(pattern, rng[0], rng[1],
+                                       self.get_effective_tracks(cur_track), close=close,
+                                       clip_info=clip_info, start_bpm=start_bpm)
+
+    def _set_clipboard(self, pattern, plan):
+        num_bars, tape, rng = time_remove.clipboard_parts(pattern, plan)
+        self._clipboard = _ClipboardData(len(plan.asked), num_bars, pattern._num_steps,
+                                         tape, tracks=plan.asked, range=rng)
+
+    def copy(self, pattern, cur_track, clip_info=None, start_bpm=None):
+        """Copie la plage des limiteurs (tout le pattern sans limiteurs) des
+        pistes visées (§ 28a1 X4) : événements qui y commencent, partie des
+        clips comprise dans la plage, entête de banque si elle part du
+        début. Retourne False si la plage est refusée (gauche après droit)."""
+        plan = self.plan(pattern, cur_track, clip_info=clip_info, start_bpm=start_bpm)
+        if plan is None or plan.refused is not None:
+            return False
+        self._set_clipboard(pattern, plan)
         return True
 
+    def remove(self, pattern, cur_track, close=False, to_clipboard=True, clip_info=None,
+               start_bpm=None):
+        """Couper avec silence (close False), Couper sans silence (close
+        True), Effacer sans presse-papier (to_clipboard False) sur la plage
+        des limiteurs (§ 28a1 X1-X4). Le presse-papier ne change pas si rien
+        n'est dans la plage. Retourne le plan appliqué, ou None si la plage
+        est refusée."""
+        plan = self.plan(pattern, cur_track, close=close, clip_info=clip_info,
+                         start_bpm=start_bpm)
+        if plan is None or plan.refused is not None:
+            return None
+        if to_clipboard and not plan.is_empty():
+            self._set_clipboard(pattern, plan)
+        time_remove.apply_remove(pattern, plan)
+        return plan
+
     def cut(self, pattern, cur_track):
-        """Copie puis efface les pistes sélectionnées."""
-        tracks = self.get_effective_tracks(cur_track)
-        self._clipboard = self._extract(pattern, tracks)
-        self._erase_tracks(pattern, tracks)
+        """Couper sans silence (Ctrl+D) ; remplacé par remove en 28d1."""
+        self.remove(pattern, cur_track, close=True)
         return True
 
     def paste(self, pattern, cur_track, dest_bar=0, merge=False):
@@ -196,7 +241,16 @@ class TrackEditor:
         if needed_bars > pattern._num_bars:
             pattern.resize(needed_bars, pattern._num_steps)
 
-        if not merge:
+        if not merge and cb.range is not None:
+            # seule la plage copiée est remplacée (§ 28a1 X5)
+            first = dest_bar * pattern._num_steps
+            lo, hi = first + cb.range[0], first + cb.range[1]
+            with pattern._lock:
+                for t in range(cur_track, cur_track + n_paste):
+                    if t < len(pattern._tape):
+                        pattern._tape[t] = [ev for ev in pattern._tape[t]
+                                            if not (ev.etype == ETYPE_GRID and lo <= ev.time < hi)]
+        elif not merge:
             dst_tracks = range(cur_track, cur_track + n_paste)
             dst_bars   = range(dest_bar, min(dest_bar + cb.num_bars, pattern._num_bars))
             pattern.clear_grid_box(dst_tracks, dst_bars, range(num_steps))
@@ -256,34 +310,14 @@ class TrackEditor:
         return result
 
     def erase_grid(self, pattern, cur_track):
-        """Copie dans le presse-papier, puis efface la grille et (si limiteurs) la tape.
-
-        Sans limiteurs : efface toute la grille (GRID), tape KIT/PATCH préservée (comportement
-        d'origine) — via clear_grid_box qui ne filtre que etype ETYPE_GRID.
-        Avec limiteurs : efface _tape (GRID+KIT/PATCH/CC/PGM/BEND) dans la plage,
-        via _erase_tape_range qui couvre déjà la grille (GRID vit désormais dans _tape).
-        Le clipboard ne contient que la plage limitée (barres relatives à l'origine).
-        Raccourci DAW : Ctrl+X (Erase).
-        """
-        tracks = self.get_effective_tracks(cur_track)
-        lim_l = self._lim_left
-        lim_r = self._lim_right
-        self._clipboard = self._extract(pattern, tracks, lim_l, lim_r)
-        if lim_l is None or lim_r is None:
-            pattern.clear_grid_box(
-                tracks, range(pattern._num_bars), range(pattern._num_steps)
-            )
-        else:
-            for t in tracks:
-                self._erase_tape_range(pattern, t, lim_l, lim_r)
+        """Couper avec silence (Ctrl+X) ; remplacé par remove en 28d1."""
+        self.remove(pattern, cur_track)
         return True
 
     def erase(self, pattern, cur_track):
-        """Efface la sélection (grille + tape) sans toucher au presse-papier.
-
-        Raccourci DAW : Ctrl+Suppr.
-        """
-        self._erase_tracks(pattern, self.get_effective_tracks(cur_track))
+        """Effacer sans presse-papier (Ctrl+Suppr) ; remplacé par remove en
+        28d1."""
+        self.remove(pattern, cur_track, to_clipboard=False)
         return True
 
     def has_clipboard(self):
@@ -350,70 +384,3 @@ class TrackEditor:
 
     def has_event_clipboard(self):
         return self._event_clipboard is not None
-
-    # ------------------------------------------------------------------
-    # Privé
-    # ------------------------------------------------------------------
-
-    def _extract(self, pattern, tracks, lim_l=None, lim_r=None):
-        """Extrait les pistes dans le clipboard (grille GRID + tape KIT/PATCH, unifiées dans _tape).
-
-        Sans limiteurs : copie tout le pattern (barres absolues).
-        Avec limiteurs : copie seulement la plage [lim_l, lim_r]; les indices
-        de barre dans le clipboard sont relatifs au début de la plage (0-based).
-        """
-        ns = pattern._num_steps
-        if lim_l is not None and lim_r is not None:
-            start_bar = lim_l // ns
-            end_bar   = min(lim_r // ns, pattern._num_bars - 1)
-            num_bars  = max(1, end_bar - start_bar + 1)
-            tape = {}
-            with pattern._lock:
-                for t in tracks:
-                    if t >= len(pattern._tape):
-                        continue
-                    rel = tracks.index(t)
-                    for ev in pattern._tape[t]:
-                        bar, step = pattern._time_to_bar_step(ev.time)
-                        if start_bar <= bar <= end_bar:
-                            tape.setdefault((rel, bar - start_bar, step), []).append(ev)
-        else:
-            num_bars = pattern._num_bars
-            tape = {}
-            with pattern._lock:
-                for t in tracks:
-                    if t >= len(pattern._tape):
-                        continue
-                    rel = tracks.index(t)
-                    for ev in pattern._tape[t]:
-                        bar, step = pattern._time_to_bar_step(ev.time)
-                        tape.setdefault((rel, bar, step), []).append(ev)
-        return _ClipboardData(
-            num_tracks = len(tracks),
-            num_bars   = num_bars,
-            num_steps  = ns,
-            tape       = tape,
-            tracks     = tracks,
-        )
-
-    def _erase_tracks(self, pattern, tracks):
-        lim_l = self._lim_left
-        lim_r = self._lim_right
-        if lim_l is None or lim_r is None:
-            for t in tracks:
-                pattern.clear_track(t)
-        else:
-            for t in tracks:
-                self._erase_tape_range(pattern, t, lim_l, lim_r)
-
-    def _erase_tape_range(self, pattern, track, lim_l, lim_r):
-        """Efface _tape (tous etypes, Pitch Bend compris depuis 6h1) pour
-        `track` dans [lim_l, lim_r].
-
-        lim_r inclut tout son pas (Phase 7 étape 6g2) : un CC/bend
-        fractionnaire du pas lim_r (ex. 5.4 pour lim_r=5) est effacé aussi.
-        """
-        with pattern._lock:
-            if track < len(pattern._tape):
-                track_list = pattern._tape[track]
-                track_list[:] = [ev for ev in track_list if not (lim_l <= ev.time < lim_r + 1)]

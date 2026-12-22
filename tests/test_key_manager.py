@@ -98,6 +98,10 @@ class FakePattern:
     def gen_pattern(self, t):           self.calls.append(('gen_pattern', t))
     def clear_track(self, track_idx):   self.calls.append(('clear_track', track_idx))
 
+    def tempo_map(self, start_bpm=None):          # time_remove (Phase 9 étape 28c1)
+        from tempo_map import TempoMap
+        return TempoMap(start_bpm or 120)
+
 
 class FakePlayer:
     def __init__(self):
@@ -515,13 +519,17 @@ def test_ctrl_shift_w_saves_pattern_as():
     print("  Ctrl+Shift+W → _save_pattern_as() : OK")
 
 def test_ctrl_d_deletes_to_clipboard():
+    from pattern import TapeEvent, ETYPE_PATCH
     app, win, km = make_km()
+    pat = win._player._pattern
+    pat._tape = [[TapeEvent(ETYPE_PATCH, dur=100, payload={"note": 60, "vel": 90}, time=3)]] + \
+        [[] for _ in range(pat.NUM_TRACKS - 1)]
     km.handle(FakeEvent(key=ord('D'), ctrl=True))
-    assert ('clear_track', 0) in win._player._pattern.calls
+    assert pat._tape[0] == []                       # plage = tout le pattern (28c1)
     assert '_refresh_grid' in win.calls
     assert win._track_editor.has_clipboard()
     teardown(app)
-    print("  Ctrl+D → cut (presse-papier + clear_track) + _refresh_grid() : OK")
+    print("  Ctrl+D → presse-papier + piste effacée + _refresh_grid() : OK")
 
 def test_shift_delete_resets_pattern():
     app, win, km = make_km()

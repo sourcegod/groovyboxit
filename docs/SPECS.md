@@ -2445,10 +2445,12 @@ TrackEditor
 | Suppr | Effacer pistes sélectionnées sans presse-papier |
 | Shift+Suppr | Réinitialiser le pattern entier |
 
-Le presse-papier est **cross-pattern** : on peut copier d'un pattern et coller dans un autre.
-Il retient les pistes d'origine (`_ClipboardData.tracks`, Phase 8 étape
-1h12), pour l'export audio du presse-papier ; elles sont sauvegardées avec
-le projet et dans l'Undo (`"tracks"`, absent : 0..n−1).
+Le presse-papier est **cross-pattern** et dure toute la session : on peut copier d'un pattern
+et coller dans un autre, ou dans un autre projet ouvert ensuite. Il n'est pas enregistré dans
+le projet (`.gvp`), seulement dans l'historique d'Undo (Ctrl+Z le rend). Il retient les pistes
+d'origine (`_ClipboardData.tracks`, Phase 8 étape 1h12, pour l'export audio du presse-papier ;
+`"tracks"` dans l'état de l'Undo, absent : 0..n−1) et la plage copiée (`range`, Phase 9 étape
+28c1 : seule cette plage est remplacée au collage ; absente : mesures entières).
 
 ---
 

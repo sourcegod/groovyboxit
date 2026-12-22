@@ -4,7 +4,7 @@ import re
 import time
 import threading
 import wx
-from pattern import Pattern, ETYPE_GRID, ETYPE_KIT, ETYPE_PATCH, ETYPE_CC, ETYPE_PGM, ETYPE_BEND, \
+from pattern import Pattern, ETYPE_GRID, ETYPE_KIT, ETYPE_PATCH, ETYPE_CC, ETYPE_PGM, ETYPE_BEND, ETYPE_AUDIO, \
     bank_header
 from song import Song
 from rack import InstrumentType
@@ -1553,7 +1553,9 @@ class ProjectMixin:
         Chaque etype a sa propre branche explicite : avant la Phase 7 étape
         4o, un `else` fourre-tout sérialisait tout etype inconnu comme un
         ETYPE_PATCH (note=None), ce qui corrompait un CC/Program Change pris
-        dans la plage copiée (_extract copie tous les etypes).
+        dans la plage copiée (le presse-papier prend tous les etypes ;
+        clips AUDIO et durée propre des notes GRID depuis la Phase 9 étape
+        28c1, avec la plage copiée `range`).
 
         Dernier champ de chaque enregistrement (`frac`, Phase 7 étape 5d) :
         fraction de pas de `ev.time` (CC en temps flottant depuis 5b) — t/b/s
@@ -1571,8 +1573,12 @@ class ProjectMixin:
             for ev in events:
                 frac = ev.time - int(ev.time)
                 if ev.etype == ETYPE_GRID:
+                    # rec[8] : durée propre de la note (Phase 9 étape 28c1)
                     tape_list.append([ETYPE_GRID, t, b, s, ev.payload.get("pad"), ev.payload.get("vel"),
-                                       ev.channel, frac])
+                                       ev.channel, frac, ev.dur])
+                elif ev.etype == ETYPE_AUDIO:
+                    # clip (fichier, gain, fenêtre) : Phase 9 étape 28c1
+                    tape_list.append([ETYPE_AUDIO, t, b, s, dict(ev.payload), ev.channel, frac])
                 elif ev.etype == ETYPE_KIT:
                     tape_list.append([ETYPE_KIT, t, b, s, ev.payload.get("note"), ev.payload.get("vel"),
                                        ev.dur, ev.channel, frac])
@@ -1595,6 +1601,7 @@ class ProjectMixin:
             "num_steps":  cb.num_steps,
             "tape":       tape_list,
             "tracks":     list(cb.tracks),     # pistes d'origine (Phase 8 étape 1h12)
+            "range":      list(cb.range) if cb.range is not None else None,   # 28c1, X5
         }
 
     def _clipboard_from_dict(self, d):
@@ -1618,8 +1625,17 @@ class ProjectMixin:
                 t, b, s, pad, vel = rec[1], rec[2], rec[3], rec[4], rec[5]
                 channel = rec[6] if len(rec) > 6 else 0
                 frac    = rec[7] if len(rec) > 7 else 0.0
+                dur     = rec[8] if len(rec) > 8 else 0          # 28c1
                 tape.setdefault((t, b, s), []).append(
-                    TapeEvent(ETYPE_GRID, channel=channel, payload={"pad": pad, "vel": vel}, time=frac)
+                    TapeEvent(ETYPE_GRID, dur=dur, channel=channel,
+                              payload={"pad": pad, "vel": vel}, time=frac)
+                )
+            elif etype == ETYPE_AUDIO:
+                t, b, s, payload = rec[1], rec[2], rec[3], rec[4]
+                channel = rec[5] if len(rec) > 5 else 0
+                frac    = rec[6] if len(rec) > 6 else 0.0
+                tape.setdefault((t, b, s), []).append(
+                    TapeEvent(ETYPE_AUDIO, channel=channel, payload=dict(payload), time=frac)
                 )
             elif etype == ETYPE_CC:
                 t, b, s, cc_num, value = rec[1], rec[2], rec[3], rec[4], rec[5]
@@ -1664,6 +1680,7 @@ class ProjectMixin:
             num_steps  = d["num_steps"],
             tape       = tape,
             tracks     = d.get("tracks"),     # absent avant la Phase 8 étape 1h12
+            range      = d.get("range"),      # absent avant la Phase 9 étape 28c1
         )
 
     def _restore_state(self, state):

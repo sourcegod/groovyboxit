@@ -286,10 +286,13 @@ def test_erase_grid_fills_clipboard_zeros_steps():
 
     assert te.has_clipboard()
     assert _track_sum(p, 0) == 0          # grille effacée
-    assert has_tape_at(p, 0, 0, 3)        # tape préservé
+    assert not has_tape_at(p, 0, 0, 3)    # tout le contenu, sans limiteurs (28c1, X2)
+    assert (0, 0, 3) in te._clipboard.tape
 
 
-def test_erase_grid_preserves_tape():
+def test_erase_grid_without_limiters_clears_tape_too():
+    """Ctrl+X sans limiteurs : tout le contenu de la piste, plus seulement la
+    grille (Phase 9 étape 28c1, § 28a1 X2)."""
     te = TrackEditor()
     p  = _make_pattern()
     _fill_track(p, 0, 10)
@@ -297,7 +300,7 @@ def test_erase_grid_preserves_tape():
 
     te.erase_grid(p, 0)
 
-    assert not p.is_empty()  # tape non vidé
+    assert p.is_empty()
 
 
 def test_cut_fills_clipboard_and_clears():
