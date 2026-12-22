@@ -128,21 +128,7 @@ class CharHandler:
 
         # Shift+V : coller en mélangeant (merge) à partir de la position courante
         if not ctrl and shift and not alt and key == ord('V'):
-            if win._cur_track_frozen_refused("Coller"):      # piste gelée (16f1, G11)
-                return True
-            te  = win._track_editor
-            cur = win._player._cur_track
-            pat = win._player._pattern
-            dest_bar = int(win._player._current_offset()) // pat._num_steps
-            if te.has_clipboard():
-                win._add_undo(f"Mélanger coller piste {cur + 1}, mesure {dest_bar + 1}")
-            if te.paste(pat, cur, dest_bar=dest_bar, merge=True):
-                win._refresh_grid()
-                win._show_status(
-                    f"Mélangé à partir de la Piste {cur + 1}, Mesure {dest_bar + 1}"
-                )
-            else:
-                win._show_status("Presse-papier vide")
+            win._edit_paste(merge=True)                      # 28d1 (refus X8)
             return True
 
         # Shift+D : effacer la piste courante

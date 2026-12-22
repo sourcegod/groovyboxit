@@ -24714,3 +24714,63 @@ SPECS, changeLog à la clôture.
 - SPECS (arborescence : `time_remove.py`, `test_time_remove.py` ; table :
   167 fichiers).
 - Avancé vert sur secteur (7867 + 275 + 28), code 0.
+
+### Avancement 28d1 (appli : touches, refus, annonces, menu, F1, clips)
+
+- Nouveau `src/ui/mw_edit_range.py` (`EditRangeMixin`) : `_edit_copy`
+  (Ctrl+C), `_edit_remove(action)` (Ctrl+X « Couper avec silence », Ctrl+D
+  « Couper sans silence », Ctrl+Suppr « Effacer sans presse-papier »),
+  `_edit_paste(merge)` (Ctrl+V, Shift+V), `_edit_delete_elsewhere`.
+  Taille des clips par `router.clip_file_info` : ils sont maintenant coupés
+  aux limiteurs. Plan calculé d'abord : rien dans la plage (et rien à faire
+  reculer) → annonce, sans point d'Undo, presse-papier gardé.
+- X8 : refus pendant la lecture (« … : impossible pendant la lecture ») et
+  l'enregistrement, décompte et prise audio compris, sans rien arrêter ;
+  ligne Master pour toutes ces commandes, Ctrl+C compris ; piste gelée parmi
+  les pistes visées (pistes d'arrivée pour Coller), sauf Ctrl+C, permis
+  aussi pendant la lecture.
+- X9 : annonces et titres d'Undo avec la plage, fin exclue : « Coupé sans
+  silence : piste 1 de 1:2:1 à 1:3:1 ; suite reculée de 4 ticks », « Copié :
+  … », « Couper avec silence : rien sur la piste 1 de … » ; notes
+  raccourcies, clips coupés.
+- X14 : un clip copié retient son fichier en chemin absolu (`src_path`) ;
+  collé dans un autre projet, le fichier est copié dans le dossier des prises
+  (`audio_takes.import_media`, une fois par fichier et par collage), le
+  chemin du clip suit et `src_path` est retiré ; projet sans nom : le nom est
+  demandé d'abord ; copie impossible : refus annoncé. `TrackEditor.paste(…,
+  clip_payload=)`.
+- `TrackEditor.commit(pattern, plan, to_clipboard)` ; `erase_grid`, `cut`,
+  `erase` retirés, ainsi que `KeyManager.erase_tracks`.
+- X7 : Edition > Supprimer la sélection hors de la liste des pistes : bip,
+  « Supprimer la sélection : dans la liste des pistes ; pour effacer le
+  contenu, Ctrl+Suppr ».
+- X10 : menu Edition « Co&uper avec silence » (Ctrl+X), juste après « Couper
+  sa&ns silence » (Ctrl+D), « &Supprimer la sélection » (Suppr) ;
+  « Renommer le son&g… » ; « Supprimer avec presse-papier » retiré.
+- X13 : aide F1 (Édition des pistes sélectionnées : plage, refus, chaque
+  commande, presse-papier de session et clips entre projets), SPECS (table
+  des raccourcis, arborescence).
+- Tests ajustés : `test_track_editor.py` (`remove` au lieu des anciennes
+  méthodes), `test_key_manager.py` (Ctrl+D), `test_menu_items.py` (libellés,
+  ordre, Supprimer la sélection hors de la liste), `test_freeze_window.py`
+  (noms des refus, Ctrl+D refusé sur une piste gelée),
+  `test_add_tracks_window.py` (Supprimer la sélection hors de la liste ne
+  fait rien), `test_audio_export_ui.py` (fenêtre de rendu du presse-papier).
+- Vérifié sur la vraie fenêtre par un test temporaire (Ctrl+D, Undo, Ctrl+C,
+  refus pendant la lecture et l'enregistrement, Supprimer la sélection, clip
+  coupé, collage dans un autre projet avec copie du fichier).
+- Essai de l'utilisateur (points 1 à 10 concluants) ; ajouts demandés :
+  bip quand le presse-papier est vide (Coller) ou que rien n'est copié
+  (« … : rien sur la piste … ») ; Coller refusé avec un bip pour un clip
+  audio vers une piste MIDI ou des événements MIDI vers une piste audio
+  (« Coller impossible : clip audio sur la piste 2 MIDI »), rien n'est
+  collé. Orca ne lit pas les lettres soulignées des éléments de menu, seuls
+  les raccourcis : réglage d'Orca (lecture des mnémoniques), pas de
+  l'appli.
+- Export audio du presse-papier (demande de l'utilisateur pendant 28d1) :
+  seule la plage copiée est rendue (fenêtre du rendu = `range`, mise à
+  l'échelle comme `clipboard_pattern`) : ni le silence avant le limiteur
+  gauche, ni la fin de la mesure après le droit ; l'annonce donne la
+  longueur (« Presse-papier (1 piste, 4 ticks) », ou en mesures entières).
+  Un presse-papier sans plage (d'avant) et celui des notes de l'éditeur MIDI
+  : inchangés.

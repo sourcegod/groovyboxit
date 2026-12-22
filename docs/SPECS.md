@@ -187,6 +187,7 @@ groovyboxit/
 │       ├── mw_devices.py       # Mixin MainWindow : périphériques MIDI (démarrage, F12, tests), HardwareAccess
 │       ├── mw_add_tracks.py    # Mixin MainWindow : ajout (Ctrl+Shift+T) et suppression (Suppr) de pistes, Undo, état de la fenêtre décalé (Phase 9 étape 15d1)
 │       ├── mw_media.py         # Mixin MainWindow : Insertion > Insérer un media… (navigateur mediabrowser, copie WAV, dialogue MIDI, Undo ; Phase 9 étape 21f1 ; pré-écoute mediapreview sur le Mixer, réglages gardés, 22j1 ; tri et type de fichiers gardés, 23h1)
+│       ├── mw_edit_range.py    # Mixin MainWindow : Copier, Couper avec / sans silence, Effacer sans presse-papier, Coller sur la plage des limiteurs (refus, Undo, annonces, clips entre projets ; Phase 9 étape 28d1)
 │       ├── mw_insert_time.py   # Mixin MainWindow : Insertion > Insérer des mesures vides… (time_insert, limiteurs, un Undo, annonce ; Phase 9 étape 24d1)
 │       ├── mw_insert_event.py  # Mixin MainWindow : Insertion > Insérer un événement… (fenêtre principale et éditeur MIDI ; Phase 9 étape 26b4)
 │       ├── mw_freeze.py        # Mixin MainWindow : Piste > Rendu / Gel des pistes (stems, gel, dégel, rendu en une seule piste : 18d1), verrou des pistes gelées (Phase 9 étape 16f1)
@@ -2438,14 +2439,18 @@ TrackEditor
 
 | Raccourci | Action |
 |---|---|
-| Ctrl+C | Copier les pistes sélectionnées (dans la plage limiteurs) |
-| Ctrl+X | Erase : copie → presse-papier + efface grille (+ tape si limiteurs) |
-| Ctrl+D | Delete : copie → presse-papier + efface grille et tape |
-| Ctrl+V | Coller sur la piste courante (depuis la position courante) |
+| Ctrl+C | Copier la plage des limiteurs (tout le pattern sans limiteurs) des pistes sélectionnées |
+| Ctrl+X | Couper avec silence : copie, puis efface la plage (notes d'avant raccourcies, clips coupés, entête de banque gardée) |
+| Ctrl+D | Couper sans silence : comme Ctrl+X, puis la suite des pistes visées recule de la longueur de la plage |
+| Ctrl+V | Coller à la mesure de la position courante ; seule la plage copiée est remplacée |
 | Shift+V | Coller par fusion (grille max + tape union) |
-| Ctrl+Suppr | Effacer grille et tape sans presse-papier |
-| Suppr | Effacer pistes sélectionnées sans presse-papier |
+| Ctrl+Suppr | Effacer sans presse-papier : comme Ctrl+X, sans copier |
+| Suppr | Supprimer la sélection : les pistes, dans la liste des pistes seulement |
 | Shift+Suppr | Réinitialiser le pattern entier |
+
+Plage : entre les limiteurs, le droit exclu ; sans limiteurs, tout le pattern ; un seul : l'autre au
+début ou à la fin (Phase 9 étape 28, `src/time_remove.py`, `src/ui/mw_edit_range.py`). Refusées
+pendant la lecture et l'enregistrement, sur une piste gelée (sauf Ctrl+C) et sur la ligne Master.
 
 Le presse-papier est **cross-pattern** et dure toute la session : on peut copier d'un pattern
 et coller dans un autre, ou dans un autre projet ouvert ensuite. Il n'est pas enregistré dans

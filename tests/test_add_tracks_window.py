@@ -496,14 +496,19 @@ def test_edit_delete_removes_with_track_list_focus(win, monkeypatch):
     assert win._router.num_tracks == 15
 
 
-def test_edit_delete_erases_elsewhere(win, monkeypatch):
+def test_edit_delete_does_nothing_elsewhere(win, monkeypatch):
+    """Hors de la liste des pistes, Supprimer la sélection ne supprime ni
+    n'efface rien (Phase 9 étape 28d1, § 28a1 X7)."""
     _mark(win)
     win._player._cur_track = 5
+    tape = list(win._player._pattern._tape[5])
+    hist = len(win._undo.history_list())
     monkeypatch.setattr(wx.Window, "FindFocus", staticmethod(lambda: win._pattern_listbox))
     win._menu_delete()
-    assert win._router.num_tracks == 16
-    assert win._player._pattern._tape[5] == []
-    assert win._undo.last_entry().title == "Effacer piste 6"
+    assert win._router.num_tracks == 16 and win._player._pattern._tape[5] == tape
+    assert len(win._undo.history_list()) == hist and win.beeps
+    assert win.statuses[-1] == ("Supprimer la sélection : dans la liste des pistes ; "
+                                "pour effacer le contenu, Ctrl+Suppr")
 
 
 # ---------------------------------------------------------------------------

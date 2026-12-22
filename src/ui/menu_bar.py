@@ -90,13 +90,13 @@ MENUS = [
         SEP,
         # Phase 9 étape 3b1 (§ 3a E1) : Suppr par méthode (focus de la liste
         # des pistes dans la principale ; l'éditeur MIDI rejoue la touche)
-        Item("Co&uper", "Ctrl+X", windows=PM),
+        Item("Co&uper avec silence", "Ctrl+X", windows=PM),
+        Item("Couper sa&ns silence", "Ctrl+D", windows=P),        # 28d1 (§ 28a1 X10)
         Item("&Copier", "Ctrl+C", windows=PM),
         Item("Co&ller", "Ctrl+V", windows=PM),
         Item("Coller par &fusion", "Shift+V", windows=P),
         Item("Éditer l'événe&ment…", "Entrée", windows=(MIDI,)),      # 3f1 (§ 3a E9)
-        Item("&Supprimer", "Suppr", call="_menu_delete", windows=PM),
-        Item("Supprimer a&vec presse-papier", "Ctrl+D", windows=P),
+        Item("&Supprimer la sélection", "Suppr", call="_menu_delete", windows=PM),
         Item("&Effacer sans presse-papier", "Ctrl+Suppr", windows=P),
         SEP,
         Item("Sélect&ionner tout", "Ctrl+A", windows=PM),
@@ -111,7 +111,7 @@ MENUS = [
         SEP,
         Item("Renommer la &piste…", "F2", call="_rename_track", windows=P),
         Item("Renommer le pa&ttern…", "F2", call="_rename_pattern", windows=P),
-        Item("Renommer le so&ng…", "F2", call="_rename_song", windows=S),
+        Item("Renommer le son&g…", "F2", call="_rename_song", windows=S),
     ]),
     ("Transport", "T", [
         Item("&Lecture / Pause", "Espace"),

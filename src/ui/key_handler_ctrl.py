@@ -59,65 +59,16 @@ class CtrlHandler:
             win._refresh_track_list()
             win._show_status(f"Toutes les pistes sélectionnées ({n}) | Plage complète")
             return True
+        # Copier, Couper avec / sans silence, Coller (Phase 9 étape 28d1,
+        # docs/DESIGN.md § 28a1 X4-X9 : ui/mw_edit_range.py)
         if not shift and not alt and key == ord('C'):
-            te = win._track_editor
-            cur = win._player._cur_track
-            te.copy(win._player._pattern, cur)
-            tracks = te.get_effective_tracks(cur)
-            win._show_status(
-                f"Copié: Piste{'s' if len(tracks) > 1 else ''} "
-                f"{', '.join(str(i + 1) for i in tracks)}"
-            )
+            win._edit_copy()
             return True
         if not shift and not alt and key == ord('X'):
-            te = win._track_editor
-            cur = win._player._cur_track
-            tracks = te.get_effective_tracks(cur)
-            if win._frozen_refused(tracks, "Couper"):        # piste gelée (16g1, G11)
-                return True
-            win._add_undo(
-                f"Effacer grille piste{'s' if len(tracks) > 1 else ''} "
-                f"{', '.join(str(i + 1) for i in tracks)}"
-            )
-            te.erase_grid(win._player._pattern, cur)
-            win._refresh_grid()
-            win._show_status(
-                f"Effacé (grille): Piste{'s' if len(tracks) > 1 else ''} "
-                f"{', '.join(str(i + 1) for i in tracks)}"
-            )
+            win._edit_remove("Couper avec silence")
             return True
         if not shift and not alt and key == ord('V'):
-            if win._cur_track_frozen_refused("Coller"):      # piste gelée (16f1, G11)
-                return True
-            te         = win._track_editor
-            cur        = win._player._cur_track
-            pat        = win._player._pattern
-            cur_offset = int(win._player._current_offset())
-            dest_bar   = cur_offset // pat._num_steps
-            if te.has_event_clipboard():
-                win._add_undo(f"Coller notes Tr{cur + 1} @{cur_offset}")
-                n = te.paste_events(pat, cur, cur_offset)
-                if n:
-                    win._player._compute_offsets()
-                    win._refresh_grid()
-                    win._show_status(
-                        f"{n} note(s) collée(s) — Piste {cur + 1}, Mesure {dest_bar + 1}"
-                    )
-                else:
-                    win._pop_last_undo()
-                    win._show_status("Coller: hors limites du pattern")
-            elif te.has_clipboard():
-                win._add_undo(f"Coller piste {cur + 1}, mesure {dest_bar + 1}")
-                if te.paste(pat, cur, dest_bar=dest_bar):
-                    win._refresh_grid()
-                    win._show_status(
-                        f"Collé à partir de la Piste {cur + 1}, Mesure {dest_bar + 1}"
-                    )
-                else:
-                    win._pop_last_undo()
-                    win._show_status("Presse-papier vide")
-            else:
-                win._show_status("Presse-papier vide")
+            win._edit_paste()
             return True
         if shift and key == ord('W'):
             win._save_pattern_as()
@@ -134,19 +85,7 @@ class CtrlHandler:
             win._save_pattern()
             return True
         if not shift and not alt and key == ord('D'):
-            te = win._track_editor
-            cur = win._player._cur_track
-            tracks = te.get_effective_tracks(cur)
-            win._add_undo(
-                f"Supprimer piste{'s' if len(tracks) > 1 else ''} "
-                f"{', '.join(str(i + 1) for i in tracks)}"
-            )
-            te.cut(win._player._pattern, cur)
-            win._refresh_grid()
-            win._show_status(
-                f"Supprimé: Piste{'s' if len(tracks) > 1 else ''} "
-                f"{', '.join(str(i + 1) for i in tracks)}"
-            )
+            win._edit_remove("Couper sans silence")      # 28d1, X3
             return True
         # Ctrl+F : Paramètres des Effets… ; Ctrl+H : Doubler le pattern
         # (Ctrl+F avant la Phase 9 étape 11d1, § 11a E9)
@@ -222,21 +161,7 @@ class CtrlHandler:
             win._show_status("Panic: All Sounds Off + Reset All Controllers")
             return True
         if not shift and not alt and key == wx.WXK_DELETE:
-            te = win._track_editor
-            cur = win._player._cur_track
-            tracks = te.get_effective_tracks(cur)
-            if win._frozen_refused(tracks, "Effacer"):       # piste gelée (16g1, G11)
-                return True
-            win._add_undo(
-                f"Effacer piste{'s' if len(tracks) > 1 else ''} "
-                f"{', '.join(str(i + 1) for i in tracks)}"
-            )
-            te.erase(win._player._pattern, cur)
-            win._refresh_grid()
-            win._show_status(
-                f"Supprimé sans copie: Piste{'s' if len(tracks) > 1 else ''} "
-                f"{', '.join(str(i + 1) for i in tracks)}"
-            )
+            win._edit_remove("Effacer sans presse-papier")   # 28d1, X6
             return True
         if not shift and not alt and key == wx.WXK_HOME:   # Ctrl+Début : début absolu
             win._player.goto_start()

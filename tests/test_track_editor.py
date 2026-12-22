@@ -282,7 +282,7 @@ def test_erase_grid_fills_clipboard_zeros_steps():
     ev = TapeEvent(ETYPE_KIT, payload={"note": 36, "vel": 100})
     set_tape_at(p, 0, 0, 3, [ev])
 
-    te.erase_grid(p, 0)
+    te.remove(p, 0)
 
     assert te.has_clipboard()
     assert _track_sum(p, 0) == 0          # grille effacée
@@ -298,7 +298,7 @@ def test_erase_grid_without_limiters_clears_tape_too():
     _fill_track(p, 0, 10)
     set_tape_at(p, 0, 1, 7, [TapeEvent(ETYPE_KIT, payload={"note": 42, "vel": 80})])
 
-    te.erase_grid(p, 0)
+    te.remove(p, 0)
 
     assert p.is_empty()
 
@@ -308,7 +308,7 @@ def test_cut_fills_clipboard_and_clears():
     p  = _make_pattern()
     _fill_track(p, 0, 33)
 
-    te.cut(p, 0)
+    te.remove(p, 0, close=True)
 
     assert te.has_clipboard()
     assert _track_sum(p, 0) == 0
@@ -319,7 +319,7 @@ def test_erase_clears_without_clipboard():
     p  = _make_pattern()
     _fill_track(p, 0, 55)
 
-    te.erase(p, 0)
+    te.remove(p, 0, to_clipboard=False)
 
     assert not te.has_clipboard()
     assert _track_sum(p, 0) == 0
@@ -334,7 +334,7 @@ def test_erase_multi_tracks():
 
     te.select_one(0)
     te.toggle_track(2)
-    te.erase(p, 0)
+    te.remove(p, 0, to_clipboard=False)
 
     assert _track_sum(p, 0) == 0
     assert _track_sum(p, 2) == 0
@@ -460,7 +460,7 @@ def test_erase_grid_no_lims_clears_all():
     te = TrackEditor()
     p  = _make_pattern(num_tracks=2, num_bars=2, num_steps=16)
     _fill_track(p, 0, 1)
-    te.erase_grid(p, 0)
+    te.remove(p, 0)
     assert _track_sum(p, 0) == 0
 
 
@@ -474,7 +474,7 @@ def test_erase_grid_with_lims_clears_only_range():
     # Limite sur la 2e mesure (steps 16..31)
     te.set_lim_left(16)
     te.set_lim_right(31)
-    te.erase_grid(p, 0)
+    te.remove(p, 0)
 
     # 1re mesure (steps 0..15) doit rester intacte
     sum_bar0 = _bar_sum(p, 0, 0)
@@ -491,7 +491,7 @@ def test_erase_grid_with_lims_fills_clipboard_limited_range():
     # Limite sur la 1re mesure seulement (steps 0..15 = bar 0)
     te.set_lim_left(0)
     te.set_lim_right(15)
-    te.erase_grid(p, 0)
+    te.remove(p, 0)
     assert te.has_clipboard()
     assert te._clipboard.num_bars == 1   # une seule mesure copiée, pas deux
 
@@ -501,7 +501,7 @@ def test_erase_tracks_no_lims_clears_all():
     te = TrackEditor()
     p  = _make_pattern(num_tracks=2, num_bars=2, num_steps=16)
     _fill_track(p, 0, 1)
-    te.erase(p, 0)
+    te.remove(p, 0, to_clipboard=False)
     assert _track_sum(p, 0) == 0
 
 
@@ -514,7 +514,7 @@ def test_erase_tracks_with_lims_clears_only_range():
     # Limite sur la 1re mesure uniquement (steps 0..15)
     te.set_lim_left(0)
     te.set_lim_right(15)
-    te.erase(p, 0)
+    te.remove(p, 0, to_clipboard=False)
 
     sum_bar0 = _bar_sum(p, 0, 0)
     sum_bar1 = _bar_sum(p, 0, 1)
@@ -637,7 +637,7 @@ def test_erase_grid_then_paste_at_bar5():
     # Ctrl+X : on efface toute la plage (mesures 0-3, steps 0-63)
     te.set_lim_left(0)
     te.set_lim_right(63)
-    te.erase_grid(p, 0)
+    te.remove(p, 0)
 
     assert _track_sum(p, 0) == 0, "Grille doit être vide après erase_grid"
     assert te._clipboard.num_bars == 4
@@ -1088,7 +1088,7 @@ def test_erase_grid_with_limiters_moves_bends_to_clipboard():
     p  = _pattern_with_bends()
     te.set_lim_left(2)
     te.set_lim_right(4)
-    te.erase_grid(p, 0)
+    te.remove(p, 0)
 
     assert _bends(p._tape[0]) == []
     clip = [ev for evs in te._clipboard.tape.values() for ev in evs]
@@ -1105,7 +1105,7 @@ def test_erase_with_limiters_keeps_bends_outside_range():
     p._tape[0].append(TapeEvent(ETYPE_BEND, payload={"value": 7}, time=10.5))
     te.set_lim_left(2)
     te.set_lim_right(4)
-    te.erase(p, 0)
+    te.remove(p, 0, to_clipboard=False)
     assert _bends(p._tape[0]) == [(10.5, 7, 0)]
 
 
@@ -1172,7 +1172,7 @@ def test_erase_with_limiters_includes_fraction_of_right_step():
     p._tape[0].append(TapeEvent(ETYPE_CC, payload={"cc_num": 7, "value": 3}, time=6))
     te.set_lim_left(2)
     te.set_lim_right(5)
-    te.erase(p, 0)
+    te.remove(p, 0, to_clipboard=False)
     assert [(ev.etype, ev.time) for ev in p._tape[0]] == [(ETYPE_CC, 6)]
 
 
@@ -1184,7 +1184,7 @@ def test_erase_with_limiters_left_bound_unchanged():
     p._tape[0].append(TapeEvent(ETYPE_BEND, payload={"value": 1}, time=1.9))
     te.set_lim_left(2)
     te.set_lim_right(5)
-    te.erase(p, 0)
+    te.remove(p, 0, to_clipboard=False)
     assert [ev.time for ev in p._tape[0]] == [1.9]
 
 

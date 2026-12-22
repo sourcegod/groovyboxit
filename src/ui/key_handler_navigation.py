@@ -63,23 +63,6 @@ class NavigationHandler:
         effacement du contenu, resté sur Ctrl+Suppr, erase_tracks)."""
         return self._win._remove_tracks()
 
-    def erase_tracks(self):
-        """Efface le contenu des pistes sélectionnées (ou de la courante)
-        sans presse-papier, avec Undo (Edition > Supprimer hors de la liste
-        des pistes ; Undo : Phase 9 étape 3b1, § 3a E7)."""
-        win = self._win
-        te  = win._track_editor
-        cur = win._player._cur_track
-        tracks = te.get_effective_tracks(cur)
-        if win._frozen_refused(tracks, "Effacer"):          # piste gelée (16f1, G11)
-            return
-        names  = f"{'s' if len(tracks) > 1 else ''} {', '.join(str(i + 1) for i in tracks)}"
-        win._add_undo(f"Effacer piste{names}")
-        te.erase(win._player._pattern, cur)
-        win._refresh_grid()
-        win._show_status(f"Effacé: Piste{names}")
-
-
     # PageUp / PageDown / Début / Fin sans modificateur dans un champ
     # numérique (19b1, demandé à l'essai) : −10 / +10, borne inférieure /
     # supérieure ; ailleurs, la navigation dans le pattern.

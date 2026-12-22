@@ -519,17 +519,14 @@ def test_ctrl_shift_w_saves_pattern_as():
     print("  Ctrl+Shift+W → _save_pattern_as() : OK")
 
 def test_ctrl_d_deletes_to_clipboard():
-    from pattern import TapeEvent, ETYPE_PATCH
+    """Ctrl+D : Couper sans silence (Phase 9 étape 28d1, ui/mw_edit_range)."""
     app, win, km = make_km()
-    pat = win._player._pattern
-    pat._tape = [[TapeEvent(ETYPE_PATCH, dur=100, payload={"note": 60, "vel": 90}, time=3)]] + \
-        [[] for _ in range(pat.NUM_TRACKS - 1)]
+    seen = []
+    win._edit_remove = lambda action: seen.append(action)
     km.handle(FakeEvent(key=ord('D'), ctrl=True))
-    assert pat._tape[0] == []                       # plage = tout le pattern (28c1)
-    assert '_refresh_grid' in win.calls
-    assert win._track_editor.has_clipboard()
+    assert seen == ["Couper sans silence"]
     teardown(app)
-    print("  Ctrl+D → presse-papier + piste effacée + _refresh_grid() : OK")
+    print("  Ctrl+D → _edit_remove('Couper sans silence') : OK")
 
 def test_shift_delete_resets_pattern():
     app, win, km = make_km()

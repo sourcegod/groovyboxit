@@ -700,16 +700,38 @@ Mixer > Effets Pré-Fader
   Ctrl+Début       Aller au début absolu du pattern (step 0)
   Ctrl+Fin         Aller à la fin absolue du pattern (dernier step)
 
-  -- Édition des pistes sélectionnées --
-  Ctrl+C           Copier les pistes sélectionnées → presse-papier
-  Ctrl+X           Erase : copie → presse-papier + efface grille (+ tape si limiteurs)
-  Ctrl+D           Delete : copie → presse-papier + efface grille et tape
-  Ctrl+V           Coller le presse-papier sur la piste courante
+  -- Édition des pistes sélectionnées (menu Edition) --
+                 La plage : entre les limiteurs (le limiteur droit exclu,
+                 comme partout) ; sans limiteurs, tout le pattern ; un seul
+                 limiteur : l'autre au début ou à la fin du pattern. Pistes :
+                 la sélection, sinon la courante. Chaque commande annonce sa
+                 plage (« Coupé avec silence : piste 1 de 2:1:1 à 3:1:1 ») ;
+                 Ctrl+Z la rend. Refusées pendant la lecture et
+                 l'enregistrement (rien n'est arrêté), sur une piste gelée et
+                 sur la ligne Master
+  Ctrl+C           Copier : ce qui commence dans la plage, la partie des clips
+                   audio comprise dedans, l'entête de banque si la plage part
+                   du début (permis sur une piste gelée et pendant la lecture)
+  Ctrl+X           Couper avec silence : copie, puis efface la plage ; la place
+                   reste silencieuse. Une note commencée avant s'arrête au
+                   limiteur gauche ; un clip audio à cheval est coupé ;
+                   l'entête de banque (1.1.1) reste
+  Ctrl+D           Couper sans silence : comme Ctrl+X, puis la suite des pistes
+                   visées recule de la longueur de la plage (les autres pistes,
+                   les tempos, la boucle et la longueur du pattern ne bougent
+                   pas) ; sans rien après la plage : comme Ctrl+X
+  Ctrl+V           Coller à la mesure de la position courante, chaque événement
+                   à sa place dans la mesure ; seule la plage copiée est
+                   remplacée. Le presse-papier dure la session : il passe d'un
+                   pattern à l'autre et d'un projet à l'autre (pas enregistré
+                   dans le projet) ; un clip collé dans un autre projet y est
+                   copié, dans son dossier des prises
   Shift+V          Coller par fusion (les événements existants sont conservés)
-  Ctrl+Suppr       Effacer grille et tape sans presse-papier
+  Ctrl+Suppr       Effacer sans presse-papier : comme Ctrl+X, sans copier
   Shift+Suppr      Réinitialiser (vider) le pattern entier (annulable)
-  Suppr            (liste des pistes) supprimer les pistes ; pour effacer leur
-                   contenu : Ctrl+Suppr
+  Suppr            Supprimer la sélection : dans la liste des pistes, supprime
+                   les pistes ; ailleurs, rien (pour effacer leur contenu :
+                   Ctrl+Suppr)
 
 --- Effets en temps réel (menu Effets, fenêtre principale) ---
                  Chaque piste du pattern a sa chaîne d'effets en série

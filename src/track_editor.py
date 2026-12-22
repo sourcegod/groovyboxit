@@ -6,7 +6,7 @@
     Date: Mon, 15/06/2026
     Author: Coolbrother
 """
-from pattern import TapeEvent, ETYPE_GRID, ETYPE_KIT, ETYPE_PATCH
+from pattern import TapeEvent, ETYPE_GRID, ETYPE_KIT, ETYPE_PATCH, ETYPE_AUDIO
 import time_remove
 
 
@@ -210,17 +210,17 @@ class TrackEditor:
                          start_bpm=start_bpm)
         if plan is None or plan.refused is not None:
             return None
+        self.commit(pattern, plan, to_clipboard)
+        return plan
+
+    def commit(self, pattern, plan, to_clipboard=True):
+        """Applique un plan de self.plan (non refusé) : presse-papier (sauf
+        rien dans la plage, ou to_clipboard faux), puis le pattern."""
         if to_clipboard and not plan.is_empty():
             self._set_clipboard(pattern, plan)
         time_remove.apply_remove(pattern, plan)
-        return plan
 
-    def cut(self, pattern, cur_track):
-        """Couper sans silence (Ctrl+D) ; remplacé par remove en 28d1."""
-        self.remove(pattern, cur_track, close=True)
-        return True
-
-    def paste(self, pattern, cur_track, dest_bar=0, merge=False):
+    def paste(self, pattern, cur_track, dest_bar=0, merge=False, clip_payload=None):
         """Colle le presse-papier à partir de cur_track et dest_bar.
 
         merge=False (défaut) : remplace les données existantes — la grille (GRID)
@@ -229,6 +229,8 @@ class TrackEditor:
         merge=True  (Shift+V): mélange — max(vel) par pad sur la grille (GRID),
             union brute (concaténation) sur la tape KIT/PATCH.
         Étend le pattern si la zone de collage dépasse sa longueur actuelle.
+        clip_payload(payload) -> payload : fichier d'un clip collé dans un
+        autre projet (Phase 9 étape 28d1, § 28a1 X14) ; None : inchangé.
         Retourne False si le presse-papier est vide.
         """
         if self._clipboard is None:
@@ -273,7 +275,10 @@ class TrackEditor:
                 # tronqué à l'entier) redevient dst_time + 0.4, pas dst_time pile.
                 incoming = [
                     TapeEvent(ev.etype, dur=ev.dur, channel=ev.channel,
-                              payload=ev.payload, time=time + (ev.time - int(ev.time)))
+                              payload=(clip_payload(ev.payload)
+                                       if clip_payload is not None and ev.etype == ETYPE_AUDIO
+                                       else ev.payload),
+                              time=time + (ev.time - int(ev.time)))
                     for ev in events
                 ]
                 # Comparaison par pas entier (pas par égalité exacte de .time) : plusieurs
@@ -308,17 +313,6 @@ class TrackEditor:
                 g_by_pad[pad] = ev
         result.extend(g_by_pad.values())
         return result
-
-    def erase_grid(self, pattern, cur_track):
-        """Couper avec silence (Ctrl+X) ; remplacé par remove en 28d1."""
-        self.remove(pattern, cur_track)
-        return True
-
-    def erase(self, pattern, cur_track):
-        """Effacer sans presse-papier (Ctrl+Suppr) ; remplacé par remove en
-        28d1."""
-        self.remove(pattern, cur_track, to_clipboard=False)
-        return True
 
     def has_clipboard(self):
         return self._clipboard is not None

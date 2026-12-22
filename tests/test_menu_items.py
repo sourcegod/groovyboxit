@@ -63,15 +63,18 @@ def _row(items):
 def test_edition_items():
     ed = _menu("Edition")
     accels = {it.text(): it.accel for it in _flat(ed)}
-    assert {k: accels[k] for k in ("Couper", "Copier", "Coller", "Coller par fusion",
-                                   "Supprimer", "Supprimer avec presse-papier",
+    assert {k: accels[k] for k in ("Couper avec silence", "Couper sans silence", "Copier",
+                                   "Coller", "Coller par fusion", "Supprimer la sélection",
                                    "Effacer sans presse-papier", "Sélectionner tout",
                                    "Tout désélectionner")} == {
-        "Couper": "Ctrl+X", "Copier": "Ctrl+C", "Coller": "Ctrl+V",
-        "Coller par fusion": "Shift+V", "Supprimer": "Suppr",
-        "Supprimer avec presse-papier": "Ctrl+D", "Effacer sans presse-papier": "Ctrl+Suppr",
+        "Couper avec silence": "Ctrl+X", "Couper sans silence": "Ctrl+D", "Copier": "Ctrl+C",
+        "Coller": "Ctrl+V", "Coller par fusion": "Shift+V", "Supprimer la sélection": "Suppr",
+        "Effacer sans presse-papier": "Ctrl+Suppr",
         "Sélectionner tout": "Ctrl+A", "Tout désélectionner": "Ctrl+Shift+A"}
-    delete = _find("Supprimer")
+    names = [it.text() for it in _flat(ed)]          # Ctrl+D juste après Ctrl+X (28d1, X10)
+    assert names.index("Couper sans silence") == names.index("Couper avec silence") + 1
+    assert "Supprimer avec presse-papier" not in names
+    delete = _find("Supprimer la sélection")
     assert delete.call == "_menu_delete" and set(delete.windows) == {menu_bar.MAIN, menu_bar.MIDI}
     assert _row(_sub(ed, "Sélection").items) == [
         ("Sélectionner la piste courante", "Shift+Espace", "_menu_select_track", (True,)),
@@ -208,7 +211,7 @@ def test_run_passes_the_arguments():
 
 def test_delete_replays_suppr_in_the_midi_editor():
     win = _Win()
-    menu_bar.run(win, _find("Supprimer"))
+    menu_bar.run(win, _find("Supprimer la sélection"))
     assert win.keys == ["Suppr"] and win.msgs == []
 
 
@@ -352,8 +355,15 @@ def test_track_mute_and_solo_from_the_grid(win):
 @pytest.mark.gui
 def test_delete_and_empty_pattern_can_be_undone(win):
     win._set_cell(0, 0, True)
-    assert _run(win, "Supprimer") == "Effacé: Piste 1"
-    assert _titles(win)[0] == "Effacer piste 1"
+    win._grid_panel.SetFocus() if hasattr(win, "_grid_panel") else win._cells[0][0].SetFocus()
+    # hors de la liste des pistes, Supprimer la sélection ne supprime rien (28d1, X7)
+    assert _run(win, "Supprimer la sélection").startswith(
+        "Supprimer la sélection : dans la liste des pistes")
+    assert win._cells[0][0].GetValue()
+    end = win._lim_bbt(win._player._pattern._num_bars * win._player._pattern._num_steps)
+    win._edit_remove("Effacer sans presse-papier")
+    assert win.status[-1] == f"Effacé : piste 1 de 1:1:1 à {end}"
+    assert _titles(win)[0] == f"Effacer sans presse-papier piste 1 de 1:1:1 à {end}"
     assert not win._cells[0][0].GetValue()
     win._undo_action()
     assert win._cells[0][0].GetValue()

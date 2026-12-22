@@ -342,9 +342,10 @@ def _refused(win, action, track=2):
     (ord('R'), dict(shift=True), "Remplacement"),
     (ord('R'), dict(ctrl=True), "Rec"),
     (ord('V'), dict(ctrl=True), "Coller"),
-    (ord('V'), dict(shift=True), "Coller"),
-    (ord('X'), dict(ctrl=True), "Couper"),
-    (wx.WXK_DELETE, dict(ctrl=True), "Effacer"),
+    (ord('V'), dict(shift=True), "Coller par fusion"),
+    (ord('X'), dict(ctrl=True), "Couper avec silence"),           # 28d1
+    (ord('D'), dict(ctrl=True), "Couper sans silence"),           # 28d1 (X8)
+    (wx.WXK_DELETE, dict(ctrl=True), "Effacer sans presse-papier"),
 ])
 def test_keys_refused_on_a_frozen_track(win, frozen, monkeypatch, key, kw, action):
     _key(win, monkeypatch, key, **kw)
@@ -353,8 +354,8 @@ def test_keys_refused_on_a_frozen_track(win, frozen, monkeypatch, key, kw, actio
 
 
 def test_edit_delete_refused(win, frozen):
-    win._key_manager.erase_tracks()
-    _refused(win, "Effacer")
+    win._edit_remove("Effacer sans presse-papier")
+    _refused(win, "Effacer sans presse-papier")
     assert frozen()
 
 

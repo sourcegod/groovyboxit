@@ -21,13 +21,14 @@ class MainMenuActions:
     # --- Edition ------------------------------------------------------
 
     def _menu_delete(self):
-        """Edition > Supprimer (Suppr) : supprime les pistes quand la liste
-        des pistes a le focus (Phase 9 étape 15d1, § 15a D6) ; ailleurs,
-        efface leur contenu comme avant. Undo dans les deux cas."""
+        """Edition > Supprimer la sélection (Suppr) : supprime les pistes
+        quand la liste des pistes a le focus (Phase 9 étape 15d1, § 15a D6) ;
+        ailleurs, rien (Phase 9 étape 28d1, § 28a1 X7 : l'utilisateur
+        contrôle ce qu'il supprime ; effacer le contenu : Ctrl+Suppr)."""
         if wx.Window.FindFocus() is self._track_list:
             self._key_manager.delete_tracks()
         else:
-            self._key_manager.erase_tracks()
+            self._edit_delete_elsewhere()
 
     def _menu_select_track(self, selected):
         """Edition > Sélection : met la piste courante dans la sélection

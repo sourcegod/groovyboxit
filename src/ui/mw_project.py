@@ -664,10 +664,24 @@ class ProjectMixin:
             num_tracks = cb.num_tracks if cb else 0
         if pattern is None:
             return None
+        window = None
+        rng = None if editor else getattr(te._clipboard, "range", None)
+        if rng is not None:
+            # la plage copiée seule, pas la mesure entière (Phase 9 étape
+            # 28d1, demande de l'utilisateur) : même mise à l'échelle que
+            # clipboard_pattern
+            scale = pat._num_steps / te._clipboard.num_steps
+            window = (rng[0] * scale, rng[1] * scale)
         tracks = f"{num_tracks} piste" + ("s" if num_tracks > 1 else "")
         bars = f"{pattern._num_bars} mesure" + ("s" if pattern._num_bars > 1 else "")
+        if window is not None:
+            length = window[1] - window[0]
+            bars = (f"{length:g} tick{'s' if length > 1 else ''}"
+                    if length % pat._num_steps else
+                    f"{int(length // pat._num_steps)} mesure"
+                    + ("s" if length // pat._num_steps > 1 else ""))
         return dict(pattern=pattern, tempo_map=pattern.tempo_map(start_bpm=player.bpm),
-                    window=None, tracks=None,
+                    window=window, tracks=None,
                     label=f"Presse-papier ({tracks}, {bars})", verb="exporté",
                     unit="presse-papier")
 

@@ -413,7 +413,7 @@ def test_track_clipboard_main_window(tmp_path, env):
     assert d.file_kw["defaultFile"] == "Pat_02_Intro_A_presse-papier.wav"
     kw = env.rendered[0]
     assert [e.time for e in kw["pattern"]._tape[6]] == [2.0]
-    assert kw["window"] is None and kw["tracks"] is None
+    assert kw["window"] == (0, 16) and kw["tracks"] is None   # la plage copiée (28d1)
     assert win.statuses[-1].startswith("Presse-papier (1 piste, 1 mesure) exporté en WAV : c.wav")
     win._export_audio_choose()                              # source gardée pour la session
     assert d.opts_args[2]["source_idx"] == Dialogs.CLIP
