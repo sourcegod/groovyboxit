@@ -541,28 +541,29 @@ def test_paste_merge_grid():
     assert dst.get_cell(0, 0, 0, 1) == 90   # max(0, 90)  = 90 (src ajouté)
 
 
-def test_paste_replace_preserves_kp_outside_clipboard_keys():
-    """Contrat dense (G) vs sparse (K/P) du collage en mode remplacement.
-
-    La grille (G) est intégralement écrasée sur toute la zone de destination,
-    mais la tape K/P n'est remplacée que sur les clés présentes dans le
-    presse-papier — un événement K/P de la destination situé en dehors de ces
-    clés doit survivre au collage.
-    """
+def test_paste_replace_clears_the_whole_copied_range():
+    """Collage en remplacement (Phase 9 étape 28d2, correctif de X5) : tout
+    ce qui commence dans la plage copiée est remplacé, grille et tape K/P,
+    même aux pas où le presse-papier n'a rien (avant : la tape K/P n'était
+    remplacée que sur les clés du presse-papier) ; hors de la plage, rien
+    ne change."""
     te  = TrackEditor()
     src = _make_pattern(num_bars=1, num_steps=16)
     dst = _make_pattern(num_bars=1, num_steps=16)
     src.set_cell(0, 0, 0, 2, 100)   # seule note G de la source, à step=2
     dst.set_cell(0, 0, 0, 2, 50)    # G existant à la même position (sera écrasé)
-    add_tape_at(dst, 0, 0, 5, TapeEvent(ETYPE_KIT, payload={"note": 36, "vel": 90}))   # hors clipboard
+    add_tape_at(dst, 0, 0, 5, TapeEvent(ETYPE_KIT, payload={"note": 36, "vel": 90}))
+    add_tape_at(dst, 0, 0, 9, TapeEvent(ETYPE_KIT, payload={"note": 38, "vel": 90}))
 
+    te.set_lim_left(0)
+    te.set_lim_right(7)
     te.copy(src, 0)
     te.paste(dst, 0)   # remplacement (merge=False)
 
     assert dst.get_cell(0, 0, 0, 2) == 100      # G écrasé par la source
-    assert dst.get_cell(0, 0, 0, 5) == 0        # aucun G ajouté à step 5
-    kp_at_5 = [ev for ev in tape_at(dst, 0, 0, 5) if ev.etype == ETYPE_KIT]
-    assert len(kp_at_5) == 1 and kp_at_5[0].payload.get("note") == 36   # K préservé (hors clé clipboard)
+    assert [ev for ev in tape_at(dst, 0, 0, 5) if ev.etype == ETYPE_KIT] == []   # dans la plage
+    kp_at_9 = [ev for ev in tape_at(dst, 0, 0, 9) if ev.etype == ETYPE_KIT]
+    assert len(kp_at_9) == 1 and kp_at_9[0].payload.get("note") == 38   # hors de la plage
 
 
 def test_paste_merge_tape():

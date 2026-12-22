@@ -306,8 +306,8 @@ class EditRangeMixin:
         done = "Mélangé" if merge else "Collé"
         msg = f"{done} à partir de la Piste {cur + 1}, Mesure {dest_bar + 1}"
         if self._edit_pasted_files:
-            msg += f" ; {_plural(len(self._edit_pasted_files), 'fichier audio')} " \
-                   f"copié{'s' if len(self._edit_pasted_files) > 1 else ''} dans le projet"
+            n = len(self._edit_pasted_files)
+            msg += f" ; {_plural(n, 'fichier')} audio copié{'s' if n > 1 else ''} dans le projet"
         self._show_status(msg)
         return True
 

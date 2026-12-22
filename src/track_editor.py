@@ -6,7 +6,7 @@
     Date: Mon, 15/06/2026
     Author: Coolbrother
 """
-from pattern import TapeEvent, ETYPE_GRID, ETYPE_KIT, ETYPE_PATCH, ETYPE_AUDIO
+from pattern import TapeEvent, ETYPE_GRID, ETYPE_KIT, ETYPE_PATCH, ETYPE_AUDIO, _is_header_event
 import time_remove
 
 
@@ -244,14 +244,16 @@ class TrackEditor:
             pattern.resize(needed_bars, pattern._num_steps)
 
         if not merge and cb.range is not None:
-            # seule la plage copiée est remplacée (§ 28a1 X5)
+            # seule la plage copiée est remplacée, tout ce qui y commence (§ 28a1
+            # X5 ; correctif 28d2 : avant, les notes de grille seules) ;
+            # l'entête de banque de la piste d'arrivée reste
             first = dest_bar * pattern._num_steps
             lo, hi = first + cb.range[0], first + cb.range[1]
             with pattern._lock:
                 for t in range(cur_track, cur_track + n_paste):
                     if t < len(pattern._tape):
                         pattern._tape[t] = [ev for ev in pattern._tape[t]
-                                            if not (ev.etype == ETYPE_GRID and lo <= ev.time < hi)]
+                                            if _is_header_event(ev) or not lo <= ev.time < hi]
         elif not merge:
             dst_tracks = range(cur_track, cur_track + n_paste)
             dst_bars   = range(dest_bar, min(dest_bar + cb.num_bars, pattern._num_bars))

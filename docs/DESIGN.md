@@ -24774,3 +24774,20 @@ SPECS, changeLog à la clôture.
   longueur (« Presse-papier (1 piste, 4 ticks) », ou en mesures entières).
   Un presse-papier sans plage (d'avant) et celui des notes de l'éditeur MIDI
   : inchangés.
+
+### Correctif 28d2 (trouvé par les tests de 28d3)
+
+Les tests de 28d1, écrits en 28d3 (écart : 28d2 devient un correctif, comme
+28b2), ont trouvé deux défauts :
+
+- **Coller ne remplaçait pas toute la plage (X5)** : sans fusion, `paste` ne
+  vidait dans la plage copiée que les notes de grille ; une note enregistrée
+  (KIT / PATCH), un CC ou un clip de la piste d'arrivée, sur un pas où le
+  presse-papier n'a rien, restait. Maintenant tout ce qui commence dans la
+  plage est retiré, sauf l'entête de banque de la piste d'arrivée (1.1.1).
+  L'ancien contrat (tape remplacée seulement aux pas du presse-papier,
+  `test_paste_replace_preserves_kp_outside_clipboard_keys`) est remplacé
+  par `test_paste_replace_clears_the_whole_copied_range`. Un clip de la
+  piste d'arrivée commencé avant la plage n'est pas coupé (comme avant).
+  Coller par fusion (Shift+V) : inchangé.
+- **Pluriel** : « 2 fichier audios copiés » → « 2 fichiers audio copiés ».
