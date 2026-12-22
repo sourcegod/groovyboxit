@@ -24695,3 +24695,22 @@ SPECS, changeLog à la clôture.
     dossier du projet d'origine, serait introuvable dans un autre ; au
     collage dans un autre projet, le fichier est copié dans le dossier des
     prises du projet d'arrivée (chemin absolu retenu à la copie).
+
+### Avancement 28c2 (tests de 28c1)
+
+- Nouveau `tests/test_time_remove.py` (71 tests, sans fenêtre) : `range_of`,
+  refus, pattern intact, pistes et numéros relatifs ; effacement de tous les
+  types (F exclue, fractions), notes d'avant raccourcies en ms, entête de
+  banque gardée et copiée ; recul (longueur, tempos, boucle inchangés ; sans
+  suite = sans silence) ; clips coupés en trois fenêtres sans trou ni
+  doublon (carte de tempo, fenêtre sans longueur, sans `clip_info`) ;
+  `apply_remove`, `clipboard_parts` ; TrackEditor (copy, remove, paste à la
+  plage) ; presse-papier de l'Undo par `ProjectMixin` sur un faux objet
+  (clips, durée des notes de grille, plage, ancien format).
+- Mutations (lots de 9, 8, 4, 3, 3 ; `time_remove.py`, `track_editor.py`,
+  `mw_project.py`) : 27, toutes tuées, dont 3 après ajout de tests (fenêtre
+  de clip sans longueur, clip sans taille commencé à F, dernière piste du
+  pattern).
+- SPECS (arborescence : `time_remove.py`, `test_time_remove.py` ; table :
+  167 fichiers).
+- Avancé vert sur secteur (7867 + 275 + 28), code 0.
