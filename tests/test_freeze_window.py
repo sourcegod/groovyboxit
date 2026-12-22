@@ -353,6 +353,15 @@ def test_keys_refused_on_a_frozen_track(win, frozen, monkeypatch, key, kw, actio
     assert frozen() and not win._player.recording and win._player._count_in == 0
 
 
+def test_copy_allowed_on_a_frozen_track(win, frozen, monkeypatch):
+    """Ctrl+C reste permis sur une piste gelée (Phase 9 étape 28d3, § 28a1
+    X8) : rien ne change, le presse-papier se remplit."""
+    win._track_editor._clipboard = None
+    _key(win, monkeypatch, ord('C'), ctrl=True)
+    assert win.statuses[-1].startswith("Copié : piste 2 de ")
+    assert not win.beeps and win._track_editor.has_clipboard() and frozen()
+
+
 def test_edit_delete_refused(win, frozen):
     win._edit_remove("Effacer sans presse-papier")
     _refused(win, "Effacer sans presse-papier")

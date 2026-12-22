@@ -24791,3 +24791,26 @@ Les tests de 28d1, écrits en 28d3 (écart : 28d2 devient un correctif, comme
   piste d'arrivée commencé avant la plage n'est pas coupé (comme avant).
   Coller par fusion (Shift+V) : inchangé.
 - **Pluriel** : « 2 fichier audios copiés » → « 2 fichiers audio copiés ».
+
+### Avancement 28d3 (tests de 28d1 et 28d2)
+
+- Nouveau `tests/test_edit_range_window.py` (73 tests, vraie fenêtre, vraies
+  touches par `KeyManager.handle`) : Ctrl+X, Ctrl+D, Ctrl+Suppr, Ctrl+C
+  (annonces fin exclue, titres d'Undo, Undo, pluriels, un seul limiteur,
+  pistes sélectionnées, notes raccourcies) ; rien dans la plage (bip, pas
+  d'Undo, presse-papier gardé) ; gauche après droit ; refus pendant la
+  lecture, l'enregistrement, le décompte, la prise audio, sans rien arrêter
+  (Ctrl+C permis) ; ligne Master ; Coller (mesure de la position, plage
+  d'arrivée fin exclue, entête de banque gardée, clip retiré, fusion,
+  presse-papier vide, piste d'arrivée gelée, notes de l'éditeur d'abord) ;
+  audio ↔ MIDI refusés ; clips coupés, collés dans le même projet ou un
+  autre, projet sans nom, copie impossible ; export du presse-papier à la
+  plage ; éléments du menu Edition. Un faux `_save_project_as` dans la
+  fixture : sous mutation, un test ouvrait la vraie boîte « Enregistrer
+  sous » (pytest bloqué).
+- `test_freeze_window.py` : Ctrl+C permis sur une vraie piste gelée.
+- 30 mutations (`mw_edit_range.py`, correctif de `paste`, fenêtre de l'export
+  dans `mw_project.py`), toutes tuées, 5 après ajout de cas (refus de genre
+  sans boîte, fin de plage à l'arrivée, mesure d'arrivée, 2e piste
+  d'arrivée gelée, notes de l'éditeur sans fenêtre).
+- SPECS (arborescence, table : 168 fichiers).
