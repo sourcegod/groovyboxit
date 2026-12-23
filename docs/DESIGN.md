@@ -25060,3 +25060,18 @@ sur le clavier. Les tests qui figeaient Alt+I (K3 dans `test_menu_bar.py`,
   l'éditeur colle toujours par `paste_events` (même effet) jusqu'à 29c1.
 - Test ajusté : `test_copy_events_non_note_ignored` → les CC, Program Change
   et Pitch Bend sont copiés, les lignes Tempo non.
+
+### Avancement 29b2 (tests de 29b1)
+
+- Nouveau `tests/test_event_clipboard.py` (35 tests, sans fenêtre, lignes
+  du vrai `MidiEditor`) : copy_events (types, copie de l'événement réel,
+  event_idx, ancre, longueur, pistes, lignes sans pattern) ; un
+  presse-papier à la fois (copies, coupe, copie de plan, Effacer sans
+  presse-papier, Undo) ; copy_plan_events ; paramètre `tracks` ;
+  paste_events (remplace, fusionne, entête, fin exclue, pistes d'arrivée
+  sans événement copié, fraction, hors du pattern, pad hors de la grille,
+  copies, entrées d'avant) ; export audio des notes.
+- 26 mutations : 25 tuées (2 après ajout de cas : longueur du plan, copie de
+  plan qui vide le presse-papier des pistes), 1 sans effet (payload partagé :
+  `TapeEvent` copie déjà le sien).
+- SPECS (arborescence, table : 169 fichiers).
