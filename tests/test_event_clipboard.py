@@ -342,6 +342,29 @@ def test_ctrl_v_clears_every_arrival_track_even_without_copied_events():
     assert _tape(p, 3) == [(ETYPE_PATCH, 9, 72)]              # rien copié, plage vidée
 
 
+def test_ctrl_v_nothing_to_paste_removes_nothing():
+    """Rien ne tombe dans le pattern : la plage d'arrivée n'est pas vidée
+    (Phase 9 étape 29c2, correctif ; testé en 29c3)."""
+    p = _pattern()
+    p._tape[0] = [N(30)]
+    p._tape[1] = [N(20, note=50), N(22, note=51)]
+    te = _copied(p, [0], 0, 31, anchor=0, length=32, tracks=[0])
+    assert te.paste_events(p, 1, 20) == 0
+    assert _tape(p, 1) == [(ETYPE_PATCH, 20, 50), (ETYPE_PATCH, 22, 51)]
+    assert te.paste_events(p, 1, 20, merge=True) == 0
+    assert _tape(p, 1) == [(ETYPE_PATCH, 20, 50), (ETYPE_PATCH, 22, 51)]
+
+
+def test_ctrl_v_pad_off_the_grid_alone_removes_nothing():
+    p = _pattern()
+    p._tape[0] = [G(4)]
+    p._tape[1] = [N(4, note=50)]
+    te = _copied(p, [0], 4, 4, anchor=4, length=1, tracks=[0])
+    te._event_clipboard.events[0]["tape"].payload["pad"] = p._num_pads
+    assert te.paste_events(p, 1, 4) == 0
+    assert _tape(p, 1) == [(ETYPE_PATCH, 4, 50)]
+
+
 def test_ctrl_v_leaves_other_tracks():
     p = _pattern()
     p._tape[0] = [N(4)]

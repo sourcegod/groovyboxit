@@ -25185,3 +25185,22 @@ modes, limiteurs posés après coup, Undo d'une coupe avec l'option cochée.
   pad dans la grille) d'abord ; aucun → 0, rien n'est retiré ; sinon la
   plage est vidée (Ctrl+V) et ils sont posés. L'appli bipe « Coller : hors
   du pattern » sans Undo, comme prévu.
+
+### Avancement 29c3 (tests de 29c1 et 29c2)
+
+- Nouveau `tests/test_midi_editor_cut_window.py` (42 tests) : vrai éditeur
+  de la vraie fenêtre, vraies touches (`key_event`), sélection par
+  Shift+Espace ; lignes sélectionnées (séparées, sans limiteurs, Tempo
+  laissées ou seules refusées), Ctrl+D sur la sélection (plage couverte,
+  non sélectionnés refusés, pluriel, entête de banque, mode Notes), plage
+  des limiteurs (Ctrl+X, Ctrl+D, Ctrl+Suppr, Ctrl+C, vide, gauche après
+  droit, mode Notes / Tous), Coller (pas du curseur, remplace, fusionne,
+  vide, liste vide au limiteur gauche, hors du pattern, copie de la
+  principale, Shift+V de la principale), refus (lecture, enregistrement,
+  gel, audio), Suppr (note du curseur seule, lignes séparées), menu.
+- `tests/test_event_clipboard.py` : + 2 (rien à coller, pad hors de la
+  grille : rien retiré).
+- Mutations : 34 (mw_edit_range 22, mew_keymap 4, mew_delete_clipboard 2,
+  mew_display 2, track_editor 4) ; 33 tuées (B7 et C1 après ajout de cas,
+  C1 a trouvé le bug de 29c2), 1 équivalente (C4 : `_edit_paste` renvoie
+  déjà le presse-papier des événements à `_edit_paste_events`).
