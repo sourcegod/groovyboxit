@@ -25017,7 +25017,8 @@ sur le clavier. Les tests qui figeaient Alt+I (K3 dans `test_menu_bar.py`,
 | Étape | Contenu |
 |---|---|
 | 29b1 / 29b2 | données : presse-papier des événements (tous types, ancre, longueur, l'un vide l'autre, collage qui remplace ou fusionne) ; tests |
-| 29c1 / 29c2 | appli : touches de l'éditeur, refus, annonces, menu, F1 (Y1-Y11) (essai) ; tests |
+| 29c1 / 29c3 | appli : touches de l'éditeur, refus, annonces, menu, F1 (Y1-Y11) (essai) ; tests (de 29c1 et 29c2) |
+| 29c2 | correctif trouvé par les tests : Ctrl+V sans rien à coller vidait la plage d'arrivée (essai) |
 | 29d1 / 29d2 | Ctrl+U au lieu d'Alt+I, menu Insertion par Alt+I dans l'éditeur (Y12) (essai) ; tests |
 | 29e1 / 29e2 | avenant : Affichage > Afficher seulement la plage des limiteurs, Ctrl+H (Y13) (essai) ; tests |
 | 29f1 | clôture : SPECS, changeLog, tag |
@@ -25172,3 +25173,15 @@ modes, limiteurs posés après coup, Undo d'une coupe avec l'option cochée.
     synchronisation retirée), `test_limiters.py` et `test_midi_editor_lists.py`
     (la sélection laisse les limiteurs, liste du mode Tous entière) ; message « hors de la liste (pistes
     sélectionnées) » ; aide F1 (modes, Suppr), SPECS.
+
+### Avancement 29c2 (correctif : collage sans rien à poser)
+
+- Trouvé par les tests de 29c3 : une copie dont tous les événements
+  tombent hors du pattern une fois collés (plage copiée des pas 0 à 31 avec
+  une seule note au pas 30, collée au pas 20 d'une mesure de 2) ; Ctrl+V
+  vidait d'abord la plage d'arrivée, puis, rien de collé, retirait le
+  point d'Undo : les événements de la plage étaient perdus sans Ctrl+Z.
+- `TrackEditor.paste_events` : les événements à poser (dans le pattern,
+  pad dans la grille) d'abord ; aucun → 0, rien n'est retiré ; sinon la
+  plage est vidée (Ctrl+V) et ils sont posés. L'appli bipe « Coller : hors
+  du pattern » sans Undo, comme prévu.

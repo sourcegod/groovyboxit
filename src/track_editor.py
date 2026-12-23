@@ -464,7 +464,23 @@ class TrackEditor:
         total = pattern._num_bars * pattern._num_steps
         n = pattern._num_tracks
         arrival = [t for t in _range(target_track, target_track + cb.num_tracks) if t < n]
-        pasted = 0
+
+        # événements à poser d'abord : rien à poser, rien n'est retiré
+        # (Phase 9 étape 29c2, correctif : Ctrl+V vidait la plage d'arrivée
+        # sans rien coller, et sans Undo)
+        todo = []
+        for e in cb.events:
+            t, time = target_track + e["rel_track"], target_offset + e["rel_offset"]
+            if t >= n or not 0 <= time < total:
+                continue
+            ev = self._tape_from_entry(e, time)
+            if ev.etype == ETYPE_GRID:
+                pad = ev.payload.get("pad")
+                if pad is None or pad >= pattern._num_pads:
+                    continue
+            todo.append((t, ev))
+        if not todo:
+            return 0
         with pattern._lock:
             if not merge:
                 lo, hi = target_offset, target_offset + cb.length
@@ -472,27 +488,19 @@ class TrackEditor:
                     if t < len(pattern._tape):
                         pattern._tape[t] = [ev for ev in pattern._tape[t]
                                             if _is_header_event(ev) or not lo <= ev.time < hi]
-            for e in cb.events:
-                t, time = target_track + e["rel_track"], target_offset + e["rel_offset"]
-                if t >= n or not 0 <= time < total:
-                    continue
-                ev = self._tape_from_entry(e, time)
+            for t, ev in todo:
                 pattern._ensure_track_count(t + 1)
                 track_list = pattern._tape[t]
                 if ev.etype == ETYPE_GRID:
-                    pad = ev.payload.get("pad")
-                    if pad is None or pad >= pattern._num_pads:
-                        continue
-                    same = [x for x in track_list if x.etype == ETYPE_GRID and x.time == time
-                            and x.payload.get("pad") == pad]
+                    same = [x for x in track_list if x.etype == ETYPE_GRID and x.time == ev.time
+                            and x.payload.get("pad") == ev.payload.get("pad")]
                     if same:
                         ev.payload["vel"] = max([ev.payload.get("vel", 0)]
                                                 + [x.payload.get("vel", 0) for x in same])
                         gone = {id(x) for x in same}
                         track_list[:] = [x for x in track_list if id(x) not in gone]
                 track_list.append(ev)
-                pasted += 1
-        return pasted
+        return len(todo)
 
     def has_event_clipboard(self):
         return self._event_clipboard is not None
