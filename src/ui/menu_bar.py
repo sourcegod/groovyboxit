@@ -91,13 +91,13 @@ MENUS = [
         # Phase 9 étape 3b1 (§ 3a E1) : Suppr par méthode (focus de la liste
         # des pistes dans la principale ; l'éditeur MIDI rejoue la touche)
         Item("Co&uper avec silence", "Ctrl+X", windows=PM),
-        Item("Couper sa&ns silence", "Ctrl+D", windows=P),        # 28d1 (§ 28a1 X10)
+        Item("Couper sa&ns silence", "Ctrl+D", windows=PM),       # 28d1 ; éditeur 29c1 (Y10)
         Item("&Copier", "Ctrl+C", windows=PM),
         Item("Co&ller", "Ctrl+V", windows=PM),
-        Item("Coller par &fusion", "Shift+V", windows=P),
+        Item("Coller par &fusion", "Shift+V", windows=PM),
         Item("Éditer l'événe&ment…", "Entrée", windows=(MIDI,)),      # 3f1 (§ 3a E9)
         Item("&Supprimer la sélection", "Suppr", call="_menu_delete", windows=PM),
-        Item("&Effacer sans presse-papier", "Ctrl+Suppr", windows=P),
+        Item("&Effacer sans presse-papier", "Ctrl+Suppr", windows=PM),
         SEP,
         Item("Sélect&ionner tout", "Ctrl+A", windows=PM),
         Item("Tout &désélectionner", "Ctrl+Shift+A", windows=PM),

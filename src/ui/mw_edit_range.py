@@ -20,7 +20,9 @@
 import os
 
 from audio import audio_takes
-from pattern import ETYPE_AUDIO
+from pattern import ETYPE_AUDIO, _is_header_event
+from track_editor import EVENT_TYPES
+from time_remove import plan_remove, apply_remove
 from .mw_effects import tracks_text
 
 COPY, CUT, CLOSE, ERASE, PASTE, MERGE = (
@@ -44,9 +46,9 @@ class EditRangeMixin:
     # Refus (X8)
     # ------------------------------------------------------------------
 
-    def _edit_busy_refused(self, action):
+    def _edit_busy_refused(self, action, say=None):
         """Lecture ou enregistrement en cours (décompte compris) : bip et
-        annonce, rien n'est arrêté."""
+        annonce, rien n'est arrêté. say : ligne d'état (éditeur MIDI)."""
         p = self._player
         if p.recording or p._count_in > 0 or getattr(self, "_audio_rec", None) is not None:
             why = "pendant l'enregistrement"
@@ -55,7 +57,7 @@ class EditRangeMixin:
         else:
             return False
         self._alert_beep()
-        self._show_status(f"{action} : impossible {why}")
+        (say or self._show_status)(f"{action} : impossible {why}")
         return True
 
     def _edit_master_refused(self):
@@ -202,10 +204,11 @@ class EditRangeMixin:
         return self._edit_refused(action, self._edit_paste_tracks()) or \
             self._edit_kind_refused(action)
 
-    def _edit_kind_refused(self, action):
+    def _edit_kind_refused(self, action, say=None, cur=None):
         """Clip audio vers une piste MIDI, ou événement MIDI vers une piste
         audio (essai de 28d1) : bip, annonce, rien n'est collé."""
-        te, cur = self._track_editor, self._player._cur_track
+        te = self._track_editor
+        cur = self._player._cur_track if cur is None else cur
         kinds = getattr(self._router, "_track_kinds", [])
         audio = lambda t: 0 <= t < len(kinds) and kinds[t] == "audio"   # noqa: E731
         to_midi, to_audio = set(), set()
@@ -232,7 +235,7 @@ class EditRangeMixin:
         if to_audio:
             parts.append(f"événements MIDI sur {_on(sorted(to_audio))} audio")
         self._alert_beep()
-        self._show_status(f"{action} impossible : " + " ; ".join(parts))
+        (say or self._show_status)(f"{action} impossible : " + " ; ".join(parts))
         return True
 
     def _edit_clip_payload(self):
@@ -265,29 +268,24 @@ class EditRangeMixin:
             return out
         return fix
 
-    def _edit_paste(self, merge=False):
-        """Ctrl+V / Shift+V : presse-papier des notes (éditeur MIDI), sinon
-        celui des pistes, à la mesure de la position courante."""
+    def _edit_paste(self, merge=False, offset=None, say=None):
+        """Ctrl+V / Shift+V : presse-papier des événements (éditeur MIDI) à
+        la position, sinon celui des pistes, à la mesure de la position
+        courante. offset, say : appel de l'éditeur MIDI (29c1), refus déjà
+        faits, position de sa ligne, sa ligne d'état."""
         action = MERGE if merge else PASTE
-        if self._edit_paste_refused(action):
+        if say is None and self._edit_paste_refused(action):
             return False
+        say = say or self._show_status
         te, p = self._track_editor, self._player
         cur, pat = p._cur_track, p._pattern
-        cur_offset = int(p._current_offset())
+        cur_offset = int(p._current_offset()) if offset is None else int(offset)
         dest_bar = cur_offset // pat._num_steps
-        if not merge and te.has_event_clipboard():
-            self._add_undo(f"Coller notes Tr{cur + 1} @{cur_offset}")
-            n = te.paste_events(pat, cur, cur_offset)
-            if not n:
-                self._pop_last_undo()
-                self._show_status("Coller: hors limites du pattern")
-                return False
-            self._edit_refresh()
-            self._show_status(f"{n} note(s) collée(s) — Piste {cur + 1}, Mesure {dest_bar + 1}")
-            return True
+        if te.has_event_clipboard():                 # copie de l'éditeur MIDI (29c1, Y7)
+            return self._edit_paste_events(action, cur, cur_offset, merge, say)
         if not te.has_clipboard():
             self._alert_beep()                       # essai de 28d1
-            self._show_status("Presse-papier vide")
+            say("Presse-papier vide")
             return False
         if self._edit_needs_project_name():
             return False
@@ -296,7 +294,7 @@ class EditRangeMixin:
             clip_payload = self._edit_clip_payload()
         except Exception as e:                       # fichier illisible, disque plein…
             self._alert_beep()
-            self._show_status(f"{action} : copie du clip impossible ({e})")
+            say(f"{action} : copie du clip impossible ({e})")
             return False
         title = (f"Mélanger coller piste {cur + 1}, mesure {dest_bar + 1}" if merge
                  else f"Coller piste {cur + 1}, mesure {dest_bar + 1}")
@@ -308,7 +306,7 @@ class EditRangeMixin:
         if self._edit_pasted_files:
             n = len(self._edit_pasted_files)
             msg += f" ; {_plural(n, 'fichier')} audio copié{'s' if n > 1 else ''} dans le projet"
-        self._show_status(msg)
+        say(msg)
         return True
 
     def _edit_needs_project_name(self):
@@ -336,3 +334,174 @@ class EditRangeMixin:
         self._alert_beep()
         self._show_status("Supprimer la sélection : dans la liste des pistes ; "
                           "pour effacer le contenu, Ctrl+Suppr")
+
+    # ------------------------------------------------------------------
+    # Éditeur MIDI (Phase 9 étape 29c1, docs/DESIGN.md § 29a1 Y1-Y9)
+    # ------------------------------------------------------------------
+
+    def _edit_paste_events(self, action, cur, offset, merge, say):
+        """Colle le presse-papier des événements au pas offset (Y7) : Ctrl+V
+        remplace la plage d'arrivée, Shift+V fusionne ; un point d'Undo."""
+        te, pat = self._track_editor, self._player._pattern
+        cb = te._event_clipboard
+        where = f"{tracks_text([cur])} à {self._lim_bbt(int(offset))}"
+        title = MERGE if merge else PASTE
+        self._add_undo(f"{title} {_plural(len(cb.events), 'événement')}, {where}")
+        n = te.paste_events(pat, cur, int(offset), merge=merge)
+        if not n:
+            self._pop_last_undo()
+            self._alert_beep()
+            say(f"{action} : hors du pattern")
+            return False
+        self._edit_refresh()
+        say(f"{'Mélangé' if merge else 'Collé'} : {_plural(n, 'événement')}, {where}")
+        return True
+
+    def _edit_editor_tracks(self, ed):
+        """Pistes de l'éditeur (Y1) : mode Notes, la courante ; mode Tous,
+        les sélectionnées, sinon la courante."""
+        cur = self._player._cur_track
+        if ed._view_mode == ed.MODE_NOTES:
+            return [cur]
+        return list(self._track_editor.get_effective_tracks(cur))
+
+    def _edit_audio_refused(self, action, tracks, say):
+        """Piste audio parmi les pistes visées (Y8 : l'éditeur ne montre pas
+        les clips)."""
+        kinds = getattr(self._router, "_track_kinds", [])
+        audio = [t for t in tracks if 0 <= t < len(kinds) and kinds[t] == "audio"]
+        if not audio:
+            return False
+        self._alert_beep()
+        say(f"{action} : {tracks_text(audio)} audio")
+        return True
+
+    @staticmethod
+    def _edit_selected(ed):
+        """Lignes sélectionnées de l'éditeur, sans les lignes Tempo ; None
+        sans sélection."""
+        if not ed._selected_indices:
+            return None
+        return [ed._events[i] for i in sorted(ed._selected_indices)
+                if i < len(ed._events) and ed._events[i].get("type") in EVENT_TYPES]
+
+    def _edit_editor(self, ed, action):
+        """Ctrl+C, Ctrl+X, Ctrl+D, Ctrl+Suppr de l'éditeur MIDI (Y1-Y5, Y8,
+        Y9) : la sélection, sinon la plage des limiteurs sur les pistes de
+        l'éditeur ; annonces sur sa ligne d'état."""
+        say, p = ed._set_status, self._player
+        tracks = self._edit_editor_tracks(ed)
+        if action != COPY and (self._edit_busy_refused(action, say)
+                               or self._frozen_refused(tracks, action, status=say)):
+            return None
+        if self._edit_audio_refused(action, tracks, say):
+            return None
+        sel = self._edit_selected(ed)
+        if sel is not None:
+            if not sel:
+                self._alert_beep()
+                say(f"{action} : les lignes Tempo ne se copient pas")
+                return None
+            return self._edit_editor_selection(ed, action, sel, say)
+        plan = self._track_editor.plan(p._pattern, p._cur_track, close=(action == CLOSE),
+                                       start_bpm=p.bpm, tracks=tracks)
+        if plan is None or plan.refused is not None:
+            self._alert_beep()
+            say(f"{action} : " + ("limiteur gauche après le limiteur droit" if plan is None
+                                  else plan.refused))
+            return None
+        return self._edit_editor_plan(ed, action, plan, say)
+
+    def _edit_editor_plan(self, ed, action, plan, say, what=None):
+        """Plage (Y2-Y4) : comme la fenêtre principale, presse-papier des
+        événements (ancre au début de la plage)."""
+        te, pat = self._track_editor, self._player._pattern
+        where = f"{tracks_text(plan.asked)} {self._edit_range_text(plan.left, plan.end)}"
+        if what:
+            where = f"{what}, {where}"
+        if plan.is_empty() and not plan.moved:
+            self._alert_beep()
+            say(f"{action} : rien sur {_on(plan.asked)} "
+                f"{self._edit_range_text(plan.left, plan.end)}")
+            return None
+        if action == COPY:
+            te.copy_plan_events(plan)
+            say(f"Copié : {where}")
+            return plan
+        self._add_undo(f"{action} {where}")
+        if action != ERASE:
+            te.copy_plan_events(plan)
+        apply_remove(pat, plan)
+        self._edit_refresh()
+        say(self._edit_report(action, plan, where))
+        return plan
+
+    def _edit_editor_selection(self, ed, action, sel, say):
+        """Lignes sélectionnées (Y2-Y5) : Ctrl+C et Ctrl+X sur ces
+        événements seuls ; Ctrl+D sur la plage qu'elles couvrent, refusé si
+        un événement non sélectionné y commence (Y3)."""
+        te, p = self._track_editor, self._player
+        pat = p._pattern
+        sel_tracks = sorted({e["track"] for e in sel})
+        what = f"{_plural(len(sel), 'événement')}, {tracks_text(sel_tracks)}"
+        if action == CLOSE:
+            left = int(min(e["offset"] for e in sel))
+            end = int(max(e["offset"] for e in sel)) + 1
+            tracks = self._edit_editor_tracks(ed)
+            chosen = {id(te._tape_of(pat, e)) for e in sel}
+            others = [ev for t in tracks if t < len(pat._tape) for ev in pat._tape[t]
+                      if left <= ev.time < end and id(ev) not in chosen
+                      and ev.etype != ETYPE_AUDIO and not _is_header_event(ev)]
+            if others:
+                self._alert_beep()
+                say(f"{action} : {_plural(len(others), 'événement')} non "
+                    f"sélectionné{'s' if len(others) > 1 else ''} dans la plage")
+                return None
+            plan = plan_remove(pat, left, end, tracks, close=True, start_bpm=p.bpm)
+            return self._edit_editor_plan(ed, action, plan, say,
+                                          what=_plural(len(sel), "événement"))
+        if action == COPY:
+            te.copy_events(sel, pattern=pat, tracks=sel_tracks)
+            say(f"Copié : {what}")
+            return sel
+        self._add_undo(f"{action} {what}")
+        if action != ERASE:
+            te.copy_events(sel, pattern=pat, tracks=sel_tracks)
+        deleted = ed._midi_editor.delete_events(pat, sel)
+        if not deleted:
+            self._pop_last_undo()
+            self._alert_beep()
+            say(f"{action} : rien de supprimé")
+            return None
+        self._edit_refresh()
+        say(f"{DONE[action]} : {what}")
+        return sel
+
+    def _edit_editor_paste(self, ed, merge=False):
+        """Ctrl+V / Shift+V de l'éditeur MIDI (Y7, Y8) : au pas de la ligne
+        du curseur (liste vide : début de la plage visible) ; presse-papier
+        des pistes : règles de la fenêtre principale, à la mesure de cette
+        ligne."""
+        say, te, p = ed._set_status, self._track_editor, self._player
+        action = MERGE if merge else PASTE
+        cur, pat = p._cur_track, p._pattern
+        if ed._events:
+            offset = int(ed._events[min(ed._midi_editor._cur_idx, len(ed._events) - 1)]["offset"])
+        else:
+            offset = te._lim_left or 0
+        if te.has_event_clipboard():
+            n = te._event_clipboard.num_tracks
+            arrival = list(range(cur, min(pat._num_tracks, cur + n)))
+        elif te.has_clipboard():
+            arrival = list(range(cur, min(pat._num_tracks, cur + te._clipboard.num_tracks)))
+        else:
+            self._alert_beep()
+            say("Presse-papier vide")
+            return False
+        if (self._edit_busy_refused(action, say)
+                or self._frozen_refused(arrival, action, status=say)
+                or self._edit_kind_refused(action, say=say, cur=cur)):
+            return False
+        if te.has_event_clipboard():
+            return self._edit_paste_events(action, cur, offset, merge, say)
+        return self._edit_paste(merge, offset=offset, say=say)

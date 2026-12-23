@@ -149,7 +149,6 @@ class QuantizeMixin:
             self._parent._player._event_filter_state = criteria
 
         self._refresh_labels()
-        self._sync_lims_from_selection()
         self._set_status(f"Filtre: {len(self._selected_indices)} événement(s) sélectionné(s)")
 
     def _quantize_from_grid(self):

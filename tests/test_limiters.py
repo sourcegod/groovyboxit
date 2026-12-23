@@ -345,11 +345,14 @@ def test_editor_limiter_keys_are_undoable(win, editor):
 
 @pytest.mark.gui
 def test_editor_selection_does_not_add_entries(win, editor):
-    """Les limiteurs suivis par la sélection de l'éditeur n'ont pas
-    d'entrée propre (U3)."""
+    """La sélection de l'éditeur ne touche pas aux limiteurs et n'a pas
+    d'entrée d'Undo (U3 ; Phase 9 étape 29c1, essai : elle ne les pose
+    plus)."""
+    before = _lims(win)
     editor._selected_indices = set()
-    editor._sync_lims_from_selection()
-    assert _titles(win) == []
+    editor._toggle_note_selection(0)
+    editor._clear_selection()
+    assert _titles(win) == [] and _lims(win) == before
 
 
 # --- Projet -----------------------------------------------------------

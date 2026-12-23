@@ -83,27 +83,19 @@ class DeleteClipboardMixin:
                 self._parent._pop_last_undo()
             return
 
-        # Supprimer le groupe (accord) courant — notes seulement, les CC/PGM/
-        # bends au même offset sont conservés
-        group = self._midi_editor.group_indices(self._events, cur)
-        targets = [self._events[i] for i in group if self._events[i].get("type") == "note"]
-        if not targets:
+        # Note sous le curseur : cette note seule (Phase 9 étape 29c1, essai
+        # de l'utilisateur ; avant : l'accord entier du curseur)
+        if cur_ev.get("type") != "note":
             self._set_status("Suppression non disponible pour ce type")
             return
-        n = len(targets)
-        ev0 = targets[0]
         self._add_undo(
-            f"Suppr {'accord' if n > 1 else 'note'} "
-            f"Tr{ev0['track']+1} B{ev0['bar']+1}:S{ev0['step']+1}"
+            f"Suppr note Tr{cur_ev['track']+1} B{cur_ev['bar']+1}:S{cur_ev['step']+1}"
         )
-        deleted = self._midi_editor.delete_events(pat, targets)
-        if deleted:
+        if self._midi_editor.delete_events(pat, [cur_ev]):
             self._parent._player._compute_offsets()
-            self._midi_editor._cur_idx = max(0, cur - deleted)
+            self._midi_editor._cur_idx = max(0, min(cur, len(self._events) - 2))
             self._refresh()
-            self._set_status(
-                f"{'Accord' if n > 1 else 'Note'} supprimé(e) ({deleted} note(s))"
-            )
+            self._set_status("Note supprimée")
         else:
             self._parent._pop_last_undo()
 
@@ -151,78 +143,22 @@ class DeleteClipboardMixin:
     # Presse-papier événements
     # ------------------------------------------------------------------
 
-    def _source_events(self):
-        """Retourne les notes source pour copier/couper/supprimer.
-
-        Priorité :
-        1. Sélection manuelle (_selected_indices non vide)
-        2. Limiteurs actifs → tous les événements dans [lim_left, lim_right]
-        3. Groupe courant (accord à la position du curseur)
-        """
-        if self._selected_indices:
-            return [self._events[i] for i in sorted(self._selected_indices)
-                    if self._events[i].get("type") == "note"]
-        te    = self._parent._track_editor
-        lim_l = te._lim_left
-        lim_r = te._lim_right
-        if lim_l is not None or lim_r is not None:
-            lo    = lim_l if lim_l is not None else 0
-            hi    = lim_r if lim_r is not None else float("inf")
-            notes = [e for e in self._events
-                     if e.get("type") == "note" and lo <= e["offset"] <= hi]
-            if notes:
-                return notes
-        if not self._events:
-            return []
-        cur   = self._midi_editor._cur_idx
-        group = self._midi_editor.group_indices(self._events, cur)
-        return [self._events[i] for i in group
-                if self._events[i].get("type") == "note"]
+    # Copier, Couper avec / sans silence, Effacer sans presse-papier, Coller
+    # (Phase 9 étape 29c1, docs/DESIGN.md § 29a1 Y1-Y9) : la sélection, sinon
+    # la plage des limiteurs sur les pistes de l'éditeur ; logique commune
+    # dans la fenêtre principale (ui/mw_edit_range.py), annonces ici
 
     def _copy_events(self):
-        src = self._source_events()
-        n   = self._parent._track_editor.copy_events(src)
-        self._set_status(f"{n} note(s) copiée(s)" if n else "Rien à copier")
+        return self._parent._edit_editor(self, "Copier")
 
     def _cut_events(self):
-        src = self._source_events()
-        if not src:
-            self._set_status("Rien à couper")
-            return
-        self._parent._track_editor.copy_events(src)
-        pat  = self._parent._player._pattern
-        n    = len(src)
-        self._add_undo(f"Couper {n} note(s)")
-        deleted = sum(
-            1 for ev in src
-            if self._midi_editor.delete_event(pat, ev)
-        )
-        if deleted:
-            self._parent._player._compute_offsets()
-            self._clear_selection()
-            cur = self._midi_editor._cur_idx
-            self._midi_editor._cur_idx = max(0, cur - deleted)
-            self._refresh()
-            self._set_status(f"{deleted} note(s) coupée(s)")
-        else:
-            self._parent._pop_last_undo()
-            self._set_status("Coupe impossible")
+        return self._parent._edit_editor(self, "Couper avec silence")
 
-    def _paste_events(self):
-        te = self._parent._track_editor
-        if not te.has_event_clipboard():
-            self._set_status("Presse-papier vide")
-            return
-        pat         = self._parent._player._pattern
-        cur_track   = self._parent._player._cur_track
-        cur_offset  = (self._events[self._midi_editor._cur_idx]["offset"]
-                       if self._events else 0)
-        self._add_undo(f"Coller notes Tr{cur_track + 1} @{cur_offset}")
-        n = te.paste_events(pat, cur_track, cur_offset)
-        if n:
-            self._parent._player._compute_offsets()
-            self._refresh()
-            self._set_status(f"{n} note(s) collée(s)")
-        else:
-            self._parent._pop_last_undo()
-            self._set_status("Coller: hors limites du pattern")
+    def _close_events(self):
+        return self._parent._edit_editor(self, "Couper sans silence")
+
+    def _erase_events(self):
+        return self._parent._edit_editor(self, "Effacer sans presse-papier")
+
+    def _paste_events(self, merge=False):
+        return self._parent._edit_editor_paste(self, merge=merge)

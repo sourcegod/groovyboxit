@@ -175,9 +175,21 @@ class KeymapMixin:
             self._cut_events()
             return
 
-        # Ctrl+V : coller
+        # Ctrl+V : coller (remplace) ; Shift+V : coller par fusion (29c1, Y7)
         if ctrl and not shift and (ukey == ord('v') or ukey == ord('V')):
             self._paste_events()
+            return
+        if not ctrl and shift and not alt and (ukey in (ord('v'), ord('V')) or key == ord('V')):
+            self._paste_events(merge=True)
+            return
+
+        # Ctrl+D : couper sans silence ; Ctrl+Suppr : effacer sans
+        # presse-papier (Phase 9 étape 29c1, § 29a1 Y3, Y4)
+        if ctrl and not shift and not alt and (ukey in (ord('d'), ord('D')) or key == ord('D')):
+            self._close_events()
+            return
+        if ctrl and not shift and not alt and key == wx.WXK_DELETE:
+            self._erase_events()
             return
 
         # Ctrl+Z : annuler

@@ -971,7 +971,7 @@ def test_apply_filter_result_apply_replaces_selection():
     win._apply_filter_result("apply", {1, 2}, criteria)
     assert win._selected_indices == {1, 2}
     assert win.refresh_calls == 1
-    assert win.sync_calls == 1
+    assert win.sync_calls == 0            # limiteurs laissés (29c1, essai)
     assert win._parent._player._event_filter_state is criteria
     assert "2 événement" in win._status_ctrl.last
 
@@ -1006,12 +1006,14 @@ def test_apply_filter_result_reset_sel_does_not_overwrite_persisted_state():
     assert win._parent._player._event_filter_state is prev_state
 
 
-def test_apply_filter_result_always_calls_refresh_and_sync():
+def test_apply_filter_result_refreshes_and_leaves_the_limiters():
+    """Le filtre sélectionne sans toucher aux limiteurs (Phase 9 étape 29c1,
+    essai de l'utilisateur : avant, chaque sélection les déplaçait)."""
     win = _FakeFilterWindow()
     for action in ("apply", "add", "remove", "reset_sel"):
         win._apply_filter_result(action, set(), None)
     assert win.refresh_calls == 4
-    assert win.sync_calls == 4
+    assert win.sync_calls == 0
 
 
 # ---------------------------------------------------------------------------
@@ -1197,16 +1199,22 @@ def test_delete_cursor_on_pgm_removes_only_the_pgm():
     assert win.statuses[-1] == "Program Change supprimé"
 
 
-def test_delete_cursor_on_note_removes_chord_keeps_bend_same_step():
-    """Curseur sur une note : l'accord entier (72 et 48) est supprimé, dans
-    l'ordre event_idx (bug A), et le bend du même pas est conservé."""
+def test_delete_cursor_on_note_removes_that_note_only():
+    """Curseur sur une note, sans sélection : cette note seule (Phase 9 étape
+    29c1, essai de l'utilisateur ; avant : l'accord entier) ; l'autre note
+    et le bend du même pas restent."""
     p   = _del_pattern()
     win = _FakeDeleteWindow(p)
-    win._midi_editor._cur_idx = _idx_of(win, "note")
+    i = _idx_of(win, "note")
+    gone = win._events[i]["pad"]
+    win._midi_editor._cur_idx = i
     win._delete_event()
     remaining = tape_at(p, 0, 0, 2)
-    assert [(e.etype, e.payload.get("value")) for e in remaining] == [(ETYPE_BEND, 500)]
-    assert win.statuses[-1] == "Accord supprimé(e) (2 note(s))"
+    notes = [e.payload.get("note") for e in remaining if e.etype == ETYPE_PATCH]
+    assert len(notes) == 1 and gone not in notes
+    assert [(e.etype, e.payload.get("value")) for e in remaining
+            if e.etype == ETYPE_BEND] == [(ETYPE_BEND, 500)]
+    assert win.statuses[-1] == "Note supprimée"
 
 
 def test_delete_chord_recorded_high_then_low_fully_removed():
@@ -1216,9 +1224,10 @@ def test_delete_chord_recorded_high_then_low_fully_removed():
     add_tape_at(p, 0, 0, 0, _del_patch(60))
     win = _FakeDeleteWindow(p)
     win._midi_editor._cur_idx = _idx_of(win, "note")   # 0 = tempo de départ (19f1)
+    gone = win._events[win._midi_editor._cur_idx]["pad"]
     win._delete_event()
-    assert p._tape[0] == []
-    assert win.statuses[-1] == "Accord supprimé(e) (2 note(s))"
+    assert [e.payload["note"] for e in p._tape[0]] == [67 if gone == 60 else 60]
+    assert win.statuses[-1] == "Note supprimée"
 
 
 def test_delete_mixed_selection_removes_all_types():

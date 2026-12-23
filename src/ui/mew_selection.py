@@ -5,19 +5,6 @@ from tempo_map import format_bpm
 class SelectionMixin:
     """MidiEditorWindow — sélection multiple d'événements."""
 
-    def _sync_lims_from_selection(self):
-        """Synchronise lim_left/right sur l'étendue des événements sélectionnés.
-        Réinitialise les limiteurs si la sélection est vide."""
-        te = self._parent._track_editor
-        if not self._selected_indices:
-            te.reset_lims()
-            return
-        offsets = [self._events[i]["offset"]
-                   for i in self._selected_indices if i < len(self._events)]
-        if offsets:
-            te.set_lim_left(min(offsets))
-            te.set_lim_right(max(offsets))
-
     def _toggle_group_selection(self, idx):
         """Toggle la sélection de tous les indices du groupe à idx."""
         group = self._midi_editor.group_indices(self._events, idx)
@@ -29,7 +16,6 @@ class SelectionMixin:
                 self._selected_indices.add(i)
         for i in group:
             self._update_label(i)
-        self._sync_lims_from_selection()
 
     def _toggle_note_selection(self, idx):
         """Toggle la sélection d'une seule note."""
@@ -38,24 +24,21 @@ class SelectionMixin:
         else:
             self._selected_indices.add(idx)
         self._update_label(idx)
-        self._sync_lims_from_selection()
 
     def _select_all(self):
         self._selected_indices = set(range(len(self._events)))
         self._refresh_labels()
-        self._sync_lims_from_selection()
         self._set_status(f"{len(self._selected_indices)} événement(s) sélectionné(s)")
 
     def _deselect_all(self):
         self._selected_indices.clear()
         self._refresh_labels()
-        self._sync_lims_from_selection()   # reset_lims() implicite
         self._set_status("Sélection effacée")
 
     def _clear_selection(self):
-        """Vide la sélection et synchronise les limiteurs sans message."""
+        """Vide la sélection, sans message (les limiteurs ne suivent plus la
+        sélection : Phase 9 étape 29c1, essai)."""
         self._selected_indices.clear()
-        self._sync_lims_from_selection()
 
     def _sel_status_suffix(self):
         n = len(self._selected_indices)
@@ -127,14 +110,13 @@ class SelectionMixin:
             self._announce_later(self._announce_note, cur)
 
     def _apply_selection(self, new, cursor):
-        """Libellés des lignes changées, limiteurs, puis vrai curseur (Orca
+        """Libellés des lignes changées, puis vrai curseur (Orca
         relit la ligne, même sans bouger : recette de l'Avenant 24d4)."""
         before = set(self._selected_indices)
         self._selected_indices.clear()
         self._selected_indices.update(new)
         for i in sorted(before ^ new):
             self._update_label(i)
-        self._sync_lims_from_selection()
         self._navigate_to(cursor)
         a = getattr(self, "_sel_anchor", None)
         if a is not None:

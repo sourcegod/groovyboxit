@@ -25075,3 +25075,58 @@ sur le clavier. Les tests qui figeaient Alt+I (K3 dans `test_menu_bar.py`,
   plan qui vide le presse-papier des pistes), 1 sans effet (payload partagé :
   `TapeEvent` copie déjà le sien).
 - SPECS (arborescence, table : 169 fichiers).
+
+### Avancement 29c1 (appli : touches de l'éditeur, refus, annonces, menu, F1)
+
+- `EditRangeMixin` (fenêtre principale) : `_edit_editor(ed, action)` pour
+  Ctrl+C, Ctrl+X, Ctrl+D, Ctrl+Suppr de l'éditeur (Y1-Y5, Y8, Y9) ;
+  `_edit_editor_selection` (lignes sélectionnées : copiées / effacées par
+  `delete_events` ; Ctrl+D sur leur plage, refusé si un événement non
+  sélectionné y commence, entête de banque et clips non comptés) ;
+  `_edit_editor_plan` (plage : `time_remove`, `copy_plan_events`) ;
+  `_edit_editor_paste(ed, merge)` (Y7 : pas de la ligne du curseur, liste
+  vide : limiteur gauche ; presse-papier des pistes : `_edit_paste` avec la
+  position et la ligne d'état de l'éditeur) ; `_edit_paste_events` partagé
+  avec la fenêtre principale (Ctrl+V remplace, Shift+V fusionne ; avant,
+  Shift+V de la principale ignorait la copie de l'éditeur) ;
+  `_edit_audio_refused` ; `_edit_busy_refused` et `_edit_kind_refused` avec la
+  ligne d'état de l'éditeur.
+- Éditeur (`mew_delete_clipboard.py`, `mew_keymap.py`) : `_copy_events`,
+  `_cut_events`, `_close_events` (Ctrl+D), `_erase_events` (Ctrl+Suppr),
+  `_paste_events(merge)` (Ctrl+V, Shift+V) appellent la fenêtre principale ;
+  `_source_events` retiré (l'accord du curseur n'est plus visé, Y1).
+- Annonces : « Coupé avec silence : 2 événements, piste 1 », « Coupé sans
+  silence : piste 1 de 1:2:1 à 1:3:1 ; suite reculée de 4 ticks »,
+  « Collé : 2 événements, piste 2 à 2:2:1 », « Mélangé : … », « Couper sans
+  silence : 1 événement non sélectionné dans la plage », « … : piste 3
+  audio », « … : les lignes Tempo ne se copient pas ».
+- Menu Edition : Couper sans silence, Coller par fusion, Effacer sans
+  presse-papier aussi dans l'éditeur (Y10) ; aide F1 de l'éditeur (visée,
+  refus, chaque commande ; Suppr précisé) ; SPECS (paragraphe de l'éditeur
+  sous la table des raccourcis d'édition).
+- Tests ajustés : `test_menu_bar.py` (éléments grisés de l'éditeur : 93),
+  `test_edit_range_window.py` (annonce et titre du collage d'une copie de
+  l'éditeur), `test_midi_editor.py` (copie simulée de `_source_events`
+  retirée).
+- Vérifié sur le vrai éditeur par un test temporaire (sélection, plage,
+  Ctrl+D et son refus, Ctrl+V remplace, Shift+V, Ctrl+Suppr, rien à copier,
+  lecture, Undo).
+- **Décisions de l'essai** (points 1, 3, 6 de l'utilisateur) :
+  - Suppr sans sélection : la ligne du curseur seule (avant : l'accord
+    entier pour une note) ;
+  - la sélection (Shift+Espace, Shift+flèches, Ctrl+A, filtre) ne pose plus
+    les limiteurs (`_sync_lims_from_selection` retiré) : des lignes séparées
+    se coupent ou se suppriment sans limiteurs (Ctrl+X, Ctrl+Suppr, Suppr) ;
+    Ctrl+D sur des lignes séparées reste refusé ;
+  - la liste de l'éditeur montre tout le pattern, quels que soient les
+    limiteurs (point 6 : après Ctrl+X sur une plage, la liste, bornée aux
+    limiteurs, se vidait et la suite semblait supprimée — elle était
+    intacte) ; « montrer une plage particulière » devient le rôle des
+    filtres (suite à décider : aujourd'hui le filtre sélectionne, il ne
+    masque rien).
+  - Tests ajustés : `test_midi_editor_window.py` (filtre sans limiteurs,
+    Suppr d'une note seule), `test_insert_event.py` (événement hors des
+    limiteurs dans la liste), `test_midi_editor.py` (copie simulée de la
+    synchronisation retirée), `test_limiters.py` et `test_midi_editor_lists.py`
+    (la sélection laisse les limiteurs, liste du mode Tous entière) ; message « hors de la liste (pistes
+    sélectionnées) » ; aide F1 (modes, Suppr), SPECS.

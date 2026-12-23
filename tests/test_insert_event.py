@@ -582,7 +582,10 @@ def test_cc_in_notes_mode_said_visible_in_all_events(ed, monkeypatch):
     assert _cur(ed) == cur
 
 
-def test_event_outside_the_limiters_said(ed, win, monkeypatch):
+def test_event_outside_the_limiters_in_the_list(ed, win, monkeypatch):
+    """La liste montre tout le pattern, quels que soient les limiteurs
+    (Phase 9 étape 29c1, essai) : un événement inséré hors des limiteurs y
+    est, le curseur va dessus."""
     _all_mode(ed)
     win._track_editor._lim_left, win._track_editor._lim_right = 0, 3
     ed._refresh()
@@ -591,7 +594,8 @@ def test_event_outside_the_limiters_said(ed, win, monkeypatch):
         _type(d, BEND)
         d._pos_txt.SetValue("2:1:1")
     _editor_insert(ed, monkeypatch, act)
-    assert ed.statuses[-1].endswith(" — hors de la liste (limiteurs ou pistes sélectionnées)")
+    assert "hors de la liste" not in ed.statuses[-1]
+    assert ed._events[ed._midi_editor._cur_idx]["type"] == "bend"
 
 
 def test_editor_proposes_the_virtual_keyboard_note(ed, win, monkeypatch):

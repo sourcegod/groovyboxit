@@ -833,8 +833,9 @@ Alt+Shift+T      Dialogue Tempo, comme la fenêtre principale
   -- Modes d'affichage --
   Ctrl+1         Afficher les notes de la piste courante seulement (mode sauvegardé)
   Ctrl+2         Afficher tous les événements MIDI du pattern (mode sauvegardé)
-                 Ctrl+1 / Ctrl+2 effacent la sélection et les limiteurs
-                 qu'elle avait posés (sans sélection, les limiteurs restent)
+                 Ctrl+1 / Ctrl+2 effacent la sélection ; les limiteurs restent.
+                 La liste montre tout le pattern, quels que soient les
+                 limiteurs ; la sélection ne les déplace pas
 
   -- Navigation dans la liste --
   ←/→            Aller et jouer la note ou groupe temporel précédent / suivant
@@ -881,11 +882,28 @@ Alt+Shift+T      Dialogue Tempo, comme la fenêtre principale
                  Program Change à 1.1.1 d'une piste Banque lui donne son canal ;
                  une ligne Tempo : position, BPM et portée (le plus récent, tous à
                  cette valeur, tous proportionnellement)
-  Suppr / Ret.   Supprimer l'événement sélectionné (une ligne Tempo : ce changement ;
-                 le tempo de départ ne se supprime pas)
-  Ctrl+C         Copier les événements sélectionnés
-  Ctrl+X         Couper les événements sélectionnés
-  Ctrl+V         Coller le presse-papier
+  Suppr / Ret.   Supprimer les lignes sélectionnées (Shift+Espace, même séparées),
+                 sinon la ligne du curseur seule (une ligne Tempo : ce
+                 changement ; le tempo de départ ne se supprime pas)
+                 Copier, couper, coller : les lignes sélectionnées (notes,
+                 CC, Program Change, Pitch Bend ; pas les lignes Tempo) ;
+                 sans sélection, la plage des limiteurs (le droit exclu ;
+                 sans limiteurs, tout le pattern) des pistes de l'éditeur
+                 (mode Notes : la courante ; mode Tous : les sélectionnées).
+                 Refusés pendant la lecture et l'enregistrement (rien n'est
+                 arrêté), sur une piste gelée (sauf Ctrl+C) ou audio ; chaque
+                 commande annonce ce qu'elle a fait ; Ctrl+Z la rend
+  Ctrl+C         Copier
+  Ctrl+X         Couper avec silence : copie, puis efface ; rien ne bouge
+  Ctrl+D         Couper sans silence : comme Ctrl+X, puis la suite des pistes
+                 recule de la longueur de la plage ; avec une sélection, la
+                 plage va du premier au dernier pas sélectionné, refusé si un
+                 événement non sélectionné y commence
+  Ctrl+Suppr     Effacer sans presse-papier : comme Ctrl+X, sans copier
+  Ctrl+V         Coller au pas de la ligne du curseur : remplace ce qui
+                 commence dans la plage d'arrivée (la longueur copiée) ; une
+                 copie de la fenêtre principale, à la mesure de la ligne
+  Shift+V        Coller par fusion : rien n'est retiré
   Ctrl+Z         Annuler (Undo)
   Shift+Z        Refaire (Redo)
   Ctrl+Shift+Z   Afficher l'historique des annulations

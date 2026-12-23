@@ -2454,6 +2454,17 @@ Plage : entre les limiteurs, le droit exclu ; sans limiteurs, tout le pattern ; 
 début ou à la fin (Phase 9 étape 28, `src/time_remove.py`, `src/ui/mw_edit_range.py`). Refusées
 pendant la lecture et l'enregistrement, sur une piste gelée (sauf Ctrl+C) et sur la ligne Master.
 
+Dans l'éditeur MIDI (Phase 9 étape 29c1) : les mêmes touches, et Shift+V. Elles visent les lignes
+sélectionnées (notes, CC, Program Change, Pitch Bend ; pas les lignes Tempo), sinon la plage des
+limiteurs des pistes de l'éditeur (mode Notes : la courante ; mode Tous : les sélectionnées). Ctrl+D
+avec une sélection : la plage du premier au dernier pas sélectionné, refusé si un événement non
+sélectionné y commence. Presse-papier des événements (`_EventClipboard` : copie de chaque événement,
+plage, pistes) ; Ctrl+V colle au pas de la ligne du curseur et remplace la plage d'arrivée, Shift+V
+fusionne ; un seul des deux presse-papiers à la fois, Ctrl+V colle la dernière copie dans les deux
+fenêtres. Refusées aussi sur une piste audio (l'éditeur ne montre pas les clips). La liste de
+l'éditeur montre tout le pattern, quels que soient les limiteurs, et la sélection ne les déplace pas ;
+Suppr sans sélection supprime la seule ligne du curseur (essai de 29c1).
+
 Le presse-papier est **cross-pattern** et dure toute la session : on peut copier d'un pattern
 et coller dans un autre, ou dans un autre projet ouvert ensuite. Il n'est pas enregistré dans
 le projet (`.gvp`), seulement dans l'historique d'Undo (Ctrl+Z le rend). Il retient les pistes

@@ -153,15 +153,16 @@ class DisplayMixin:
         pat   = self._parent._player._pattern
         track = self._parent._player._cur_track
         te    = self._parent._track_editor
-        lim_l = te._lim_left
-        lim_r = te._lim_right
 
+        # tout le pattern, quels que soient les limiteurs (Phase 9 étape
+        # 29c1, essai de l'utilisateur : après une coupe sur la plage, la
+        # liste se vidait ; montrer une plage sera le rôle des filtres)
         me = self._midi_editor
         if self._view_mode == self.MODE_NOTES:
-            self._events = me.get_note_events(pat, track, lim_l, lim_r)
+            self._events = me.get_note_events(pat, track)
         else:
             sel          = te.get_effective_tracks(track)
-            self._events = me.get_all_events(pat, sel, lim_l, lim_r)
+            self._events = me.get_all_events(pat, sel)
 
         self._selected_indices.clear()
         labels = [self._event_label(i, e, False) for i, e in enumerate(self._events)]

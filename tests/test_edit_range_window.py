@@ -461,8 +461,8 @@ def test_event_clipboard_pasted_first(ed, monkeypatch):
                                                 vel=90, dur=100, channel=0)])
     ed._player._cur_track = 1
     _press(ed, monkeypatch, "V")
-    assert ed.statuses[-1] == "1 note(s) collée(s) — Piste 2, Mesure 1"
-    assert _title(ed) == "Coller notes Tr2 @0"
+    assert ed.statuses[-1] == "Collé : 1 événement, piste 2 à 1:1:1"     # 29c1
+    assert _title(ed) == "Coller 1 événement, piste 2 à 1:1:1"
 
 
 # ---------------------------------------------------------------------------

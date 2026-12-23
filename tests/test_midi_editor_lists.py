@@ -470,14 +470,17 @@ def test_labels_marked_and_cursor_on_the_line(ed):
     assert ed._event_lb.GetString(0).startswith("* ") and "[" not in ed._event_lb.GetString(0)[:3]
 
 
-def test_limiters_follow_the_selection(ed, win):
-    _key(ed, "Shift+Droite")
-    _key(ed, "Shift+Droite")
+def test_selection_leaves_the_limiters(ed, win):
+    """La sélection ne pose plus les limiteurs (Phase 9 étape 29c1, essai de
+    l'utilisateur ; avant : ils suivaient son étendue)."""
     te = win._track_editor
-    assert (te._lim_left, te._lim_right) == (0, 4)
+    te._lim_left, te._lim_right = 8, 12
+    _key(ed, "Shift+Droite")
+    _key(ed, "Shift+Droite")
+    assert _sel(ed) and (te._lim_left, te._lim_right) == (8, 12)
     _key(ed, "Shift+Gauche")
     _key(ed, "Shift+Gauche")
-    assert _sel(ed) == [] and (te._lim_left, te._lim_right) == (None, None)
+    assert _sel(ed) == [] and (te._lim_left, te._lim_right) == (8, 12)
 
 
 # ----------------------------------------------------------------------
@@ -558,4 +561,5 @@ def test_mode_switch_keeps_the_user_limiters(ed, win):
     _key(ed, "Ctrl+2")
     assert (te._lim_left, te._lim_right) == (4, 8)
     assert ed.statuses[-1] == "Mode : Tous les événements MIDI"
-    assert {e["offset"] for e in ed._events if e["type"] == "note"} == {4, 8}
+    # la liste montre tout le pattern, quels que soient les limiteurs (29c1)
+    assert {e["offset"] for e in ed._events if e["type"] == "note"} == {0, 4, 8, 12}
