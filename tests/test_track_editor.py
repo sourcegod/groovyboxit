@@ -685,11 +685,15 @@ def test_copy_events_empty_returns_zero():
     assert not te.has_event_clipboard()
 
 
-def test_copy_events_non_note_ignored():
+def test_copy_events_takes_every_midi_type_but_tempo():
+    """Phase 9 étape 29b1 (§ 29a1 Y6) : CC, Program Change et Pitch Bend
+    copiés comme les notes (avant : ignorés) ; les lignes Tempo, non."""
     te = TrackEditor()
-    ev = {"type": "bend", "track": 0, "offset": 0, "value": 100}
-    assert te.copy_events([ev]) == 0
-    assert not te.has_event_clipboard()
+    ev = {"type": "bend", "etype": "BEND", "track": 0, "offset": 0, "value": 100}
+    assert te.copy_events([ev]) == 1 and te.has_event_clipboard()
+    tempo = {"type": "tempo", "track": -1, "offset": 0, "bpm": 90}
+    te2 = TrackEditor()
+    assert te2.copy_events([tempo]) == 0 and not te2.has_event_clipboard()
 
 
 def test_copy_events_single_note():

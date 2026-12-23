@@ -6,7 +6,8 @@
     Date: Mon, 15/06/2026
     Author: Coolbrother
 """
-from pattern import TapeEvent, ETYPE_GRID, ETYPE_KIT, ETYPE_PATCH, ETYPE_AUDIO, _is_header_event
+from pattern import (TapeEvent, ETYPE_GRID, ETYPE_KIT, ETYPE_PATCH, ETYPE_AUDIO, ETYPE_CC,
+                     ETYPE_PGM, ETYPE_BEND, _is_header_event)
 import time_remove
 
 
@@ -30,17 +31,33 @@ class _ClipboardData:
         self.range      = tuple(range) if range is not None else None
 
 
+# Types d'événements de l'éditeur MIDI pris par le presse-papier des
+# événements (Phase 9 étape 29b1, § 29a1 Y6) : pas les lignes Tempo
+EVENT_TYPES = ("note", "cc", "pgm", "bend")
+_ETYPE_KIND = {ETYPE_GRID: "note", ETYPE_KIT: "note", ETYPE_PATCH: "note",
+               ETYPE_CC: "cc", ETYPE_PGM: "pgm", ETYPE_BEND: "bend"}
+
+
 class _EventClipboard:
     """Presse-papier d'événements MIDI individuels (multi-pistes, multi-offsets).
 
-    Chaque entrée conserve rel_track (relatif à la piste la plus basse copiée)
-    et rel_offset (relatif à l'offset minimum copié), ce qui permet de recoller
-    les événements sur n'importe quelle piste cible et à n'importe quelle position.
-    Ce clipboard est indépendant du _ClipboardData piste-niveau et survit aux
-    changements de pattern.
+    Chaque entrée conserve rel_track (relatif à la première piste copiée) et
+    rel_offset (relatif à l'ancre : début de la plage, ou premier événement
+    copié), ce qui permet de recoller les événements sur n'importe quelle
+    piste cible et à n'importe quelle position. Survit aux changements de
+    pattern. Phase 9 étape 29b1 (§ 29a1 Y6) : tous les types MIDI ; chaque
+    entrée garde une copie de l'événement (« tape » : durée propre, fraction
+    de pas, payload entier) ; length = longueur de la plage copiée en pas
+    (remplacée au collage), num_tracks = pistes couvertes.
     """
-    def __init__(self, events):
-        self.events = events   # liste de dicts avec rel_track, rel_offset + données note
+    def __init__(self, events, length=None, num_tracks=None):
+        self.events = events   # liste de dicts avec rel_track, rel_offset + données
+        if length is None:
+            length = int(max((e["rel_offset"] for e in events), default=0)) + 1
+        if num_tracks is None:
+            num_tracks = max((e["rel_track"] for e in events), default=0) + 1
+        self.length     = length
+        self.num_tracks = num_tracks
 
 
 class TrackEditor:
@@ -173,41 +190,47 @@ class TrackEditor:
         total = pattern._num_bars * pattern._num_steps
         return time_remove.range_of(self._lim_left, self._lim_right, total)
 
-    def plan(self, pattern, cur_track, close=False, clip_info=None, start_bpm=None):
+    def plan(self, pattern, cur_track, close=False, clip_info=None, start_bpm=None,
+             tracks=None):
         """Plan (time_remove.RemovePlan) de la plage des limiteurs sur les
-        pistes visées, sans rien changer ; None si la plage est refusée."""
+        pistes visées, sans rien changer ; None si la plage est refusée.
+        tracks : pistes visées (éditeur MIDI, § 29a1 Y1) ; None : la
+        sélection, sinon cur_track."""
         rng = self.range_of(pattern)
         if rng is None:
             return None
-        return time_remove.plan_remove(pattern, rng[0], rng[1],
-                                       self.get_effective_tracks(cur_track), close=close,
+        if tracks is None:
+            tracks = self.get_effective_tracks(cur_track)
+        return time_remove.plan_remove(pattern, rng[0], rng[1], list(tracks), close=close,
                                        clip_info=clip_info, start_bpm=start_bpm)
 
     def _set_clipboard(self, pattern, plan):
         num_bars, tape, rng = time_remove.clipboard_parts(pattern, plan)
         self._clipboard = _ClipboardData(len(plan.asked), num_bars, pattern._num_steps,
                                          tape, tracks=plan.asked, range=rng)
+        self._event_clipboard = None        # un presse-papier à la fois (§ 29a1 Y6)
 
-    def copy(self, pattern, cur_track, clip_info=None, start_bpm=None):
+    def copy(self, pattern, cur_track, clip_info=None, start_bpm=None, tracks=None):
         """Copie la plage des limiteurs (tout le pattern sans limiteurs) des
         pistes visées (§ 28a1 X4) : événements qui y commencent, partie des
         clips comprise dans la plage, entête de banque si elle part du
         début. Retourne False si la plage est refusée (gauche après droit)."""
-        plan = self.plan(pattern, cur_track, clip_info=clip_info, start_bpm=start_bpm)
+        plan = self.plan(pattern, cur_track, clip_info=clip_info, start_bpm=start_bpm,
+                         tracks=tracks)
         if plan is None or plan.refused is not None:
             return False
         self._set_clipboard(pattern, plan)
         return True
 
     def remove(self, pattern, cur_track, close=False, to_clipboard=True, clip_info=None,
-               start_bpm=None):
+               start_bpm=None, tracks=None):
         """Couper avec silence (close False), Couper sans silence (close
         True), Effacer sans presse-papier (to_clipboard False) sur la plage
         des limiteurs (§ 28a1 X1-X4). Le presse-papier ne change pas si rien
         n'est dans la plage. Retourne le plan appliqué, ou None si la plage
         est refusée."""
         plan = self.plan(pattern, cur_track, close=close, clip_info=clip_info,
-                         start_bpm=start_bpm)
+                         start_bpm=start_bpm, tracks=tracks)
         if plan is None or plan.refused is not None:
             return None
         self.commit(pattern, plan, to_clipboard)
@@ -323,58 +346,151 @@ class TrackEditor:
     # Presse-papier événements (niveau note, multi-pistes)
     # ------------------------------------------------------------------
 
-    def copy_events(self, events):
-        """Copie une liste d'événements dans le presse-papier d'événements.
+    @staticmethod
+    def _tape_of(pattern, e):
+        """L'événement réel (TapeEvent) d'une ligne de l'éditeur MIDI, ou None
+        (track, offset et event_idx : voir MidiEditor._events_by_time)."""
+        if pattern is None or not 0 <= e.get("track", -1) < len(pattern._tape):
+            return None
+        same = [ev for ev in pattern._tape[e["track"]] if ev.time == e["offset"]]
+        i = e.get("event_idx", 0)
+        return same[i] if 0 <= i < len(same) else None
 
-        Conserve rel_track (delta par rapport à la piste la plus basse) et
-        rel_offset (delta par rapport à l'offset le plus petit). Retourne le
-        nombre d'événements copiés.
-        """
-        notes = [e for e in events if e.get("type") == "note"]
-        if not notes:
+    @staticmethod
+    def _entry(ev, track, rel_track, rel_offset):
+        """Entrée du presse-papier des événements faite d'un TapeEvent : les
+        champs des lignes de l'éditeur (export audio, refus) + sa copie."""
+        p = ev.payload or {}
+        e = {"type": _ETYPE_KIND[ev.etype], "etype": ev.etype, "track": track,
+             "offset": ev.time, "channel": ev.channel, "dur": ev.dur,
+             "rel_track": rel_track, "rel_offset": rel_offset,
+             "tape": TapeEvent(ev.etype, dur=ev.dur, channel=ev.channel,
+                               payload=dict(p), time=ev.time)}
+        if ev.etype == ETYPE_GRID:
+            e.update(pad=p.get("pad"), vel=p.get("vel"), dur_override=ev.dur)
+        elif ev.etype in (ETYPE_KIT, ETYPE_PATCH):
+            e.update(pad=p.get("note"), vel=p.get("vel"))
+        elif ev.etype == ETYPE_CC:
+            e.update(cc_num=p.get("cc_num"), value=p.get("value"))
+        elif ev.etype == ETYPE_PGM:
+            e.update(program=p.get("program"))
+        else:
+            e.update(value=p.get("value"))
+        return e
+
+    def copy_events(self, events, pattern=None, anchor=None, length=None, tracks=None):
+        """Copie des lignes de l'éditeur MIDI dans le presse-papier
+        d'événements (§ 29a1 Y6) : notes, CC, Program Change, Pitch Bend (pas
+        les lignes Tempo).
+
+        rel_track depuis la première des pistes (tracks, sinon celles des
+        événements), rel_offset depuis anchor (début de la plage ; None : le
+        premier événement) ; length : longueur de la plage en pas (None :
+        jusqu'au dernier événement). pattern : l'événement réel est copié
+        (durée propre, fraction de pas, payload) ; sans lui, les champs de
+        la ligne. Vide le presse-papier des pistes. Retourne le nombre
+        d'événements copiés (0 : presse-papier inchangé)."""
+        kept = [e for e in events if e.get("type") in EVENT_TYPES]
+        if not kept:
             return 0
-        anchor_track  = min(e["track"]  for e in notes)
-        anchor_offset = min(e["offset"] for e in notes)
-        self._event_clipboard = _EventClipboard([
-            {**e,
-             "rel_track":  e["track"]  - anchor_track,
-             "rel_offset": e["offset"] - anchor_offset}
-            for e in notes
-        ])
-        return len(notes)
+        first_track = min(tracks) if tracks else min(e["track"] for e in kept)
+        anchor = min(e["offset"] for e in kept) if anchor is None else anchor
+        entries = []
+        for e in kept:
+            rel_t, rel_o = e["track"] - first_track, e["offset"] - anchor
+            ev = self._tape_of(pattern, e)
+            entries.append(self._entry(ev, e["track"], rel_t, rel_o) if ev is not None
+                           else {**e, "rel_track": rel_t, "rel_offset": rel_o})
+        num_tracks = (max(tracks) - first_track + 1) if tracks else None
+        self._event_clipboard = _EventClipboard(entries, length=length, num_tracks=num_tracks)
+        self._clipboard = None              # un presse-papier à la fois (§ 29a1 Y6)
+        return len(entries)
 
-    def paste_events(self, pattern, target_track, target_offset):
-        """Colle le presse-papier d'événements à partir de (target_track, target_offset).
-
-        Chaque note est replacée sur target_track + rel_track, à l'offset
-        target_offset + rel_offset. Les événements hors des limites du pattern
-        sont ignorés. Retourne le nombre d'événements collés.
-        """
-        if self._event_clipboard is None:
+    def copy_plan_events(self, plan):
+        """Presse-papier d'événements fait d'un plan de time_remove (plage de
+        l'éditeur MIDI, § 29a1 Y2, Y3) : ce qui commence dans [G, F[, ancre G,
+        longueur F − G, pistes du plan ; clips audio laissés. Retourne le
+        nombre d'événements copiés (0 : presse-papier inchangé)."""
+        first = min(plan.asked) if plan.asked else 0
+        entries = [self._entry(ev, t, t - first, ev.time - plan.left)
+                   for t in plan.asked for ev in plan.copied.get(t, [])
+                   if ev.etype in _ETYPE_KIND]
+        if not entries:
             return 0
-        ns     = pattern._num_steps
+        self._event_clipboard = _EventClipboard(
+            entries, length=plan.end - plan.left,
+            num_tracks=(max(plan.asked) - first + 1) if plan.asked else 1)
+        self._clipboard = None
+        return len(entries)
+
+    @staticmethod
+    def _tape_from_entry(e, time):
+        """TapeEvent à coller pour une entrée (copie de « tape », sinon les
+        champs d'une ligne de l'éditeur : presse-papier d'avant)."""
+        src = e.get("tape")
+        if src is not None:
+            return TapeEvent(src.etype, dur=src.dur, channel=src.channel,
+                             payload=dict(src.payload or {}), time=time)
+        etype, channel = e["etype"], e.get("channel", 0)
+        if etype == ETYPE_GRID:
+            return TapeEvent(etype, dur=e.get("dur_override", 0), channel=channel,
+                             payload={"pad": e["pad"], "vel": e["vel"]}, time=time)
+        if etype in (ETYPE_KIT, ETYPE_PATCH):
+            return TapeEvent(etype, dur=e.get("dur", 0), channel=channel,
+                             payload={"note": e["pad"], "vel": e["vel"]}, time=time)
+        if etype == ETYPE_CC:
+            payload = {"cc_num": e.get("cc_num"), "value": e.get("value")}
+        elif etype == ETYPE_PGM:
+            payload = {"program": e.get("program")}
+        else:
+            payload = {"value": e.get("value")}
+        return TapeEvent(etype, channel=channel, payload=payload, time=time)
+
+    def paste_events(self, pattern, target_track, target_offset, merge=False):
+        """Colle le presse-papier d'événements à partir de (target_track,
+        target_offset) : chaque événement sur target_track + rel_track, à
+        target_offset + rel_offset (fraction de pas gardée).
+
+        merge faux (Ctrl+V, § 29a1 Y7) : sur les pistes d'arrivée, tout ce qui
+        commence dans [target_offset, target_offset + length[ est retiré
+        (sauf l'entête de banque), puis le presse-papier est posé ; merge
+        vrai (Shift+V) : rien n'est retiré, une note de grille déjà sur la
+        même case garde la plus forte vélocité. Les événements hors du
+        pattern, ou sur un pad hors de la grille, sont ignorés. Retourne le
+        nombre d'événements collés."""
+        cb = self._event_clipboard
+        if cb is None:
+            return 0
+        total = pattern._num_bars * pattern._num_steps
+        n = pattern._num_tracks
+        arrival = [t for t in _range(target_track, target_track + cb.num_tracks) if t < n]
         pasted = 0
-        for ev in self._event_clipboard.events:
-            abs_track  = target_track  + ev["rel_track"]
-            abs_offset = target_offset + ev["rel_offset"]
-            bar, step  = divmod(abs_offset, ns)
-            if abs_track >= pattern._num_tracks:
-                continue
-            if bar >= pattern._num_bars or step >= ns:
-                continue
-            channel = ev.get("channel", 0)
-            if ev["etype"] == ETYPE_GRID:
-                pad = ev["pad"]
-                if pad < pattern._num_pads:
-                    pattern.set_cell(abs_track, pad, bar, step, ev["vel"], channel=channel)
-                    pasted += 1
-            elif ev["etype"] in (ETYPE_KIT, ETYPE_PATCH):
-                time    = pattern._bar_step_to_time(bar, step)
-                payload = {"note": ev["pad"], "vel": ev["vel"]}
-                te = TapeEvent(ev["etype"], dur=ev["dur"], channel=channel, payload=payload, time=time)
-                with pattern._lock:
-                    pattern._ensure_track_count(abs_track + 1)
-                    pattern._tape[abs_track].append(te)
+        with pattern._lock:
+            if not merge:
+                lo, hi = target_offset, target_offset + cb.length
+                for t in arrival:
+                    if t < len(pattern._tape):
+                        pattern._tape[t] = [ev for ev in pattern._tape[t]
+                                            if _is_header_event(ev) or not lo <= ev.time < hi]
+            for e in cb.events:
+                t, time = target_track + e["rel_track"], target_offset + e["rel_offset"]
+                if t >= n or not 0 <= time < total:
+                    continue
+                ev = self._tape_from_entry(e, time)
+                pattern._ensure_track_count(t + 1)
+                track_list = pattern._tape[t]
+                if ev.etype == ETYPE_GRID:
+                    pad = ev.payload.get("pad")
+                    if pad is None or pad >= pattern._num_pads:
+                        continue
+                    same = [x for x in track_list if x.etype == ETYPE_GRID and x.time == time
+                            and x.payload.get("pad") == pad]
+                    if same:
+                        ev.payload["vel"] = max([ev.payload.get("vel", 0)]
+                                                + [x.payload.get("vel", 0) for x in same])
+                        gone = {id(x) for x in same}
+                        track_list[:] = [x for x in track_list if id(x) not in gone]
+                track_list.append(ev)
                 pasted += 1
         return pasted
 

@@ -25030,3 +25030,33 @@ sur le clavier. Les tests qui figeaient Alt+I (K3 dans `test_menu_bar.py`,
 - La liste de l'éditeur est bornée aux limiteurs : après Ctrl+D, la suite
   reculée entre dans la plage visible ; le curseur doit rester sur une
   ligne valide.
+
+### Avancement 29b1 (données : presse-papier des événements)
+
+- `TrackEditor.copy_events(events, pattern=, anchor=, length=, tracks=)` :
+  notes, CC, Program Change, Pitch Bend (pas les lignes Tempo, `EVENT_TYPES`) ;
+  avec `pattern`, chaque entrée garde une copie de l'événement réel
+  (« tape » : durée propre, fraction de pas, payload entier, retrouvé par
+  piste, temps et `event_idx`) ; `rel_offset` depuis l'ancre (début de la
+  plage, sinon le premier événement), `rel_track` depuis la première piste
+  visée ; `_EventClipboard.length` (plage remplacée au collage) et
+  `num_tracks`. Sans `pattern` (ou presse-papier d'avant) : les champs de la
+  ligne, comme avant.
+- `copy_plan_events(plan)` : presse-papier d'événements fait d'un plan de
+  `time_remove` (plage de l'éditeur : ancre G, longueur F − G ; clips
+  laissés).
+- `paste_events(…, merge=False)` : Ctrl+V remplace (tout ce qui commence
+  dans la plage d'arrivée retiré sur les pistes d'arrivée, sauf l'entête
+  de banque), Shift+V fusionne (une note de grille déjà sur la même case
+  garde la plus forte vélocité) ; tous les types, fraction de pas gardée ;
+  hors du pattern ou pad hors de la grille : ignorés.
+- Un presse-papier à la fois (Y6) : `copy_events`, `copy_plan_events`
+  vident celui des pistes, `_set_clipboard` celui des événements, et la
+  restauration d'un presse-papier des pistes par l'Undo aussi
+  (`_clipboard_from_dict`).
+- `plan`, `copy`, `remove` : paramètre `tracks` (pistes de l'éditeur, Y1).
+- Changement visible dès cette étape : dans la fenêtre principale, Ctrl+V
+  d'une copie de l'éditeur MIDI remplace maintenant la plage d'arrivée (Y7) ;
+  l'éditeur colle toujours par `paste_events` (même effet) jusqu'à 29c1.
+- Test ajusté : `test_copy_events_non_note_ignored` → les CC, Program Change
+  et Pitch Bend sont copiés, les lignes Tempo non.

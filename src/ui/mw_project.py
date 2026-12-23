@@ -1632,6 +1632,7 @@ class ProjectMixin:
         if d is None:
             self._track_editor._clipboard = None
             return
+        self._track_editor._event_clipboard = None     # un presse-papier à la fois (29b1, Y6)
         tape = {}
         for rec in d["tape"]:
             etype = rec[0]
