@@ -25021,7 +25021,8 @@ sur le clavier. Les tests qui figeaient Alt+I (K3 dans `test_menu_bar.py`,
 | 29c2 | correctif trouvé par les tests : Ctrl+V sans rien à coller vidait la plage d'arrivée (essai) |
 | 29d1 / 29d2 | Ctrl+U au lieu d'Alt+I, menu Insertion par Alt+I dans l'éditeur (Y12) (essai) ; tests |
 | 29e1 / 29e2 | avenant : Affichage > Afficher seulement la plage des limiteurs, Ctrl+H (Y13) (essai) ; tests |
-| 29f1 | clôture : SPECS, changeLog, tag |
+| 29f1 / 29f2 / 29f3 | avenant Y14 : plan ; noms des notes (grille d'une piste à notes, une seule convention 60 = C4, « 36: C2 » partout), Entrée / Ctrl+Entrée / Shift+Entrée du clavier virtuel (essai) ; tests |
+| 29g1 | clôture : SPECS, changeLog, tag |
 
 ### Risques
 
@@ -25229,3 +25230,34 @@ modes, limiteurs posés après coup, Undo d'une coupe avec l'option cochée.
   la note jouée (`_grid_note_of` pour une note de grille d'une piste à
   notes, sinon le numéro) ; Tempo en tête, puis notes, puis CC / Program
   Change / Pitch Bend, comme avant ; sans note de grille, rien ne change.
+
+### Décisions pour l'avenant Y14 (essai de 29d1, 2026-12-23 ; plan en 29f1)
+
+- Une note de grille d'une piste à notes (synthé, banque, SFZ) affiche la
+  note jouée (`_grid_note_of`), pas le nom du pad (bug : seules les pistes
+  de synthé WAV le faisaient ; banque et SFZ montraient le pad).
+- Une seule convention de noms : 60 = C4 (celle de la liste, des boîtes
+  d'édition, d'Insérer un événement) ; le clavier virtuel et le filtre
+  (C0 = 0, numéros comptés à partir de 1) s'y alignent.
+- Libellé « 36: C2 » partout (numéro MIDI compté à partir de 0, puis le
+  nom) : liste de l'éditeur, clavier virtuel, filtre ; les pads de kit
+  gardent leur nom.
+- Clavier virtuel (focus sur sa liste ; décision revue par l'utilisateur
+  le 2026-12-23) : Entrée édite la note de la ligne courante, comme dans la
+  liste des événements ; Ctrl+Entrée insère sans avancer (Ctrl+U) ;
+  Shift+Entrée insère puis avance (Ctrl+I).
+- Numérotation (règle de l'utilisateur) : un avenant imprévu prend une
+  nouvelle lettre pour son plan, son implémentation, ses tests et ses
+  correctifs (29f1, 29f2, 29f3…), avant la clôture reculée d'une lettre
+  (29g1).
+
+### Avancement 29d2 (tests de 29d1)
+
+- Nouveau `tests/test_midi_editor_pitch_order.py` (15 tests) : vrai
+  éditeur, vraies touches ; Ctrl+U sans avancer, Ctrl+I avance, Alt+I
+  menu Insertion sans insérer, élément du menu ; tri des notes d'un pas
+  par la note jouée (accord de grille d'une piste à notes, 4 hauteurs
+  d'insertion, mode Tous, pistes séparées, notes brutes mêlées, note jouée
+  non monotone, ligne sans note, piste de kit par pad), Bas dans l'accord.
+- Mutations : 12 (mew_display 8, mew_keymap 2, menu_bar 2), toutes tuées
+  (H6 après un test du kit avec une note jouée qui descend).
