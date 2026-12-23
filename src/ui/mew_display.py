@@ -149,6 +149,31 @@ class DisplayMixin:
                 f"Pat:{pat._num_bars}M×{pat._num_steps}P  {n} événement(s)"
             )
 
+    def _pitch_of(self, e):
+        """Hauteur d'une note de la liste : la note MIDI jouée pour une note
+        de grille d'une piste à notes, sinon son numéro (note MIDI brute,
+        pad de kit)."""
+        if e.get("etype") == ETYPE_GRID and self._grid_plays_notes(e["track"]):
+            note = self._grid_note_of(e)
+            if note is not None:
+                return note
+        return e["pad"]
+
+    def _sort_by_pitch(self):
+        """Notes d'un même pas et d'une même piste rangées par la note
+        jouée (Phase 9 étape 29d1, essai de l'utilisateur : une note insérée
+        par Ctrl+U, note MIDI brute, passait après les notes de grille d'un
+        accord, rangées par numéro de ligne) ; le reste garde son ordre
+        (Tempo en tête, notes puis CC / Program Change / Pitch Bend)."""
+        if not any(e.get("etype") == ETYPE_GRID for e in self._events):
+            return
+        notes = self._view_mode == self.MODE_NOTES
+        self._events.sort(key=lambda e: (
+            e["offset"],
+            0 if notes else e["track"],
+            0 if e["type"] == "note" else 1,
+            self._pitch_of(e) if e["type"] == "note" else 0))
+
     def _refresh(self):
         pat   = self._parent._player._pattern
         track = self._parent._player._cur_track
@@ -163,6 +188,7 @@ class DisplayMixin:
         else:
             sel          = te.get_effective_tracks(track)
             self._events = me.get_all_events(pat, sel)
+        self._sort_by_pitch()
 
         self._selected_indices.clear()
         labels = [self._event_label(i, e, False) for i, e in enumerate(self._events)]

@@ -759,7 +759,7 @@ def test_set_tempo_click_box(win, monkeypatch):
 
 EDITOR_ITEMS = [
     ("Insérer une note", "Ctrl+I", ("_quick_insert", True)),
-    ("Insérer une note sans avancer", "Alt+I", ("_quick_insert", False)),
+    ("Insérer une note sans avancer", "Ctrl+U", ("_quick_insert", False)),   # Alt+I avant 29d1
     ("Insérer une note avec dialogue…", "Ctrl+Shift+N", ("_insert_dialog",)),   # 3g4
     ("Insérer une note entre deux", "A", ("_insert_between",)),
     ("Dupliquer l'événement", "D", ("_duplicate_event", True)),
@@ -812,7 +812,7 @@ def editor(main_win, monkeypatch):
 @pytest.mark.parametrize("text, accel, call", EDITOR_ITEMS)
 def test_editor_items_replay_the_editor_keyboard(editor, text, accel, call):
     """Chaque élément rejoue sa touche par le vrai clavier de l'éditeur
-    (Alt+I : insérer sans avancer, pas le menu Insertion — K3)."""
+    (Ctrl+U : insérer sans avancer depuis la Phase 9 étape 29d1, Y12)."""
     menu_bar.run(editor, _find(text))
     assert editor.calls == [call]
     assert not any("sans effet" in m or "indisponible" in m for m in editor.status)

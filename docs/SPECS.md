@@ -1621,7 +1621,7 @@ volume général ne sont pas concernés.
   H, bouton Tap Tempo, case Click, résultat en lecture seule ; entendu en
   direct, tous les tempos en proportion) ; un point d'Undo chacun, rien si rien ne change.
   Éléments de l'éditeur MIDI (Phase 9 étape 3f1) : Insertion (insérer une
-  note Ctrl+I, sans avancer Alt+I, avec dialogue Ctrl+Shift+N (3g4), entre deux
+  note Ctrl+I, sans avancer Ctrl+U (Alt+I avant 29d1), avec dialogue Ctrl+Shift+N (3g4), entre deux
   A, dupliquer D, sans avancer Shift+D), Edition > Éditer l'événement…
   (Entrée), Affichage > Rafraîchir (R), Traitement > Midi > Note (Num 1 /
   3, 4 / 6, 7 / 9, 2 / 8, Ctrl+Num 2 / 8) ; les limiteurs de Transport
@@ -1668,8 +1668,9 @@ volume général ne sont pas concernés.
   `ui/menu_bar.py` que ce qui lui est propre.
 - **Priorité des commandes** : une commande Alt+lettre de la fenêtre passe
   avant les menus (Alt+X, Alt+L de la principale) ; dans l'éditeur MIDI,
-  Alt+I reste « insérer sans avancer », et Insertion n'y a pas de lettre
-  (F10 et les flèches).
+  « insérer sans avancer » est sur Ctrl+U depuis la Phase 9 étape 29d1 (Alt+I
+  avant, et Insertion n'y avait pas de lettre) : Alt+I y ouvre le menu
+  Insertion, comme dans la fenêtre principale.
 - **Raccourcis affichés** dans les éléments (« Enregistrer sous…
   Ctrl+Maj+S »), lus par Orca, mais jamais déclenchés par GTK : le clavier
   de la fenêtre reste seul à les déclencher (pas de double déclenchement,
@@ -2929,7 +2930,7 @@ Catégories principales :
 - Pistes (Ctrl+T, Ctrl+Entrée, Entrée, F2)
 - MIDI (Alt+M, Alt+Shift+M)
 - Undo/Redo (Ctrl+Z, Shift+Z, Ctrl+Shift+Z)
-- Éditeur MIDI (Alt+4, ←/→/↑/↓, Ctrl+A, Shift+←/→/↑/↓, Numpad édition, D/Shift+D, Ctrl+I/Alt+I/Ctrl+Shift+N, A, Ctrl+G/Ctrl+Shift+G)
+- Éditeur MIDI (Alt+4, ←/→/↑/↓, Ctrl+A, Shift+←/→/↑/↓, Numpad édition, D/Shift+D, Ctrl+I/Ctrl+U/Ctrl+Shift+N, A, Ctrl+G/Ctrl+Shift+G)
 - Songs (Alt+5, Entrée, Ctrl+Entrée, Suppr, Alt+↑/↓)
 - Aide (F1)
 - Renommer (F2)

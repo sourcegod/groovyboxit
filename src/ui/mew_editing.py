@@ -285,7 +285,7 @@ class EditingMixin:
             self._set_status(label)
 
     def _insert_target(self):
-        """Détermine (etype, pad) pour une insertion rapide (Ctrl+I/Alt+I)
+        """Détermine (etype, pad) pour une insertion rapide (Ctrl+I/Ctrl+U)
         sur la piste courante, selon le type d'instrument — même logique que
         le clavier virtuel (VirtualKeyboardMixin._play_virtual_keyboard_note) :
         SYNTH → PATCH (note du clavier virtuel) ; KIT pitché (note_map ou
@@ -301,10 +301,10 @@ class EditingMixin:
         return ETYPE_GRID, (self._parent._player.last_played_pad or 0)
 
     def _quick_insert(self, advance):
-        """Ctrl+I (advance=True) / Alt+I (advance=False) : insère une note
+        """Ctrl+I (advance=True) / Ctrl+U (advance=False, Alt+I avant 29d1) : insère une note
         à la position du playhead, avec l'instrument de la piste courante.
         Ctrl+I avance ensuite le playhead d'une valeur de grille (sans
-        dépasser la fin de piste) ; Alt+I ne le bouge pas."""
+        dépasser la fin de piste) ; Ctrl+U ne le bouge pas."""
         pat       = self._parent._player._pattern
         track     = self._parent._player._cur_track
         bar, step = divmod(int(self._parent._player._current_offset()), pat._num_steps)

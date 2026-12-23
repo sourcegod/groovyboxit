@@ -25204,3 +25204,28 @@ modes, limiteurs posés après coup, Undo d'une coupe avec l'option cochée.
   mew_display 2, track_editor 4) ; 33 tuées (B7 et C1 après ajout de cas,
   C1 a trouvé le bug de 29c2), 1 équivalente (C4 : `_edit_paste` renvoie
   déjà le presse-papier des événements à `_edit_paste_events`).
+
+### Avancement 29d1 (Ctrl+U, Alt+I au menu Insertion, Y12)
+
+- `menu_bar` : « Insérer une note sans a&vancer » sur Ctrl+U (Alt+I avant) ;
+  `TAKEN[MIDI]` vide : la lettre I donnée au menu Insertion de l'éditeur
+  (« &Insertion »), Alt+I l'ouvre comme dans la fenêtre principale.
+- `mew_keymap` : Ctrl+U → `_quick_insert(False)` ; la branche Alt+I retirée
+  (Alt+I est pris par la barre de menus, en tête du clavier de l'éditeur).
+  Ctrl+U était libre dans les trois fenêtres.
+- Aide F1 (docs/shortcuts.md), SPECS (priorité des commandes, éléments de
+  l'éditeur), docstrings de `mew_editing`.
+- Tests ajustés : `test_menu_bar.py` (K3 : Alt+I menu Insertion de
+  l'éditeur ; clavier de l'éditeur avec la barre : Ctrl+U insère, Alt+I
+  ouvre Insertion ; titre « &Insertion » ; règle K3 sur une lettre prise
+  le temps du test), `test_menu_items.py` (raccourci de l'élément).
+- **Correctif de l'essai** (point 1 de l'utilisateur, projet
+  essai_sfz_7f1.gvp) : sur une piste à notes, un accord de notes de grille
+  (pads 7, 9, 11) et un do 2 inséré par Ctrl+U (note MIDI brute 36) :
+  la liste rangeait les notes d'un pas par leur numéro brut (ligne de
+  grille contre note MIDI), le do 2 passait après l'accord.
+  `mew_display._sort_by_pitch` (après `get_note_events` /
+  `get_all_events`) : notes d'un même pas et d'une même piste rangées par
+  la note jouée (`_grid_note_of` pour une note de grille d'une piste à
+  notes, sinon le numéro) ; Tempo en tête, puis notes, puis CC / Program
+  Change / Pitch Bend, comme avant ; sans note de grille, rien ne change.

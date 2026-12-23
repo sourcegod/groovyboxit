@@ -45,7 +45,7 @@ class KeymapMixin:
 
         # Barre de menus (Phase 9 étape 1d1) : Alt+lettre d'un menu, F10 —
         # en tête, car plusieurs raccourcis ci-dessous ne regardent pas Alt
-        # (R, o…) ; Alt+I reste « insérer sans avancer » (K3)
+        # (R, o…) ; Alt+I : menu Insertion (Phase 9 étape 29d1, Y12)
         if menu_bar.handle_key(self, evt):
             return
 
@@ -227,8 +227,8 @@ class KeymapMixin:
             return
 
         # Ctrl+I : insérer une note (instrument de la piste) + avancer le
-        # playhead d'une grille. Alt+I : insérer sans avancer (Shift+I est
-        # déjà pris par le limiteur gauche début de pattern, voir plus bas).
+        # playhead d'une grille. Ctrl+U : insérer sans avancer (Alt+I jusqu'à
+        # la Phase 9 étape 29d1, Y12 ; Shift+I est pris par le limiteur gauche).
         # Ctrl+Shift+N : dialog note/durée/vélocité (étape 7i ; Ctrl+Shift+I
         # jusqu'à la Phase 9 étape 3g4, § 3g3 R1). Ctrl+Shift+I : Sélection
         # des limiteurs, comme dans la fenêtre principale (R2).
@@ -246,7 +246,7 @@ class KeymapMixin:
         if ctrl and not shift and (ukey == ord('i') or key == ord('I')):
             self._quick_insert(True)
             return
-        if not ctrl and not shift and alt and (ukey == ord('i') or key == ord('I')):
+        if ctrl and not shift and not alt and (ukey in (ord('u'), ord('U')) or key == ord('U')):
             self._quick_insert(False)
             return
 

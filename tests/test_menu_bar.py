@@ -198,7 +198,11 @@ def test_title_without_its_letter_stays_plain():
     assert menu_bar.title_label("Aller à", "G", menu_bar.MAIN) == "Aller à"
 
 
-def test_letter_taken_by_a_command_is_not_given_to_the_menu():
+def test_letter_taken_by_a_command_is_not_given_to_the_menu(monkeypatch):
+    """La règle K3, sur une lettre prise le temps du test : l'éditeur MIDI
+    n'en a plus depuis la Phase 9 étape 29d1 (Y12)."""
+    assert "I" in menu_bar.menu_letters(menu_bar.MIDI)
+    monkeypatch.setitem(menu_bar.TAKEN, menu_bar.MIDI, {"I"})
     assert menu_bar.title_label("Insertion", "I", menu_bar.MIDI) == "Insertion"
     assert "I" not in menu_bar.menu_letters(menu_bar.MIDI)
     assert "I" in menu_bar.menu_letters(menu_bar.MAIN)
@@ -807,12 +811,13 @@ def test_handle_key_alt_letter_and_f10(monkeypatch):
     assert seen == ["t", "F10"]
 
 
-def test_handle_key_leaves_alt_i_to_the_midi_editor():
-    """K3 : Alt+I reste « insérer sans avancer » ; la vraie open_menu le
-    refuse sans toucher à GTK."""
-    win = _Child(menu_bar.MIDI, _Main())
-    assert not menu_bar.handle_key(win, menu_bar.key_event("Alt+I"))
-    assert not menu_bar.open_menu(win, "i")
+def test_alt_i_is_the_insertion_menu_of_the_midi_editor():
+    """Phase 9 étape 29d1 (Y12) : « insérer sans avancer » passé sur Ctrl+U,
+    Alt+I est libre dans l'éditeur : la lettre I est celle du menu
+    Insertion, comme dans la fenêtre principale."""
+    assert menu_bar.TAKEN[menu_bar.MIDI] == set()
+    assert "I" in menu_bar.menu_letters(menu_bar.MIDI)
+    assert menu_bar.title_label("Insertion", "I", menu_bar.MIDI) == "&Insertion"
 
 
 def test_handle_key_leaves_other_keys():
@@ -1113,10 +1118,12 @@ def test_treatment_submenus_by_window(kind, audio, midi):
         frame.Destroy()
 
 
-def test_insertion_title_has_no_letter_in_the_midi_editor():
+def test_insertion_title_has_its_letter_in_the_midi_editor():
+    """Phase 9 étape 29d1 (Y12) : Alt+I ouvre Insertion dans l'éditeur
+    (avant : titre sans lettre, Alt+I insérait sans avancer)."""
     frame, bar = _built(menu_bar.MIDI)
     try:
-        assert bar.GetMenuLabel(TITLES.index("Insertion")) == "Insertion"
+        assert bar.GetMenuLabel(TITLES.index("Insertion")) == "&Insertion"
         assert bar.GetMenuLabel(TITLES.index("Fichier")) == "&Fichier"
     finally:
         frame.Destroy()
@@ -1401,10 +1408,11 @@ def test_midi_editor_keyboard_with_the_bar(real, monkeypatch, now):
     monkeypatch.setattr(menu_bar, "open_menu",       # décision de la vraie, sans GTK
                         lambda w, l: l.upper() in menu_bar.menu_letters(w._menu_kind)
                         and not menus.append(l))
-    ed._on_key(menu_bar.key_event("Alt+I"))           # « insérer sans avancer »
+    ed._on_key(menu_bar.key_event("Ctrl+U"))          # « insérer sans avancer » (29d1)
+    ed._on_key(menu_bar.key_event("Alt+I"))           # menu Insertion (29d1, Y12)
     ed._on_key(menu_bar.key_event("Ctrl+S"))          # Fichier : la principale
     ed._on_key(menu_bar.key_event("Alt+R"))           # Traitement, pas « rafraîchir »
-    assert inserted == [False] and main_keys == ["Ctrl+S"] and menus == ["r"]
+    assert inserted == [False] and main_keys == ["Ctrl+S"] and menus == ["i", "r"]
 
 
 @pytest.mark.gui

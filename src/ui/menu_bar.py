@@ -182,7 +182,7 @@ MENUS = [
         SEP,
         # éditeur MIDI (Phase 9 étape 3f1, § 3a E9)
         Item("Insérer une &note", "Ctrl+I", windows=(MIDI,)),
-        Item("Insérer une note sans a&vancer", "Alt+I", windows=(MIDI,)),
+        Item("Insérer une note sans a&vancer", "Ctrl+U", windows=(MIDI,)),   # Alt+I avant 29d1 (Y12)
         Item("Insérer une note avec &dialogue…", "Ctrl+Shift+N", windows=(MIDI,)),   # 3g4
         Item("Insérer une note &entre deux", "A", windows=(MIDI,)),
         Item("Dupli&quer l'événement", "D", windows=(MIDI,)),
@@ -386,8 +386,10 @@ MENUS = [
 ]
 
 # Alt+lettre déjà pris par une commande de la fenêtre (K3) : la lettre n'est
-# pas donnée au menu, qui reste accessible par F10 et les flèches
-TAKEN = {MAIN: set("XL45"), MIDI: {"I"}, SONGS: set()}
+# pas donnée au menu, qui reste accessible par F10 et les flèches ; éditeur
+# MIDI : Alt+I ouvre le menu Insertion depuis la Phase 9 étape 29d1 (Y12 :
+# « insérer sans avancer » passé sur Ctrl+U)
+TAKEN = {MAIN: set("XL45"), MIDI: set(), SONGS: set()}
 
 
 def title_label(title, letter, kind):

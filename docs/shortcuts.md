@@ -912,7 +912,8 @@ Alt+Shift+T      Dialogue Tempo, comme la fenêtre principale
   Shift+D        Dupliquer sans avancer le playhead
   Ctrl+I         Insérer une note (instrument de la piste courante) à la position du
                  playhead + avancer le playhead d'une valeur de grille
-  Alt+I          Insérer une note sans avancer le playhead
+  Ctrl+U         Insérer une note sans avancer le playhead (Alt+I ouvre le menu
+                 Insertion, comme dans la fenêtre principale)
   Ctrl+Shift+N   Ouvrir le dialog d'insertion (note, durée, vélocité)
   Ctrl+Shift+E   Insérer un événement (note, CC, Pitch Bend, Program Change) ; le
                  curseur va sur le nouvel événement
@@ -949,7 +950,7 @@ Alt+Shift+T      Dialogue Tempo, comme la fenêtre principale
   -- Clavier virtuel (liste des 128 notes C0..G10) --
   ↑ / ↓          (focus sur le clavier virtuel) Note précédente/suivante, jouée et annoncée
   Alt+NumPad 2/8 Note du clavier virtuel ±1 demi-ton (raccourci global, quel
-                 que soit le focus) ; sert de source par défaut pour Ctrl+I/Alt+I
+                 que soit le focus) ; sert de source par défaut pour Ctrl+I/Ctrl+U
 
   -- Transport (partagé avec la fenêtre principale) --
   Espace / P       Play / Pause pattern
