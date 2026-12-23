@@ -25019,7 +25019,8 @@ sur le clavier. Les tests qui figeaient Alt+I (K3 dans `test_menu_bar.py`,
 | 29b1 / 29b2 | données : presse-papier des événements (tous types, ancre, longueur, l'un vide l'autre, collage qui remplace ou fusionne) ; tests |
 | 29c1 / 29c2 | appli : touches de l'éditeur, refus, annonces, menu, F1 (Y1-Y11) (essai) ; tests |
 | 29d1 / 29d2 | Ctrl+U au lieu d'Alt+I, menu Insertion par Alt+I dans l'éditeur (Y12) (essai) ; tests |
-| 29e1 | clôture : SPECS, changeLog, tag |
+| 29e1 / 29e2 | avenant : Affichage > Afficher seulement la plage des limiteurs, Ctrl+H (Y13) (essai) ; tests |
+| 29f1 | clôture : SPECS, changeLog, tag |
 
 ### Risques
 
@@ -25030,6 +25031,47 @@ sur le clavier. Les tests qui figeaient Alt+I (K3 dans `test_menu_bar.py`,
 - La liste de l'éditeur est bornée aux limiteurs : après Ctrl+D, la suite
   reculée entre dans la plage visible ; le curseur doit rester sur une
   ligne valide.
+
+### Avenant Y13 — Afficher seulement la plage des limiteurs (Ctrl+H)
+
+Demande de l'utilisateur à l'essai de 29c1, qui a rendu la liste entière
+(elle ne suit plus les limiteurs) : pouvoir revenir, à la demande, à une
+liste bornée par les limiteurs. Le masque par le filtre est reporté à un
+autre chantier.
+
+Décisions (réponses de l'utilisateur, 2026-12-23) :
+
+- menu Affichage, case à cocher « Afficher seulement la &plage des
+  limiteurs », juste après « Liste des événements », raccourci Ctrl+H ;
+  éditeur MIDI seul (`windows=(MIDI,)`, `check="_range_only_shown"` sur
+  l'éditeur) ; valable dans les deux modes (Notes et Tous les
+  événements) ; Ctrl+H de la fenêtre principale reste Pattern > Doubler ;
+- cochée : la liste ne montre que ce qui commence entre les limiteurs (le
+  droit exclu, comme avant 29c1) ; sans limiteurs, tout le pattern ; un
+  seul limiteur, l'autre au début ou à la fin du pattern ;
+- décochée par défaut ; gardée pour la session (attribut de la fenêtre
+  principale, comme `_midi_editor_view_mode`), ni dans le projet ni dans
+  la configuration ;
+- Ctrl+H annonce « Plage des limiteurs seule : de 1:2:1 à 3:1:1 » ou
+  « Plage des limiteurs seule : tout le pattern (aucun limiteur) », et
+  « Tout le pattern » quand on décoche ; la liste est refaite et le
+  curseur garde, si elle y est encore, la ligne où il était, sinon la plus
+  proche ;
+- cochée, la liste suit les limiteurs : poser un limiteur (I, O,
+  Shift+I, Shift+O, Ctrl+Shift+I, Ctrl+Début / Ctrl+Fin) refait la liste ;
+  la sélection ne pose toujours pas les limiteurs (décision de 29c1) ;
+- les commandes (Ctrl+X, Ctrl+D, Ctrl+Suppr, Ctrl+C, Ctrl+V) gardent leurs
+  règles : la sélection d'abord, sinon la plage des limiteurs ; Ctrl+A
+  sélectionne les lignes affichées ;
+- un événement inséré hors de la liste affichée : complément « hors de la
+  liste (plage des limiteurs ou pistes sélectionnées) » ;
+- aide F1, docs/shortcuts.md, SPECS.
+
+Code visé : `mew_display._refresh` (bornes `lim_l`, `lim_r` passées à
+`get_note_events` / `get_all_events` seulement si l'option est cochée),
+menu_bar (élément, case), `mew_keymap` (Ctrl+H), annonce sur la ligne
+d'état ; tests 29e2 : vraie fenêtre, vraie touche, case du menu, deux
+modes, limiteurs posés après coup, Undo d'une coupe avec l'option cochée.
 
 ### Avancement 29b1 (données : presse-papier des événements)
 
