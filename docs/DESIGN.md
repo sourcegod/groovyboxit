@@ -25285,3 +25285,16 @@ modes, limiteurs posés après coup, Undo d'une coupe avec l'option cochée.
   `test_menu_bar.py` (éléments grisés : principale + 1, Songs 138).
 - Vérifié sur le vrai éditeur par un test temporaire (touche et menu,
   limiteur posé après coup, curseur gardé, annonces).
+
+### Avancement 29e2 (tests de 29e1)
+
+- Nouveau `tests/test_midi_editor_range_only.py` (17 tests) : vrai
+  éditeur, vraies touches ; décochée / cochée (Ctrl+H, menu), droit exclu,
+  sans limiteurs, un seul limiteur, plage vide, mode Tous ; annonces ;
+  la liste suit les limiteurs (i, o, Shift+I, Shift+O, Ctrl+Début), coupe
+  et Undo ; curseur gardé (accord), sinon le plus proche ; session ;
+  élément de l'éditeur seul, Ctrl+H de la principale ; insertion hors de
+  la liste.
+- Mutations : 13 (mew_display 9, mew_editing, mew_keymap, menu_bar,
+  main_window), toutes tuées (L4 après le cas de l'accord : la ligne
+  gardée, pas la première du pas).
