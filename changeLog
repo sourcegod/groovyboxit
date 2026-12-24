@@ -17,6 +17,60 @@ Rubriques :
 
 # Phase 9 — Interface
 
+## Phase 9 étape 29 — Couper et coller dans l'éditeur MIDI, noms des notes
+
+2026-12-24 · tag `Phase_9_Etape_29_Couper_Coller_Editeur_MIDI_Noms_Notes_Complet`
+
+### Ajouté
+- Éditeur MIDI : Couper sans silence (Ctrl+D), Effacer sans presse-papier
+  (Ctrl+Suppr) et Coller par fusion (Shift+V), comme dans la fenêtre
+  principale ; menu Edition de l'éditeur complété.
+- Éditeur MIDI, menu Affichage : « Afficher seulement la plage des
+  limiteurs » (Ctrl+H), case gardée jusqu'à la fermeture de l'appli ; la
+  liste suit alors les limiteurs.
+- Clavier virtuel : Entrée ouvre la boîte d'insertion sur sa note (le
+  curseur va sur la note insérée), Ctrl+Entrée insère sans avancer,
+  Shift+Entrée insère puis avance.
+- Numpad 0 joue, sans bouger, les notes sélectionnées, sinon l'accord ou
+  la note du curseur.
+
+### Modifié
+- Ctrl+C, Ctrl+X, Ctrl+D, Ctrl+Suppr de l'éditeur visent les lignes
+  sélectionnées (même séparées, notes, CC, Program Change, Pitch Bend ;
+  pas les lignes Tempo), sinon la plage des limiteurs sur les pistes de
+  l'éditeur ; Ctrl+D sur une sélection prend la plage qu'elle couvre et
+  refuse s'il y reste un événement non sélectionné.
+- Ctrl+V colle au pas de la ligne du curseur et remplace la plage
+  d'arrivée ; Shift+V fusionne, aussi dans la fenêtre principale pour une
+  copie de l'éditeur ; un seul presse-papier à la fois.
+- Mêmes refus, bips et annonces que la fenêtre principale (lecture et
+  enregistrement sans rien arrêter, piste gelée sauf Ctrl+C, piste audio).
+- Suppr sans sélection supprime la seule ligne du curseur ; la sélection
+  ne pose plus les limiteurs ; la liste montre tout le pattern.
+- « Insérer une note sans avancer » passe sur Ctrl+U ; Alt+I ouvre le menu
+  Insertion dans l'éditeur, comme dans la fenêtre principale.
+- Noms des notes : une seule convention, 60 = C4, libellé « 36: C2 » dans
+  la liste, le clavier virtuel, le filtre et les boîtes de notes ; une
+  note de grille montre aussi son pad (« 36: C2  Pad 8 »), un pad de kit
+  son nom (« Pad 2: Snare ») ; les annonces gardent le nom seul.
+
+### Corrigé
+- Une note de grille d'une piste de banque ou SFZ s'affichait par le nom
+  de son pad ; elle prend la note jouée.
+- Le clavier virtuel et le filtre nommaient les notes une octave plus
+  haut que la liste, et les comptaient à partir de 1.
+- Une note insérée dans un accord de notes de grille se rangeait après
+  lui ; les notes d'un pas sont rangées par la note jouée.
+- Coller sans rien à poser dans le pattern vidait la plage d'arrivée,
+  sans Undo.
+
+### Technique
+- Presse-papier des événements (`TrackEditor.copy_events`,
+  `copy_plan_events`, `paste_events`) ; `EditRangeMixin._edit_editor` ;
+  `synth_engine.note_label`. Tests : `test_event_clipboard.py`,
+  `test_midi_editor_cut_window.py`, `test_midi_editor_pitch_order.py`,
+  `test_midi_editor_range_only.py`, `test_midi_editor_note_names.py`.
+
 ## Phase 9 étape 28 — Couper avec silence, Couper sans silence
 
 2026-12-22 · tag `Phase_9_Etape_28_Couper_Avec_Sans_Silence_Complet`

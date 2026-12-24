@@ -25443,3 +25443,68 @@ libellés) ; tests qui figent les anciens libellés ajustés
   mew_playback 4, mew_keymap 4, mew_editing 2), toutes tuées (Q4 après le
   cas d'une ligne Tempo dans la sélection ; S2 rejouée avec un motif
   unique).
+
+### Clôture de l'étape 29 (29g1)
+
+**Bilan** (2026-12-24, 8074 + 275 + 28 tests verts) :
+- Y1 à Y5 : Ctrl+C, Ctrl+X, Ctrl+D, Ctrl+Suppr de l'éditeur sur les lignes
+  sélectionnées (tous les types MIDI, pas les lignes Tempo ; même
+  séparées), sinon la plage des limiteurs des pistes de l'éditeur ; Ctrl+D
+  sur une sélection : la plage couverte, refusé si un événement non
+  sélectionné y commence.
+- Y6, Y7 : presse-papier des événements (copie de chaque événement, ancre
+  au début de la plage, un seul presse-papier à la fois) ; Ctrl+V au pas
+  du curseur remplace la plage d'arrivée, Shift+V fusionne, aussi dans la
+  fenêtre principale pour une copie de l'éditeur.
+- Y8, Y9 : refus, bips, annonces et titres d'Undo de l'étape 28 ; piste
+  audio refusée.
+- Y10, Y11 : menu Edition de l'éditeur ; code commun dans
+  `EditRangeMixin`.
+- Y12 : Insérer une note sans avancer sur Ctrl+U, Alt+I au menu
+  Insertion.
+- Y13 (avenant) : Affichage > Afficher seulement la plage des limiteurs
+  (Ctrl+H), case de session.
+- Y14 (avenant) : note de grille d'une piste à notes nommée par la note
+  jouée ; une seule convention 60 = C4, libellé « 36: C2 » ; Entrée /
+  Ctrl+Entrée / Shift+Entrée du clavier virtuel ; Numpad 0.
+- Décisions des essais : Suppr sans sélection = la ligne du curseur
+  seule ; la sélection ne pose plus les limiteurs ; la liste montre tout
+  le pattern (29c1) ; notes d'un pas rangées par la note jouée (29d1) ;
+  Entrée du clavier virtuel = boîte d'insertion, curseur sur la note
+  insérée, Numpad 0 (29f2).
+
+Écarts au plan : deux avenants (Y13, Y14) nés des essais ; un correctif
+né des tests (29c2 : Coller sans rien à poser vidait la plage d'arrivée),
+tests décalés en 29c3 ; le plan de Y13 numéroté 29a2, avant la règle
+« un avenant, une lettre » posée par l'utilisateur à Y14 (29f1-29f3,
+clôture reculée en 29g1).
+
+**Commits** : 29a1 (plan), 29b1 (données), 29b2 (tests), 29c1 (appli),
+29a2 (plan de Y13), 29c2 (correctif), 29c3 (tests), 29d1 (Ctrl+U), 29d2
+(tests), 29e1 (Y13), 29e2 (tests), 29f1 (plan de Y14), 29f2 (Y14), 29f3
+(tests), 29g1 (clôture).
+
+**Leçons** :
+- Une mutation qui survit montre parfois un bug, pas un test faible :
+  C1 (29c3) a révélé que Coller vidait la plage sans rien coller.
+- Un test qui ne rapproche que deux valeurs monotones ne voit pas une
+  condition retirée (H6 de 29d2) : donner des valeurs qui changent
+  l'ordre.
+- Un faux réglage dans un test (pad 40 d'une grille de 16) casse ailleurs
+  (`quantize_manager`) : rester dans les données possibles.
+- Un tri sur des numéros de natures différentes (ligne de grille, note
+  MIDI) se trompe sans erreur : comparer la grandeur réelle (la note
+  jouée).
+- Numérotation : un avenant imprévu prend une nouvelle lettre pour son
+  plan, son code, ses tests et ses correctifs (règle de l'utilisateur).
+
+**Suites** (Laissé, et notées pendant le chantier) :
+- Masquer par le filtre des événements (il sélectionne aujourd'hui) ;
+- mode Ripple ; coller exactement à la position dans la fenêtre
+  principale ;
+- convention d'octave au choix dans les Préférences (Sonar) ;
+- après i / o dans l'éditeur, le curseur garde son rang dans la liste,
+  pas sa ligne ;
+- suites de l'étape 28 (Suppr sur la grille, Dupliquer une piste gelée,
+  fondu aux coupes des clips, état des CC et du Pitch Bend après un
+  effacement, autopan, RPN / NRPN).
