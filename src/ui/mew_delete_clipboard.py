@@ -114,18 +114,18 @@ class DeleteClipboardMixin:
     def _set_lim_left(self, step):
         te = self._parent._track_editor
         self._parent._set_limiters_undo(step, te._lim_right)
-        self._refresh()
+        self._refresh_keep_line()                       # 30b1, R1
         wx.CallAfter(self._set_status, f"Limiteur Gauche: {self._lim_bbt(step)}")
 
     def _set_lim_right(self, step):
         te = self._parent._track_editor
         self._parent._set_limiters_undo(te._lim_left, step)
-        self._refresh()
+        self._refresh_keep_line()                       # 30b1, R1
         wx.CallAfter(self._set_status, f"Limiteur Droit: {self._lim_bbt(step + 1)}")   # 4d1
 
     def _reset_lims(self):
         self._parent._set_limiters_undo(None, None)
-        self._refresh()
+        self._refresh_keep_line()                       # 30b1, R1
         wx.CallAfter(self._set_status, "Limiteurs réinitialisés")
 
     def _go_first_event(self):

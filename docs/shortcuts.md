@@ -840,8 +840,9 @@ Alt+Shift+T      Dialogue Tempo, comme la fenêtre principale
                  Affichage, gardée jusqu'à la fermeture de l'appli) : la
                  liste ne montre que ce qui commence entre les limiteurs, le
                  droit exclu (sans limiteurs : tout le pattern) ; elle suit
-                 les limiteurs posés ensuite ; Ctrl+H à nouveau : tout le
-                 pattern. Dans la fenêtre principale, Ctrl+H reste Doubler
+                 les limiteurs posés ensuite (après i, o, Shift+I, Shift+O,
+                 le curseur garde sa ligne, sinon la plus proche) ; Ctrl+H à
+                 nouveau : tout le pattern. Dans la fenêtre principale, Ctrl+H reste Doubler
 
   -- Navigation dans la liste --
   ←/→            Aller et jouer la note ou groupe temporel précédent / suivant

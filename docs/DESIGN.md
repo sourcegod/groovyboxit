@@ -25646,3 +25646,19 @@ Ripple Edit de Sonar.
 - Notes commencées avant le point de coupe ou de collage : raccourcies
   comme Ctrl+D (en ms) ; un clip audio à cheval est coupé.
 - Les CC et Pitch Bend en temps flottant gardent leur fraction de pas.
+
+### Avancement 30b1 (correctif R1 : curseur après i / o)
+
+- `mew_display` : `_cursor_line`, `_keep_cursor_line(cur, playhead=True)`
+  (code de Ctrl+H mis en commun : la ligne si elle est encore montrée,
+  sinon la plus proche) et `_refresh_keep_line` (sans bouger la position
+  de lecture).
+- `_set_lim_left`, `_set_lim_right`, `_reset_lims` (Shift+I, Shift+O,
+  i, Ctrl+Début / Ctrl+Fin, qui vont ensuite au premier / dernier
+  événement), o et Ctrl+Shift+I (Sélection des limiteurs) :
+  `_refresh_keep_line` au lieu de `_refresh`.
+- Mesuré sur le vrai éditeur (test temporaire supprimé) : curseur sur
+  1:3:1, i : il y reste (1re ligne) ; o au pas de la ligne du curseur
+  (exclu) : la plus proche, position de lecture gardée ; Shift+I,
+  Shift+O : la ligne gardée.
+- Aide F1, SPECS.

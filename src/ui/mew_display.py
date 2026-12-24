@@ -3,6 +3,7 @@ from rack import InstrumentType
 from pattern import ETYPE_GRID, ETYPE_KIT, ETYPE_PATCH
 from midi.midi_parser import describe_cc, describe_program
 from tempo_map import format_bpm
+from ui.gtk_listbox import select_with_cursor
 
 
 class DisplayMixin:
@@ -160,22 +161,11 @@ class DisplayMixin:
         """Ctrl+H : coche ou décoche la plage des limiteurs seule ; la
         liste est refaite, le curseur garde sa ligne si elle y est encore,
         sinon la plus proche ; annonce de la plage montrée."""
-        cur = None
-        if self._events:
-            e = self._events[min(self._midi_editor._cur_idx, len(self._events) - 1)]
-            cur = {k: e.get(k) for k in self._LINE_KEYS}
+        cur = self._cursor_line()
         on = not self._range_only_shown()
         self._parent._midi_editor_range_only = on
         self._refresh()
-        if self._events and cur is not None:
-            same = [i for i, e in enumerate(self._events)
-                    if all(e.get(k) == v for k, v in cur.items())]
-            if same:
-                idx = same[0]
-            else:
-                idx = min(range(len(self._events)),
-                          key=lambda i: abs(self._events[i]["offset"] - cur["offset"]))
-            self._navigate_to(idx)
+        self._keep_cursor_line(cur)
         if not on:
             self._set_status("Tout le pattern")
             return
@@ -190,6 +180,44 @@ class DisplayMixin:
         self._set_status(f"Plage des limiteurs seule : de {self._lim_bbt(left)} "
                          f"à {self._lim_bbt(end)}"
                          + ("" if self._events else ", liste vide"))
+
+    def _cursor_line(self):
+        """La ligne du curseur (ses clés), None si la liste est vide."""
+        if not self._events:
+            return None
+        e = self._events[min(self._midi_editor._cur_idx, len(self._events) - 1)]
+        return {k: e.get(k) for k in self._LINE_KEYS}
+
+    def _keep_cursor_line(self, cur, playhead=True):
+        """Après un _refresh : le curseur revient sur la ligne cur si elle
+        est encore montrée, sinon sur la plus proche (Ctrl+H, 29e1).
+        playhead=False : la position de lecture ne bouge pas (limiteurs,
+        Phase 9 étape 30b1, R1)."""
+        if not self._events or cur is None:
+            return
+        same = [i for i, e in enumerate(self._events)
+                if all(e.get(k) == v for k, v in cur.items())]
+        if same:
+            idx = same[0]
+        else:
+            idx = min(range(len(self._events)),
+                      key=lambda i: abs(self._events[i]["offset"] - cur["offset"]))
+        if playhead:
+            self._navigate_to(idx)
+            return
+        self._midi_editor._cur_idx = idx
+        self._skip_listbox_announce = True
+        select_with_cursor(self._event_lb, idx)
+        self._skip_listbox_announce = False
+
+    def _refresh_keep_line(self):
+        """_refresh qui garde la ligne du curseur, sans bouger la position
+        de lecture (i, o, Shift+I, Shift+O avec Ctrl+H coché : la liste
+        refaite gardait l'index, le curseur tombait sur une autre note ;
+        Phase 9 étape 30b1, R1)."""
+        cur = self._cursor_line()
+        self._refresh()
+        self._keep_cursor_line(cur, playhead=False)
 
     def _pitch_of(self, e):
         """Hauteur d'une note de la liste : la note MIDI jouée pour une note

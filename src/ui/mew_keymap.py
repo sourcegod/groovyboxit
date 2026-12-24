@@ -254,7 +254,7 @@ class KeymapMixin:
             return
         if ctrl and shift and (ukey == ord('i') or key == ord('I')):
             if self._parent._limiter_select_dialog(parent=self, status=self._set_status):
-                self._refresh()
+                self._refresh_keep_line()               # 30b1, R1
             return
         if ctrl and not shift and (ukey == ord('i') or key == ord('I')):
             self._quick_insert(True)
@@ -362,7 +362,7 @@ class KeymapMixin:
             step = int(self._parent._player._current_offset())
             if self._parent._right_limiter_here(            # exclu (Phase 9 étape 4d1)
                     step, status=lambda m: wx.CallAfter(self._set_status, m)):
-                self._refresh()
+                self._refresh_keep_line()               # 30b1, R1
             return
 
         # Alt+Shift+T : dialogue Tempo (même raccourci que la fenêtre
