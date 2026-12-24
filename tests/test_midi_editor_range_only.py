@@ -14,7 +14,12 @@
     - curseur gardé sur sa ligne, sinon la plus proche ; annonces ;
     - état de session (éditeur fermé puis rouvert), case du menu, élément
       de l'éditeur seul (Ctrl+H de la principale reste Doubler) ;
-    - insertion hors de la liste annoncée.
+    - insertion hors de la liste annoncée ;
+    - Phase 9 étape 30b2 (tests de 30b1, R1 du plan 30a1) : après i, o,
+      Shift+I, Shift+O, Ctrl+Shift+I, curseur gardé sur sa ligne (aussi sa
+      note d'un accord, mode Tous), sinon la plus proche (première note
+      d'un accord), position de lecture inchangée ; o refusé ; Ctrl+Début ;
+      case décochée.
     Date: Thu, 24/12/2026
     Author: Coolbrother
 """
@@ -271,3 +276,123 @@ def test_inserted_event_outside_the_range_said(ed, win, monkeypatch):
     msg = ed._show_inserted_event({"type": "note", "track": 5, "offset": 20,
                                     "pad": 61, "etype": ETYPE_PATCH})
     assert msg == " — hors de la liste (pistes sélectionnées)"
+
+
+# ---------------------------------------------------------------------------
+# Phase 9 étape 30b2 (tests de 30b1, correctif R1 du plan 30a1) : après i,
+# o, Shift+I, Shift+O, Ctrl+Shift+I, le curseur garde sa ligne (sinon la
+# plus proche) et la position de lecture ne bouge pas
+# ---------------------------------------------------------------------------
+
+def _pos(win):
+    return win._player._current_offset()
+
+
+def test_i_keeps_the_cursor_line(ed, win):
+    _k(ed, "Ctrl+H")
+    ed._navigate_to(2)                              # pas 8, 3e ligne
+    _k(ed, "i")
+    assert _shown(ed) == [8, 12, 20]
+    assert _cur(ed) == 8 and ed._event_lb.GetSelection() == ed._midi_editor._cur_idx == 0
+    assert _pos(win) == 8
+
+
+def test_o_on_the_cursor_line_goes_to_the_nearest(ed, win):
+    """o exclut le pas du curseur : la ligne la plus proche encore
+    montrée ; la position de lecture reste au pas de o."""
+    _k(ed, "Ctrl+H")
+    ed._navigate_to(3)                              # pas 12
+    _k(ed, "o")
+    assert _shown(ed) == [0, 4, 8]
+    assert _cur(ed) == 8 and ed._event_lb.GetSelection() == 2
+    assert _pos(win) == 12
+
+
+def test_o_after_the_cursor_keeps_its_line(ed, win):
+    _k(ed, "Ctrl+H")
+    _lims(win, 4, None)
+    ed._refresh()
+    ed._navigate_to(1)                              # pas 8 (liste 4, 8, 12, 20)
+    win._player._resume_offset = 20.0               # position de lecture avancée
+    _k(ed, "o")
+    assert _shown(ed) == [4, 8, 12]
+    assert _cur(ed) == 8 and _pos(win) == 20
+
+
+def test_shift_i_and_shift_o_keep_the_line(ed, win):
+    _lims(win, 8, 12)
+    _k(ed, "Ctrl+H")
+    ed._navigate_to(1)                              # pas 12 (liste 8, 12)
+    _k(ed, "Shift+I")
+    assert _shown(ed) == [0, 4, 8, 12] and _cur(ed) == 12
+    _k(ed, "Shift+O")
+    assert _shown(ed) == [0, 4, 8, 12, 20] and _cur(ed) == 12
+    assert _pos(win) == 12
+
+
+def test_keeps_its_note_in_a_chord(ed, win):
+    """Accord au pas 8 : après i, le curseur reste sur sa note (la 2e)."""
+    win._player._pattern._tape[0].append(N(8, 64))
+    _k(ed, "Ctrl+H")
+    i = [j for j, x in enumerate(ed._events) if x["offset"] == 8 and x["pad"] == 64][0]
+    ed._navigate_to(i)
+    _k(ed, "i")
+    assert ed._events[ed._midi_editor._cur_idx]["pad"] == 64
+    assert ed._event_lb.GetSelection() == ed._midi_editor._cur_idx == 1
+
+
+def test_mode_all_keeps_the_line(ed, win):
+    _k(ed, "Ctrl+2")
+    _k(ed, "Ctrl+H")
+    j = [k for k, x in enumerate(ed._events) if x["type"] == "cc"][0]
+    ed._navigate_to(j)                              # CC du pas 9
+    _k(ed, "i")
+    assert ed._events[ed._midi_editor._cur_idx]["type"] == "cc"
+
+
+def test_limiter_dialog_keeps_the_line(ed, win, monkeypatch):
+    def fake(parent=None, status=None):
+        _lims(win, 8, None)
+        return True
+    monkeypatch.setattr(win, "_limiter_select_dialog", fake)
+    _k(ed, "Ctrl+H")
+    ed._navigate_to(3)                              # pas 12
+    _k(ed, "Ctrl+Shift+I")
+    assert _shown(ed) == [8, 12, 20] and _cur(ed) == 12
+
+
+def test_refused_o_changes_nothing(ed, win, monkeypatch):
+    monkeypatch.setattr("ui.ui_beep.alert", lambda w: None)
+    _lims(win, 8, None)
+    _k(ed, "Ctrl+H")
+    ed._navigate_to(0)                              # pas 8 = limiteur gauche
+    _k(ed, "o")
+    assert win._track_editor._lim_right is None and _cur(ed) == 8
+
+
+def test_ctrl_home_still_goes_to_the_first_event(ed, win):
+    _lims(win, 8, 12)
+    _k(ed, "Ctrl+H")
+    ed._navigate_to(1)
+    _k(ed, "Ctrl+Début")
+    assert _shown(ed) == [0, 4, 8, 12, 20] and ed._midi_editor._cur_idx == 0
+
+
+def test_without_ctrl_h_the_cursor_stays(ed, win):
+    ed._navigate_to(3)
+    _k(ed, "i")
+    _k(ed, "o")
+    assert _shown(ed) == [0, 4, 8, 12, 20] and _cur(ed) == 12
+
+
+def test_o_after_a_chord_goes_to_its_first_note(ed, win):
+    """Ligne du curseur exclue par o, accord juste avant : la plus proche
+    est la première note de l'accord (comme Ctrl+H), pas la dernière ligne
+    de la liste."""
+    win._player._pattern._tape[0].append(N(8, 64))
+    _k(ed, "Ctrl+H")
+    ed._navigate_to(4)                              # pas 12 (liste 0, 4, 8, 8, 12, 20)
+    assert _cur(ed) == 12
+    _k(ed, "o")
+    assert _shown(ed) == [0, 4, 8, 8]
+    assert ed._midi_editor._cur_idx == 2 and ed._events[2]["pad"] == 60

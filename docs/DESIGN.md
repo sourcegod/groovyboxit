@@ -25662,3 +25662,17 @@ Ripple Edit de Sonar.
   (exclu) : la plus proche, position de lecture gardée ; Shift+I,
   Shift+O : la ligne gardée.
 - Aide F1, SPECS.
+
+### Avancement 30b2 (tests de 30b1)
+
+- `tests/test_midi_editor_range_only.py` : 11 tests ajoutés (28) : i, o
+  sur la ligne du curseur (la plus proche, position de lecture gardée), o
+  après le curseur, Shift+I / Shift+O, note d'un accord, mode Tous (CC),
+  Ctrl+Shift+I, o refusé, Ctrl+Début, case décochée, o après un accord
+  (première note de l'accord).
+- Mutations : 12 ; 9 tuées (C1 après le cas de l'accord : sans lui, le
+  curseur gardé par son index tombait sur la même ligne), 3 équivalentes :
+  A1 (`same[-1]` : une ligne est unique par ses clés, son indice
+  d'événement compris), B2 (Shift+O n'allonge la liste que par la fin,
+  l'index reste sur la ligne), B3 (Ctrl+Début / Ctrl+Fin vont ensuite au
+  premier / dernier événement).
