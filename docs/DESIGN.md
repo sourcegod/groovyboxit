@@ -25508,3 +25508,141 @@ clôture reculée en 29g1).
 - suites de l'étape 28 (Suppr sur la grille, Dupliquer une piste gelée,
   fondu aux coupes des clips, état des CC et du Pitch Bend après un
   effacement, autopan, RPN / NRPN).
+
+## Phase 9 étape 30a1 — Mode Ripple (auto-décalage) (plan)
+
+Demande de l'utilisateur (2026-12-24) : un mode qui décale vers la gauche
+ou la droite la suite des pistes quand on coupe, colle ou enregistre ;
+trois états, Désactivé / Sur une piste / Sur toutes les pistes ; un
+dialogue Ctrl+Shift+P, au menu Options ; un mode par pattern, gardé dans
+le projet, désactivé par défaut ; commencer par le correctif du curseur
+après i / o (suite de la clôture de l'étape 29). Il remplace la suite
+« Delete Time » des étapes 24 et 25 (décision du 2026-12-19), comme le
+Ripple Edit de Sonar.
+
+### État des lieux (mesuré le 2026-12-24, 8074 tests verts)
+
+- `time_remove.plan_remove(…, close=True)` (Ctrl+D, étape 28) rebouche
+  déjà le trou sur les pistes visées, sans toucher aux tempos, à la boucle
+  ni à la longueur du pattern : aucune commande ne raccourcit un pattern
+  par la fin de ses données.
+- `time_insert.plan_insert_time` (Insérer des mesures vides, étape 24)
+  pousse la suite, allonge le pattern à la mesure, décale au choix tempos,
+  boucle et limiteurs.
+- Coller (`EditRangeMixin._edit_paste`, `TrackEditor.paste_events`)
+  remplace la plage d'arrivée ; Shift+V fusionne.
+- Enregistrement : `record_modes` (Overdub, Remplacer, MPC), lecteur
+  `dp_recording` ; les notes s'écrivent dans la tape pendant la prise.
+- Ctrl+Shift+P est libre dans les trois fenêtres (Alt+Shift+P :
+  Préférences) ; menu Options : Préférences, Options de l'enregistrement,
+  Monitoring…
+- Défaut du curseur (clôture 29, vu par l'utilisateur) :
+  `MidiEditorWindow._refresh` garde l'index de la ligne ; avec « Afficher
+  seulement la plage des limiteurs » (Ctrl+H) cochée, i, o, Shift+I,
+  Shift+O, Ctrl+Début refont la liste et le curseur tombe sur une autre
+  note.
+
+### Décisions
+
+- **R1 — correctif du curseur** : après i, o, Shift+I, Shift+O,
+  Ctrl+Début (et toute commande qui refait la liste bornée), le curseur
+  garde sa ligne si elle est encore montrée, sinon la plus proche, comme
+  Ctrl+H (`_toggle_range_only`) ; le code de Ctrl+H est mis en commun.
+- **R2 — trois états** : Désactivé (défaut), Sur une piste (la piste
+  courante seule), Sur toutes les pistes (les pistes sélectionnées, sinon
+  toutes). Désactivé : rien ne change.
+- **R3 — un mode par pattern** : clé `ripple` du pattern dans le `.gvp`
+  (absente : Désactivé ; pas de nouvelle version du `.gvp`) ; Dupliquer
+  le pattern le copie ; changer de mode marque le projet modifié et fait
+  un point d'Undo (comme les Options de l'enregistrement).
+- **R4 — Ctrl+Shift+P** : dialogue « Mode Ripple (auto-décalage) », une
+  liste des trois états (Entrée = Ok, Échap = Annuler), depuis la fenêtre
+  principale et l'éditeur MIDI ; menu Options > « Mode Ripple
+  (auto-&décalage)… », juste après « Options de l'enregistrement » ;
+  annonce « Ripple : sur une piste » ; le mode est rappelé dans
+  l'annonce de chaque commande décalée (« Ripple, coupé : … »).
+- **R5 — Couper, Effacer** : Ctrl+X et Ctrl+Suppr, en Ripple, rebouchent
+  le trou comme Ctrl+D (Ctrl+X garde le presse-papier, Ctrl+Suppr non),
+  sur la piste courante (Sur une piste) ou les pistes visées (Sur toutes).
+- **R6 — longueur du pattern** (décisions de l'utilisateur à la relecture
+  du plan : sinon, aucun moyen de raccourcir un pattern) :
+  - une commande qui rebouche raccourcit le pattern quand elle vise
+    toutes ses pistes : de la longueur coupée, arrondie à la mesure
+    entière (`ceil((total − coupé) / pas par mesure)`, au moins une
+    mesure ; aucune donnée perdue) ;
+  - « toutes ses pistes » : aucune piste sélectionnée en Ripple Sur
+    toutes les pistes, ou toutes les pistes sélectionnées, ou un pattern
+    d'une seule piste (alors aussi en Ripple Sur une piste) ;
+  - en Ripple : Ctrl+X, Ctrl+D, Ctrl+Suppr et Suppr de l'éditeur ;
+  - Ripple désactivé : Ctrl+D seul (toutes les pistes sélectionnées, ou
+    une seule piste dans le pattern ; changement de l'étape 28) ; Ctrl+X
+    et Ctrl+Suppr y laissent toujours un silence, sans changer la
+    longueur ;
+  - sinon (une partie des pistes) : la longueur ne change pas, silence à
+    la fin ;
+  - pousser (Coller, Insérer un media, Enregistrer) allonge le pattern à
+    la mesure si besoin, dans les deux états Ripple.
+- **R7 — Coller** : Ctrl+V, en Ripple, pousse la suite des pistes
+  d'arrivée de la longueur de la plage copiée, puis colle dans le trou (pas
+  de remplacement). Sur une piste : seule la première piste du
+  presse-papier est collée, sur la piste courante (annoncé si le
+  presse-papier en a plusieurs). Shift+V reste une fusion sans décalage
+  (fusionner, c'est superposer).
+- **R8 — Sur toutes les pistes** (et pattern d'une seule piste, et
+  Ctrl+D qui raccourcit le pattern hors Ripple, pour que les tempos
+  restent sous leurs notes) : les tempos, la boucle et les limiteurs
+  d'après le point suivent le décalage (à gauche comme à droite ; une
+  boucle ou un limiteur dans la plage coupée revient au point) ; Sur une
+  piste, rien d'autre que la piste ne bouge.
+- **R9 — éditeur MIDI** : le même mode (celui du pattern). Ctrl+X, Ctrl+D,
+  Ctrl+Suppr et Suppr (lignes sélectionnées ou ligne du curseur)
+  rebouchent la plage qu'elles couvrent, refusé s'il y reste un événement
+  non sélectionné (comme Ctrl+D de l'étape 29) ; Ctrl+V pousse la suite
+  de la longueur du presse-papier des événements.
+- **R10 — Insérer un media** : en Ripple, le media pousse la suite des
+  pistes où il est posé, de sa longueur arrondie à la mesure.
+- **R11 — Enregistrer** : en Ripple, au départ de la prise, ce qui suit le
+  point de départ sur les pistes visées (piste courante, ou pistes
+  sélectionnées) est mis de côté, donc muet pendant la prise ; à l'arrêt,
+  il revient décalé de la longueur enregistrée, arrondie à la mesure (le
+  choix au pas viendra plus tard des Préférences), et le pattern
+  s'allonge si besoin ; un seul Undo pour la prise et le décalage. Prise
+  en boucle et passages MPC : Ripple ignoré, annoncé. Arrêt sans rien
+  enregistré : tout revient à sa place.
+- **R12 — refus** : ceux de l'étape 28 (lecture et enregistrement pour
+  les éditions, piste gelée, ligne Master) ; un décalage qui dépasserait
+  `Pattern.MAX_BARS` est refusé, bip et message.
+- **R13 — code** : `src/ripple.py`, sans wx (modes, lecture du `.gvp`,
+  plans de décalage à partir de `time_remove` et `time_insert`, pistes
+  visées, longueur) ; l'appli dans `mw_edit_range` et l'éditeur ; aide
+  F1, SPECS.
+
+### Laissé
+
+- Choix du décalage de l'enregistrement au pas (Préférences) ;
+- déplacement de notes (Numpad 4/6 de l'éditeur) en Ripple ;
+- Ripple dans le mode Song (décaler les patterns d'un song) ;
+- Shift+V qui décalerait.
+
+### Étapes
+
+| Étape | Contenu |
+|---|---|
+| 30b1 / 30b2 | correctif R1 : curseur gardé après i / o avec Ctrl+H (essai) ; tests |
+| 30c1 / 30c2 | données : `src/ripple.py`, clé `ripple` du pattern, plans de coupe (avec la longueur, aussi Ctrl+D hors Ripple), de collage et de media (R2, R3, R5-R8, R10, R12) ; tests |
+| 30d1 / 30d2 | appli : dialogue Ctrl+Shift+P, menu Options, Ctrl+X / Ctrl+D / Ctrl+Suppr / Ctrl+V / Insérer un media en Ripple, éditeur MIDI, annonces, F1 (R4-R10) (essai) ; tests |
+| 30e1 / 30e2 | enregistrement en Ripple (R11) (essai) ; tests |
+| 30f1 | clôture : SPECS, changeLog, tag |
+
+### Risques
+
+- Raccourcir le pattern : la boucle, les limiteurs, les tempos et les
+  clips audio au-delà de la nouvelle fin doivent être bornés ou retirés
+  sans erreur ; un song qui joue ce pattern change de durée.
+- Une prise sans boucle qui dépasse la fin du pattern : mesurer à 30e1 ce
+  que fait le lecteur (arrêt, ou pattern allongé comme une prise audio).
+- La suite mise de côté pendant la prise doit revenir même si la prise
+  est arrêtée par Espace, par Échap ou par la fermeture du projet.
+- Notes commencées avant le point de coupe ou de collage : raccourcies
+  comme Ctrl+D (en ms) ; un clip audio à cheval est coupé.
+- Les CC et Pitch Bend en temps flottant gardent leur fraction de pas.
