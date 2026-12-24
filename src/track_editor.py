@@ -243,7 +243,8 @@ class TrackEditor:
             self._set_clipboard(pattern, plan)
         time_remove.apply_remove(pattern, plan)
 
-    def paste(self, pattern, cur_track, dest_bar=0, merge=False, clip_payload=None):
+    def paste(self, pattern, cur_track, dest_bar=0, merge=False, clip_payload=None,
+              max_tracks=None):
         """Colle le presse-papier à partir de cur_track et dest_bar.
 
         merge=False (défaut) : remplace les données existantes — la grille (GRID)
@@ -254,12 +255,16 @@ class TrackEditor:
         Étend le pattern si la zone de collage dépasse sa longueur actuelle.
         clip_payload(payload) -> payload : fichier d'un clip collé dans un
         autre projet (Phase 9 étape 28d1, § 28a1 X14) ; None : inchangé.
+        max_tracks : pistes du presse-papier collées au plus (mode Ripple
+        sur une piste : la première, Phase 9 étape 30c1, R7).
         Retourne False si le presse-papier est vide.
         """
         if self._clipboard is None:
             return False
         cb = self._clipboard
         n_paste   = min(cb.num_tracks, pattern._num_tracks - cur_track)
+        if max_tracks is not None:
+            n_paste = min(n_paste, max_tracks)
         num_steps = min(cb.num_steps, pattern._num_steps)
 
         needed_bars = dest_bar + cb.num_bars
@@ -446,7 +451,7 @@ class TrackEditor:
             payload = {"value": e.get("value")}
         return TapeEvent(etype, channel=channel, payload=payload, time=time)
 
-    def paste_events(self, pattern, target_track, target_offset, merge=False):
+    def paste_events(self, pattern, target_track, target_offset, merge=False, max_tracks=None):
         """Colle le presse-papier d'événements à partir de (target_track,
         target_offset) : chaque événement sur target_track + rel_track, à
         target_offset + rel_offset (fraction de pas gardée).
@@ -456,20 +461,24 @@ class TrackEditor:
         (sauf l'entête de banque), puis le presse-papier est posé ; merge
         vrai (Shift+V) : rien n'est retiré, une note de grille déjà sur la
         même case garde la plus forte vélocité. Les événements hors du
-        pattern, ou sur un pad hors de la grille, sont ignorés. Retourne le
-        nombre d'événements collés."""
+        pattern, ou sur un pad hors de la grille, sont ignorés. max_tracks :
+        pistes du presse-papier collées au plus (mode Ripple sur une piste,
+        Phase 9 étape 30c1, R7). Retourne le nombre d'événements collés."""
         cb = self._event_clipboard
         if cb is None:
             return 0
         total = pattern._num_bars * pattern._num_steps
         n = pattern._num_tracks
-        arrival = [t for t in _range(target_track, target_track + cb.num_tracks) if t < n]
+        span = cb.num_tracks if max_tracks is None else min(cb.num_tracks, max_tracks)
+        arrival = [t for t in _range(target_track, target_track + span) if t < n]
 
         # événements à poser d'abord : rien à poser, rien n'est retiré
         # (Phase 9 étape 29c2, correctif : Ctrl+V vidait la plage d'arrivée
         # sans rien coller, et sans Undo)
         todo = []
         for e in cb.events:
+            if e["rel_track"] >= span:
+                continue
             t, time = target_track + e["rel_track"], target_offset + e["rel_offset"]
             if t >= n or not 0 <= time < total:
                 continue

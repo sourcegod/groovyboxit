@@ -27,7 +27,9 @@
       P, + n ; fins « fin du pattern » (None) gardées telles quelles sans
       la case (elles suivent la nouvelle fin) ;
     - I7 : pattern allongé en mesures entières, au plus MAX_BARS (sinon
-      refusé, rien de changé).
+      refusé, rien de changé) ; grow faux (mode Ripple sur une partie des
+      pistes, Phase 9 étape 30c1, R6) : allongé seulement pour garder la
+      suite poussée.
     Date: Sat, 19/12/2026
     Author: Coolbrother
 """
@@ -92,7 +94,7 @@ def _refuse(plan, message):
 
 def plan_insert_time(pattern, pos, steps, tracks, *, events=True, shift_tempos=False,
                      shift_marks=False, limiters=(None, None), clip_info=None,
-                     start_bpm=None):
+                     start_bpm=None, grow=True):
     """Calcule l'insertion de steps pas à pos (0 à la fin du pattern) sur
     les pistes tracks, sans rien changer. limiters : (gauche, droit) du
     TrackEditor, droit inclus (None : pas de limiteurs). clip_info(payload)
@@ -114,7 +116,13 @@ def plan_insert_time(pattern, pos, steps, tracks, *, events=True, shift_tempos=F
         return _refuse(plan, "Rien à décaler")
     if plan.events and not plan.tracks:
         return _refuse(plan, "Aucune piste")
-    plan.num_bars = math.ceil((total + plan.steps) / pattern._num_steps)
+    if grow:
+        plan.num_bars = math.ceil((total + plan.steps) / pattern._num_steps)
+    else:                                   # Ripple (30c1, R6) : si besoin
+        last = max((int(ev.time) for t in plan.tracks for ev in pattern._tape[t]
+                    if ev.time >= plan.pos), default=None)
+        need = 0 if last is None else math.ceil((last + plan.steps + 1) / pattern._num_steps)
+        plan.num_bars = max(pattern._num_bars, need)
     if plan.num_bars > Pattern.MAX_BARS:
         return _refuse(plan, "Plus de %d mesures" % Pattern.MAX_BARS)
 

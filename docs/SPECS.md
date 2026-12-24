@@ -59,6 +59,7 @@ groovyboxit/
 │   ├── quantize_manager.py # QuantizeManager : quantisation grille/tape, double/halve
 │   ├── record_modes.py   # Options de l'enregistrement : table des modes (extensible), options du projet (Phase 8 étape 16b1)
 │   ├── rack.py           # Rack 16 slots + InstrumentType
+│   ├── ripple.py         # Mode Ripple, auto-décalage (données, sans wx) : modes, targets, plan_cut / apply_cut (longueur, tempos, boucle, limiteurs), plan_push / apply_push, plages poussées par un collage (Phase 9 étape 30c1)
 │   ├── song.py           # Données Song : séquence ordonnée de patterns ; segments figés pour l'export (Phase 8 étape 2b1)
 │   ├── tempo_map.py      # TempoMap : carte de tempo, pas ↔ secondes (Phase 7 étape 19)
 │   ├── track_editor.py   # TrackEditor : sélection multi-pistes, limiteurs, clipboard

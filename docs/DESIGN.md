@@ -25676,3 +25676,35 @@ Ripple Edit de Sonar.
   d'événement compris), B2 (Shift+O n'allonge la liste que par la fin,
   l'index reste sur la ligne), B3 (Ctrl+Début / Ctrl+Fin vont ensuite au
   premier / dernier événement).
+
+### Avancement 30c1 (données : src/ripple.py)
+
+- `src/ripple.py`, sans wx :
+  - modes OFF / TRACK / ALL, `normalize`, `label`, `mode_index` (R2, R3) ;
+  - `targets(mode, cur, sélection, pistes)` → (pistes visées, whole) :
+    TRACK la courante, ALL les sélectionnées sinon toutes, OFF (Ctrl+D)
+    les sélectionnées sinon la courante ; whole = toutes les pistes du
+    pattern, ou une seule piste (R6) ;
+  - `bar_round` (media, prise), `shrunk_bars` (longueur coupée arrondie à
+    la mesure entière, au moins une) ;
+  - `plan_cut` / `apply_cut` : `plan_remove(close=True)` ; whole : pattern
+    raccourci, tempos de la plage retirés et celui qui joue à F ramené à
+    G (tempo de départ si G = 0 : `plan.bpm`), boucle et limiteurs
+    reculés (une position dans la plage revient à G ; plage vide retirée ;
+    au-delà de la nouvelle fin : la fin) ;
+  - `plan_push` / `apply_push` : `plan_insert_time` ; whole : comme
+    Insérer des mesures vides ; sinon `grow=False` ;
+  - `track_paste_span`, `event_paste_span` : plage poussée par Ctrl+V.
+- Précision de R8 : tempos, boucle et limiteurs suivent quand la commande
+  vise toutes les pistes (whole), aussi en Sur toutes les pistes avec une
+  partie des pistes sélectionnées : sinon les pistes non visées ne
+  seraient plus sous leurs tempos.
+- `time_insert.plan_insert_time(grow=True)` : `grow=False` n'allonge le
+  pattern que pour garder la suite poussée.
+- `TrackEditor.paste(max_tracks=)` et `paste_events(max_tracks=)` : Sur
+  une piste, la première piste du presse-papier seule (R7).
+- `Pattern._ripple` (défaut "off"), clé `ripple` du `.gvp` (absente ou
+  inconnue : "off") ; `copy_from` ne la recopie pas (gardée par le pattern
+  du store) ; à faire en 30d1 : Dupliquer le pattern la copie
+  (`_flush_pattern_to_store` ne la touche pas).
+- SPECS : arborescence (`ripple.py`).

@@ -239,6 +239,10 @@ class Pattern:
         self._loop_start  = None  # step de début de boucle (None = début du pattern)
         self._loop_end    = None  # step de fin de boucle   (None = fin du pattern)
         self._loop_count  = 0     # répétitions (0 = infini)
+        # Mode Ripple du pattern (Phase 9 étape 30c1, § 30a1 R3) : ripple.OFF,
+        # TRACK ou ALL ; gardé par le pattern du store (copy_from ne le
+        # recopie pas : le pattern joué ne s'en sert pas)
+        self._ripple      = "off"
 
         self._tracks = [Track(i) for i in range(self._num_tracks)]
 
@@ -753,6 +757,7 @@ class Pattern:
             "loop_start":    self._loop_start,
             "loop_end":      self._loop_end,
             "loop_count":    self._loop_count,
+            "ripple":        self._ripple,                     # 30c1, R3
             "track_slots":   self._track_slots,
             "track_mutes":   self._track_mutes,
             "track_solos":   self._track_solos,
@@ -828,6 +833,8 @@ class Pattern:
         self._loop_start = d.get("loop_start", None)
         self._loop_end   = d.get("loop_end", None)
         self._loop_count = d.get("loop_count", 0)
+        # Mode Ripple (Phase 9 étape 30c1, R3) : absent ou inconnu = Désactivé
+        self._ripple = d.get("ripple") if d.get("ripple") in ("off", "track", "all") else "off"
         if "tape_v2" in d:
             self._num_tracks = d.get("num_tracks", len(d["tape_v2"]))
             self._num_pads   = d.get("num_pads", Pattern.NUM_PADS)
