@@ -25298,3 +25298,99 @@ modes, limiteurs posés après coup, Undo d'une coupe avec l'option cochée.
 - Mutations : 13 (mew_display 9, mew_editing, mew_keymap, menu_bar,
   main_window), toutes tuées (L4 après le cas de l'accord : la ligne
   gardée, pas la première du pas).
+
+## Phase 9 étape 29f1 — Avenant Y14 : noms des notes, clavier virtuel (plan)
+
+Demandes de l'utilisateur à l'essai de 29d1 (projet essai_sfz_7f1.gvp) ;
+décisions du 2026-12-23 et du 2026-12-24 (section « Décisions pour
+l'avenant Y14 » ci-dessus, complétée ici).
+
+### État des lieux constaté en code (2026-12-24, 8046 tests verts)
+
+- `mew_display._event_note_name` / `_event_pitch_number` : une note de
+  grille prend la note jouée seulement si le slot est un synthé WAV
+  (`slot.type == SYNTH`, `playback_kb_notes`) ; banque et SFZ tombent sur
+  `_pad_name` (« Pad_08 ») : c'est le « nom des pads » vu à l'essai. Le
+  tri (29d1) et la boîte d'édition passent déjà par `_grid_plays_notes`
+  et `_grid_note_of` (bonne note pour les trois).
+- Deux conventions de noms :
+  - `synth_engine.midi_to_note_name` (60 = C4) : liste de l'éditeur,
+    boîte d'édition (`mew_display`, `midi_editor_dialogs`), Insérer un
+    événement (`mw_insert_event`), fenêtre principale, MIDI ;
+  - `midi_virtual_keyboard.midi_display_label` (60 = « 61: C5 », numéro
+    compté à partir de 1, octave C0 = 0) : clavier virtuel (liste et
+    annonce) et filtre des événements (`dialogs_temporal`, Note Bas /
+    Note Haut) — d'où l'octave de décalage vue à l'essai.
+- Libellés : mode Notes « 1:1:1  Tr01  C4  Vel:100 … » (nom seul) ; mode
+  Tous « Note, 60 (C4) », pad de kit « Note, 2 (Snare) » (pad compté à
+  partir de 1) ; boîtes de choix « ` 60  C4` ».
+- Clavier virtuel : `wx.ListBox` sans `EVT_LISTBOX_DCLICK` ; sous GTK,
+  Entrée sur une liste est prise par la liste (row-activated) avant
+  `EVT_CHAR_HOOK` (recette de docs/accessibility_orca_gtk.md : 
+  `EVT_LISTBOX_DCLICK` + `wx.GetKeyState`) ; la liste des événements fait
+  déjà ainsi pour Entrée (éditer). Ctrl+Entrée et Shift+Entrée sont libres
+  dans l'éditeur (Ctrl+Entrée : Sélection des pistes, fenêtre principale
+  seule).
+
+### Décisions
+
+**Z1 — Note de grille d'une piste à notes** : synthé, banque et SFZ
+nomment une note de grille par la note jouée (`_grid_note_of`), comme le
+tri et la boîte d'édition ; ligne hors de la gamme jouée : « Pad 8 ».
+
+**Z2 — Une seule convention : 60 = C4** (`midi_to_note_name`) ; le
+clavier virtuel et le filtre s'y alignent ; `midi_display_name` et
+`midi_display_label` retirés.
+
+**Z3 — Libellé « 36: C2 »** (numéro MIDI compté à partir de 0, deux-points,
+nom), fonction commune `synth_engine.note_label(n)` :
+- liste de l'éditeur, mode Notes : note de synthé « 1:1:1  Tr01  36: C2
+  Vel:100  Dur:200ms » ; note de grille d'une piste à notes « 1:1:1  Tr01
+  36: C2  Pad 8  Vel: 85 » (le pad distingue la grille du synthé) ; pad
+  de kit « Pad 2: Snare » ;
+- mode Tous : « Note, 36: C2 », note de grille « Note, 36: C2, Pad 8 »,
+  pad de kit « Note, Pad 2: Snare » ;
+- boîtes de choix de notes : boîte d'édition d'une note, Insérer un
+  événement, filtre (Note Bas / Note Haut), clavier virtuel (liste et
+  annonce « Clavier virtuel : (36: C2) ») ;
+- les autres annonces de la ligne d'état gardent le nom seul (« Inséré
+  (C2) », pavé, gamme) : plus courtes à entendre.
+
+**Z4 — Clavier virtuel** (focus sur sa liste) : Entrée édite la note de la
+ligne courante de la liste des événements (comme Entrée sur cette liste,
+`_edit_note_dialog`) ; Ctrl+Entrée insère sans avancer (Ctrl+U) ;
+Shift+Entrée insère puis avance (Ctrl+I). Par `EVT_LISTBOX_DCLICK` sur le
+clavier virtuel avec `wx.GetKeyState` (Ctrl, Shift) ; si GTK laisse passer
+Ctrl+Entrée ou Shift+Entrée sans « row-activated », la branche du clavier
+de l'éditeur (`_on_key`, focus sur le clavier virtuel) les prend, sans
+double exécution.
+
+**Z5 — Aide F1, SPECS, tests** : aide de l'éditeur (clavier virtuel,
+libellés) ; tests qui figent les anciens libellés ajustés
+(`test_midi_virtual_keyboard.py`, libellés de la liste).
+
+### Laissé
+
+- Choisir la convention d'octave dans les Préférences (Sonar le permet) :
+  non demandé.
+- Le nom des notes de la fenêtre principale (grille, pavé, MIDI) : déjà
+  60 = C4, inchangé.
+
+### Étapes
+
+| Étape | Contenu |
+|---|---|
+| 29f1 | ce plan |
+| 29f2 | appli : Z1 à Z5 (essai) |
+| 29f3 | tests de 29f2 |
+| 29g1 | clôture du chantier 29 : SPECS, changeLog, tag |
+
+### Risques
+
+- Sous GTK, Ctrl+Entrée ou Shift+Entrée peuvent, ou non, déclencher
+  « row-activated » : à vérifier à l'essai, avec Orca ; les deux chemins
+  sont prévus, gardés contre une double insertion.
+- Des tests figent les anciens libellés : les trouver par le passage
+  complet, ne changer que le libellé attendu.
+- La liste du clavier virtuel annonce sa ligne par `SetString` (recette
+  Orca) : garder ce chemin avec le nouveau libellé.
