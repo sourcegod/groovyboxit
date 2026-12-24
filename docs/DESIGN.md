@@ -25708,3 +25708,23 @@ Ripple Edit de Sonar.
   du store) ; à faire en 30d1 : Dupliquer le pattern la copie
   (`_flush_pattern_to_store` ne la touche pas).
 - SPECS : arborescence (`ripple.py`).
+
+### Avancement 30c2 (tests de 30c1)
+
+- Nouveau `tests/test_ripple.py` (90 tests) : modes ; targets ;
+  longueurs ; plan_cut / apply_cut (une partie des pistes, toutes : pattern
+  raccourci, tempos, tempo de départ, boucle, limiteurs) ; plan_push /
+  apply_push (toutes, une partie, début de mesure, MAX_BARS) ;
+  `plan_insert_time(grow=False)` ; plages de Ctrl+V ; `max_tracks` du
+  collage ; `Pattern._ripple`.
+- Deux attentes corrigées au premier passage (pas le code) : un limiteur
+  droit à la fin du pattern reste à la nouvelle fin ; un limiteur gauche
+  ne peut sortir du pattern raccourci (tout recule de la longueur
+  coupée) : les gardes « au-delà de la fin » ne servent qu'à des
+  positions déjà hors du pattern.
+- Mutations : 46 (ripple 36, time_insert 5, track_editor 3, pattern 3 ;
+  script recréé dans /tmp/groovybox-mut/, accord de l'utilisateur) ; 43
+  tuées (B7, C5 après des cas hors du pattern ; E3 après une note poussée
+  pile au début d'une mesure), 3 équivalentes : A5 (une seule piste : la
+  courante couvre déjà toutes les pistes), B1 et B2 (position égale à G
+  ou à F : même résultat par les deux branches).
