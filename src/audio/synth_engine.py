@@ -72,6 +72,13 @@ def midi_to_note_name(midi):
     return f"{_NOTE_NAMES[midi % 12]}{octave}"
 
 
+def note_label(midi):
+    """Libellé d'une note dans les listes et les boîtes de choix : numéro
+    MIDI compté à partir de 0, puis le nom (36 → « 36: C2 », 60 = C4) ;
+    Phase 9 étape 29f2, § 29f1 Z2, Z3."""
+    return f"{midi}: {midi_to_note_name(midi)}"
+
+
 def scale_midi_notes(scale_name, root_midi, count=16):
     """Retourne 'count' notes MIDI consécutives de la gamme à partir de root_midi."""
     intervals = SCALES.get(scale_name, SCALES["chromatic"])

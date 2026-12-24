@@ -25394,3 +25394,37 @@ libellés) ; tests qui figent les anciens libellés ajustés
   complet, ne changer que le libellé attendu.
 - La liste du clavier virtuel annonce sa ligne par `SetString` (recette
   Orca) : garder ce chemin avec le nouveau libellé.
+
+### Avancement 29f2 (appli : Z1 à Z5)
+
+- `synth_engine.note_label(n)` : « 36: C2 » (60 = C4, numéro à partir de
+  0) ; clavier virtuel (liste, annonce), filtre (Note Bas / Note Haut),
+  boîte d'édition d'une note (`mew_display._dialog_note_choices`,
+  `midi_editor_dialogs`), Insérer un événement (`mw_insert_event`) ;
+  `midi_display_name` / `midi_display_label` retirés (Z2, Z3).
+- `mew_display._event_note_name` : note de grille d'une piste à notes par
+  `_grid_plays_notes` + `_grid_note_of` (synthé, banque, SFZ ; ligne hors
+  gamme : « Pad 8 ») (Z1) ; `_note_text` (nouveau) pour les deux modes :
+  « 36: C2 », « 36: C2  Pad 8 » (mode Tous « , Pad 8 »), « Pad 2: Snare »,
+  « Pad 3 » (pad sans nom) ; `_event_pitch_number` retiré (plus utilisé).
+- Clavier virtuel (Z4) : `EVT_LISTBOX_DCLICK` → `_on_vk_activate`
+  (`wx.GetKeyState`) ; branche du clavier de l'éditeur pour Entrée quand
+  le clavier virtuel a le focus (prise sans Skip : pas de row-activated
+  ensuite) ; `_vk_enter` : Entrée = boîte d'insertion de la note du
+  clavier virtuel (Ctrl+Shift+N ; décision de l'essai : pas l'édition de
+  la ligne courante de la liste, pour insérer une note en réglant ses
+  valeurs par défaut), Ctrl+Entrée = Ctrl+U, Shift+Entrée = Ctrl+I.
+- Ajouts de l'essai de 29f2 (demandes de l'utilisateur, rangés dans
+  29f2) :
+  - Entrée sur le clavier virtuel : le curseur va sur la note insérée
+    (`_insert_dialog(follow=True)` ; Ctrl+Shift+N garde le curseur) ;
+  - Numpad 0 (aussi Verr. Num éteint, `WXK_NUMPAD_INSERT`) :
+    `_play_current` joue sans bouger les notes sélectionnées ensemble,
+    sinon l'accord du curseur (arrivé par Gauche / Droite) ou sa note
+    seule (Haut / Bas) ; liste vide : bip.
+- Aide F1, SPECS.
+- Tests ajustés : `test_midi_virtual_keyboard.py` (note_label, annonces),
+  `test_midi_editor_window.py` (libellés du mode Tous, `_note_text` au
+  lieu de `_event_pitch_number`, faux dialogue).
+- Vérifié sur le vrai éditeur par un test temporaire (les deux chemins de
+  chaque touche, libellés des deux modes, clavier virtuel).

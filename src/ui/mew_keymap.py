@@ -212,6 +212,14 @@ class KeymapMixin:
             self._undo_history_dialog()
             return
 
+        # Entrée sur le clavier virtuel (Phase 9 étape 29f2, § 29f1 Z4) : si
+        # GTK la laisse passer jusqu'ici, elle est prise sans Skip, donc sans
+        # « row-activated » ensuite (pas de double insertion)
+        if (not alt and key in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER)
+                and self._vk_lb.HasFocus()):
+            self._vk_enter(ctrl, shift)
+            return
+
         # Entrée : éditer la note sélectionnée
         if not ctrl and not shift and key in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
             self._edit_note_dialog()
@@ -303,6 +311,12 @@ class KeymapMixin:
             return
         if not ctrl and not shift and alt and key == wx.WXK_NUMPAD8:
             self._vk_move(1)
+            return
+
+        # Numpad 0 (aussi Verr. Num éteint) : jouer la sélection, sinon la
+        # note ou l'accord du curseur, sans bouger (Phase 9 étape 29f2)
+        if not ctrl and not shift and not alt and key in (wx.WXK_NUMPAD0, wx.WXK_NUMPAD_INSERT):
+            self._play_current()
             return
 
         # Numpad 5 : position courante ; Ctrl+Numpad 5 : valeur de grille courante

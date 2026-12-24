@@ -231,7 +231,7 @@ class _FakeEventLabelWindow:
     _event_label         = mew.MidiEditorWindow._event_label
     _event_label_notes   = mew.MidiEditorWindow._event_label_notes
     _event_label_all     = mew.MidiEditorWindow._event_label_all
-    _event_pitch_number  = mew.MidiEditorWindow._event_pitch_number
+    _note_text           = mew.MidiEditorWindow._note_text           # 29f2 (Z3)
     _event_note_name     = mew.MidiEditorWindow._event_note_name
     _bbt_str             = mew.MidiEditorWindow._bbt_str
     _pad_name            = lambda self, pad: f"Pad{pad+1:02d}"
@@ -239,6 +239,14 @@ class _FakeEventLabelWindow:
     def __init__(self, view_mode=None, slot_type=InstrumentType.SYNTH, kb_notes_play=None):
         self._parent    = _FakeLabelParent(slot_type, kb_notes_play)
         self._view_mode = self.MODE_ALL if view_mode is None else view_mode
+
+    def _grid_plays_notes(self, track_idx):
+        return self._parent._rack.get_slot(0).type in (InstrumentType.SYNTH,
+                                                       InstrumentType.BANK)
+
+    def _grid_note_of(self, ev):
+        kb = self._parent._router.playback_kb_notes()
+        return kb[ev["pad"]] if ev["pad"] < len(kb) else None
 
 
 def _note_ev(track=0, pad=60, vel=100, dur=500, etype=ETYPE_PATCH, channel=0):
@@ -264,9 +272,8 @@ def test_event_label_mode_all_uses_new_format():
 def test_event_label_all_note_patch_format():
     win  = _FakeEventLabelWindow()
     ev   = _note_ev(track=0, pad=60, vel=100, dur=500, channel=0)
-    name = midi_to_note_name(60)
     assert win._event_label_all(0, ev) == \
-        f"  1: 1:1:1, Canal 1, Note, 60 ({name}), Durée 500ms, Vel 100"
+        "  1: 1:1:1, Canal 1, Note, 60: C4, Durée 500ms, Vel 100"            # 29f2 (Z3)
 
 
 def test_event_label_all_note_selected_marks_line():
@@ -384,28 +391,48 @@ def test_event_label_all_pgm_index_is_list_position():
     assert win._event_label_all(3, _pgm_ev()).strip().startswith("4:")
 
 
-def test_event_pitch_number_patch_is_raw_midi_note():
+def test_note_text_patch_is_number_and_name():
+    """« 36: C2 » (Phase 9 étape 29f2, § 29f1 Z3)."""
     win = _FakeEventLabelWindow()
-    ev  = {"etype": ETYPE_PATCH, "pad": 60, "track": 0}
-    assert win._event_pitch_number(ev) == 60
+    assert win._note_text({"etype": ETYPE_PATCH, "pad": 36, "track": 0}) == "36: C2"
 
 
-def test_event_pitch_number_kit_is_pad_index_1based():
+def test_note_text_kit_is_pad_and_name():
     win = _FakeEventLabelWindow()
-    ev  = {"etype": ETYPE_KIT, "pad": 3, "track": 0}
-    assert win._event_pitch_number(ev) == 4
+    assert win._note_text({"etype": ETYPE_KIT, "pad": 3, "track": 0}) == "Pad 4: Pad04"
 
 
-def test_event_pitch_number_grid_synth_resolves_real_midi_note():
+def test_note_text_grid_of_a_note_track_shows_the_note_and_the_pad():
     win = _FakeEventLabelWindow(slot_type=InstrumentType.SYNTH, kb_notes_play=[48, 50, 52])
     ev  = {"etype": ETYPE_GRID, "pad": 1, "track": 0}
-    assert win._event_pitch_number(ev) == 50                  # jouée, pas 38 (jeu en direct)
+    assert win._note_text(ev) == "50: D3  Pad 2"                 # jouée, pas 38 (jeu en direct)
+    assert win._note_text(ev, sep=", ") == "50: D3, Pad 2"
 
 
-def test_event_pitch_number_grid_kit_is_pad_index_1based():
+def test_note_text_grid_of_a_bank_track_shows_the_note():
+    """Banque (et SFZ) : la note jouée, plus le nom du pad (Z1)."""
+    win = _FakeEventLabelWindow(slot_type=InstrumentType.BANK, kb_notes_play=[36, 38])
+    ev  = {"etype": ETYPE_GRID, "pad": 0, "track": 0}
+    assert win._note_text(ev) == "36: C2  Pad 1"
+    assert win._event_note_name(ev) == "C2"
+
+
+def test_note_text_grid_line_without_a_note():
+    win = _FakeEventLabelWindow(slot_type=InstrumentType.SYNTH, kb_notes_play=[48])
+    ev  = {"etype": ETYPE_GRID, "pad": 5, "track": 0}
+    assert win._note_text(ev) == "Pad 6" and win._event_note_name(ev) == "Pad 6"
+
+
+def test_note_text_grid_kit_is_the_pad():
     win = _FakeEventLabelWindow(slot_type=InstrumentType.KIT)
     ev  = {"etype": ETYPE_GRID, "pad": 2, "track": 0}
-    assert win._event_pitch_number(ev) == 3
+    assert win._note_text(ev) == "Pad 3: Pad03"
+
+
+def test_note_text_unnamed_pad():
+    win = _FakeEventLabelWindow(slot_type=InstrumentType.KIT)
+    win._pad_name = lambda pad: f"Pad_{pad+1:02d}"
+    assert win._note_text({"etype": ETYPE_GRID, "pad": 2, "track": 0}) == "Pad 3"
 
 
 # ---------------------------------------------------------------------------
@@ -584,6 +611,7 @@ class _FakeDialogPattern:
 
 class _FakeDialogChoicesWindow:
     _dialog_note_choices = mew.MidiEditorWindow._dialog_note_choices
+    _note_text           = mew.MidiEditorWindow._note_text           # 29f2 (Z3)
     _pad_names_list      = mew.MidiEditorWindow._pad_names_list
     _pad_name            = lambda self, pad: f"Pad{pad+1:02d}"
 

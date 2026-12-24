@@ -949,14 +949,26 @@ Alt+Shift+T      Dialogue Tempo, comme la fenêtre principale
                  sur sa hauteur réelle, convertie en note enregistrée hors des notes
                  de la grille ; piste de kit : 0..num_pads-1)
   Ctrl+Num 2 / Ctrl+Num 8  Pitch ±1 octave (mêmes bornes)
+  NumPad 0       Jouer, sans bouger, les notes sélectionnées, sinon l'accord du
+                 curseur (arrivé par ←/→) ou sa note seule (arrivé par ↑/↓)
   NumPad 5       Afficher la position courante
   Ctrl+NumPad 5  Afficher la valeur de grille courante
   NumPad - / +   Diminuer / augmenter la valeur de grille courante
 
-  -- Clavier virtuel (liste des 128 notes C0..G10) --
+  -- Clavier virtuel (liste des 128 notes, « 36: C2 », 60 = C4) --
   ↑ / ↓          (focus sur le clavier virtuel) Note précédente/suivante, jouée et annoncée
+  Entrée         (focus sur le clavier virtuel) Insérer la note avec la boîte
+                 d'insertion (comme Ctrl+Shift+N) : durée et vélocité modifiables,
+                 gardées pour les insertions suivantes
+  Ctrl+Entrée    (focus sur le clavier virtuel) Insérer la note sans avancer (Ctrl+U)
+  Shift+Entrée   (focus sur le clavier virtuel) Insérer la note puis avancer (Ctrl+I)
   Alt+NumPad 2/8 Note du clavier virtuel ±1 demi-ton (raccourci global, quel
                  que soit le focus) ; sert de source par défaut pour Ctrl+I/Ctrl+U
+
+  Noms des notes : une seule convention, 60 = C4, numéro compté à partir de 0
+  (« 36: C2 ») dans la liste, le clavier virtuel, le filtre et les boîtes de
+  notes ; une note de grille d'une piste à notes montre aussi son pad
+  (« 36: C2  Pad 8 »), un pad de kit son nom (« Pad 2: Snare »)
 
   -- Transport (partagé avec la fenêtre principale) --
   Espace / P       Play / Pause pattern

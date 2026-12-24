@@ -1,5 +1,5 @@
 import wx
-from audio.synth_engine import midi_to_note_name
+from audio.synth_engine import midi_to_note_name, note_label
 from pattern import ETYPE_GRID, ETYPE_PATCH
 from midi.midi_parser import describe_cc, describe_program
 from ui.gtk_listbox import select_with_cursor
@@ -62,7 +62,7 @@ class _NoteEditDialog(wx.Dialog):
             self._inst_lb.SetSelection(min(max(ev["pad"], 0), num_pads - 1))
         else:
             inst_lbl      = wx.StaticText(self, label="Note :")
-            note_choices  = [f"{i:3d}  {midi_to_note_name(i)}" for i in range(128)]
+            note_choices  = [note_label(i) for i in range(128)]
             self._inst_lb = wx.ListBox(self, choices=note_choices,
                                        style=wx.LB_SINGLE, size=(160, 200))
             self._inst_lb.SetSelection(min(max(ev["pad"], 0), 127))

@@ -336,7 +336,7 @@ class EditingMixin:
         else:
             self._set_status(f"Inséré ({name})")
 
-    def _insert_dialog(self):
+    def _insert_dialog(self, follow=False):
         """Ctrl+Shift+I : dialog note/durée/vélocité, insertion sans déplacer
         le curseur d'édition/lecture (ni le playhead, ni la sélection liste)."""
         pat       = self._parent._player._pattern
@@ -361,6 +361,11 @@ class EditingMixin:
                 if self._parent._player.playing:
                     self._parent._player._wakeup.set()
                 self._refresh()
+                # depuis le clavier virtuel (Entrée), le curseur va sur la
+                # note insérée (Phase 9 étape 29f2, essai de l'utilisateur)
+                found = self._find_event_index(new_ev) if follow else None
+                if found is not None:
+                    self._navigate_to(found)
                 bbt  = self._bbt_str(new_ev["bar"], new_ev["step"])
                 name = self._event_note_name(new_ev)
                 self._set_status(f"Note insérée ({name})  {bbt}")

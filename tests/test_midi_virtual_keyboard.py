@@ -126,35 +126,27 @@ class _FakeVkWindow:
 
 
 # ---------------------------------------------------------------------------
-# midi_display_name
+# note_label : une seule convention, 60 = C4, numéro compté à partir de 0
+# (Phase 9 étape 29f2, § 29f1 Z2, Z3 ; midi_display_name et
+# midi_display_label, C0 = 0 et numéro à partir de 1, retirés)
 # ---------------------------------------------------------------------------
 
-def test_midi_display_name_c4():
-    assert vkmod.midi_display_name(48) == "C4"
+def test_note_label_c4_is_60():
+    assert vkmod.note_label(60) == "60: C4"
 
 
-def test_midi_display_name_c0():
-    assert vkmod.midi_display_name(0) == "C0"
+def test_note_label_c2_is_36():
+    assert vkmod.note_label(36) == "36: C2"
 
 
-def test_midi_display_name_sharp():
-    assert vkmod.midi_display_name(49) == "C#4"
+def test_note_label_sharp_and_ends():
+    assert vkmod.note_label(49) == "49: C#3"
+    assert vkmod.note_label(0) == "0: C-1" and vkmod.note_label(127) == "127: G9"
 
 
-# ---------------------------------------------------------------------------
-# midi_display_label (numéro 1-based + nom anglo, pour la listbox et les annonces)
-# ---------------------------------------------------------------------------
-
-def test_midi_display_label_c4():
-    assert vkmod.midi_display_label(48) == "49: C4"
-
-
-def test_midi_display_label_sharp():
-    assert vkmod.midi_display_label(49) == "50: C#4"
-
-
-def test_midi_display_label_c5():
-    assert vkmod.midi_display_label(60) == "61: C5"
+def test_old_names_removed():
+    assert not hasattr(vkmod, "midi_display_name")
+    assert not hasattr(vkmod, "midi_display_label")
 
 
 # ---------------------------------------------------------------------------
@@ -225,7 +217,7 @@ def test_vk_move_up_plays_and_updates_selection():
     assert win._vk_note == 49
     assert win._vk_lb.GetSelection() == 49
     assert parent._router.synth.played == [(49, 1.0, 500)]
-    assert win._status_ctrl.last == "Clavier virtuel: (50: C#4)"
+    assert win._status_ctrl.last == "Clavier virtuel: (49: C#3)"         # 29f2
 
 
 def test_vk_move_forces_name_change_via_set_string():
@@ -234,7 +226,7 @@ def test_vk_move_forces_name_change_via_set_string():
     parent = _FakeParent(InstrumentType.SYNTH)
     win = _FakeVkWindow(parent, vk_note=48)
     win._vk_move(1)
-    assert win._vk_lb.set_string_calls == [(49, "50: C#4")]
+    assert win._vk_lb.set_string_calls == [(49, "49: C#3")]
 
 
 def test_vk_move_down():
@@ -279,7 +271,7 @@ def test_on_vk_listbox_select_plays_and_updates_note():
     win._on_vk_listbox_select(None)
     assert win._vk_note == 60
     assert parent._router.synth.played == [(60, 1.0, 500)]
-    assert win._status_ctrl.last == "Clavier virtuel: (61: C5)"
+    assert win._status_ctrl.last == "Clavier virtuel: (60: C4)"         # 29f2
 
 
 def test_on_vk_listbox_select_skips_announce_once():

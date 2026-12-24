@@ -2471,6 +2471,13 @@ Suppr sans sélection supprime la seule ligne du curseur (essai de 29c1).
 Affichage > Afficher seulement la plage des limiteurs (Ctrl+H, éditeur seul, Phase 9 étape 29e1) :
 case décochée par défaut et gardée pour la session ; cochée, la liste ne montre que ce qui commence
 entre les limiteurs (droit exclu ; sans limiteurs, tout le pattern) et suit les limiteurs posés.
+Noms des notes (Phase 9 étape 29f2) : une seule convention, 60 = C4, libellé « 36: C2 » (numéro MIDI
+compté à partir de 0) dans la liste de l'éditeur, le clavier virtuel, le filtre, la boîte d'édition
+d'une note et Insérer un événement ; une note de grille d'une piste à notes (synthé, banque, SFZ) prend
+la note jouée, avec son pad (« 36: C2  Pad 8 », mode Tous « Note, 36: C2, Pad 8 ») ; pad de kit
+« Pad 2: Snare » ; les annonces gardent le nom seul. Clavier virtuel : Entrée insère la note par la boîte
+d'insertion (Ctrl+Shift+N, curseur sur la note insérée), Ctrl+Entrée insère sans avancer, Shift+Entrée insère puis avance.
+Numpad 0 joue, sans bouger, les notes sélectionnées, sinon l'accord ou la note du curseur.
 
 Le presse-papier est **cross-pattern** et dure toute la session : on peut copier d'un pattern
 et coller dans un autre, ou dans un autre projet ouvert ensuite. Il n'est pas enregistré dans

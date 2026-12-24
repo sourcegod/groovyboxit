@@ -1,4 +1,4 @@
-from audio.synth_engine import midi_to_note_name
+from audio.synth_engine import midi_to_note_name, note_label
 from rack import InstrumentType
 from pattern import ETYPE_GRID, ETYPE_KIT, ETYPE_PATCH
 from midi.midi_parser import describe_cc, describe_program
@@ -31,15 +31,12 @@ class DisplayMixin:
         if etype == ETYPE_KIT:
             return self._pad_name(pad_val)
 
-        # etype == ETYPE_GRID : vérifier le slot de la piste
-        track_idx = ev["track"]
-        slot_idx  = self._parent._router.slot_for_track(track_idx)
-        slot      = self._parent._rack.get_slot(slot_idx)
-        if slot.type == InstrumentType.SYNTH:
-            kb = self._parent._router.playback_kb_notes()   # notes jouées (15c2)
-            if pad_val < len(kb):
-                return midi_to_note_name(kb[pad_val])
-            return f"Note_{pad_val+1:02d}"
+        # etype == ETYPE_GRID : note jouée sur une piste à notes (synthé,
+        # banque, SFZ : Phase 9 étape 29f2, § 29f1 Z1 ; avant, seul le synthé
+        # WAV la donnait, banque et SFZ montraient le pad), sinon le pad
+        if self._grid_plays_notes(ev["track"]):
+            note = self._grid_note_of(ev)
+            return midi_to_note_name(note) if note is not None else f"Pad {pad_val + 1}"
         return self._pad_name(pad_val)
 
     # Notes de grille sur 128 notes (Phase 9 étape 5b1, § 5a) ----------
@@ -86,7 +83,7 @@ class DisplayMixin:
 
     def _dialog_note_choices(self, ev, pattern):
         """Choix + sélection initiale du listbox « Note » du dialog d'édition
-        (Entrée) — même convention que _event_note_name/_event_pitch_number :
+        (Entrée) — même convention que _event_note_name/_note_text :
         GRID → pad["pad"] est un index de pad (résolu en note réelle pour un
         slot synthé, en nom de pad sinon), KIT/PATCH → pad["pad"] est déjà la
         valeur brute affichée directement (nom de pad pour KIT, note MIDI pour
@@ -99,7 +96,7 @@ class DisplayMixin:
         if etype == ETYPE_GRID and self._grid_plays_notes(ev["track"]):
             # 128 notes, la note jouée présélectionnée (Phase 9 étape 5b1)
             note    = self._grid_note_of(ev)
-            choices = [f"{i:3d}  {midi_to_note_name(i)}" for i in range(128)]
+            choices = [note_label(i) for i in range(128)]     # 29f2, Z3
             sel     = min(max(note if note is not None else 60, 0), 127)
         elif etype == ETYPE_GRID:
             num_pads  = pattern._num_pads
@@ -107,7 +104,8 @@ class DisplayMixin:
             choices   = [f"{i+1:3d}  {name}" for i, name in enumerate(names)]
             sel       = min(max(pad_val, 0), num_pads - 1)
         elif etype == ETYPE_KIT:
-            choices   = [f"{i:3d}  {self._pad_name(i)}" for i in range(128)]
+            choices   = [self._note_text({"etype": ETYPE_KIT, "pad": i, "track": ev["track"]})
+                         for i in range(128)]                              # 29f2, Z3
             sel       = min(max(pad_val, 0), 127)
         else:  # ETYPE_PATCH : note MIDI brute — même fonction de nommage
                # que _event_note_name (midi_to_note_name, C4=60), PAS
@@ -116,7 +114,7 @@ class DisplayMixin:
                # n'affiche pas le même nom que celui vu dans la liste des
                # événements (ex. MIDI 57 = "A3" dans la liste vs "A4" avec
                # midi_display_name — bug signalé).
-            choices   = [f"{i:3d}  {midi_to_note_name(i)}" for i in range(128)]
+            choices   = [note_label(i) for i in range(128)]  # 29f2, Z3
             sel       = min(max(pad_val, 0), 127)
         return choices, sel
 
@@ -252,26 +250,24 @@ class DisplayMixin:
         if refresh_grid is not None:
             refresh_grid()
 
-    def _event_pitch_number(self, e):
-        """Numéro affiché à côté du nom (_event_note_name) : note MIDI brute
-        (0-127) pour PATCH et GRID/synth, numéro de pad 1-based sinon —
-        même logique de branchement que _event_note_name (canal/pitch réel
-        par piste non modélisé pour l'instant, voir
-        project_event_list_window_todo)."""
-        etype   = e.get("etype", ETYPE_GRID)
-        pad_val = e["pad"]
+    def _note_text(self, e, sep="  "):
+        """Note d'une ligne de la liste (Phase 9 étape 29f2, § 29f1 Z3) :
+        « 36: C2 » (note de synthé), « 36: C2  Pad 8 » (note de grille d'une
+        piste à notes : le pad distingue la grille du synthé ; sep : « , »
+        en mode Tous), « Pad 2: Snare » (pad de kit), « Pad 8 » (ligne de
+        grille hors de la gamme jouée)."""
+        etype, pad = e.get("etype", ETYPE_GRID), e["pad"]
         if etype == ETYPE_PATCH:
-            return pad_val
-        if etype == ETYPE_KIT:
-            return pad_val + 1
-        track_idx = e["track"]
-        slot_idx  = self._parent._router.slot_for_track(track_idx)
-        slot      = self._parent._rack.get_slot(slot_idx)
-        if slot.type == InstrumentType.SYNTH:
-            kb = self._parent._router.playback_kb_notes()   # notes jouées (15c2)
-            if pad_val < len(kb):
-                return kb[pad_val]
-        return pad_val + 1
+            return note_label(pad)
+        if etype == ETYPE_GRID and self._grid_plays_notes(e["track"]):
+            note = self._grid_note_of(e)
+            if note is None:
+                return f"Pad {pad + 1}"
+            return f"{note_label(note)}{sep}Pad {pad + 1}"
+        name = self._pad_name(pad)
+        if name == f"Pad_{pad + 1:02d}":                     # pad sans nom
+            return f"Pad {pad + 1}"
+        return f"Pad {pad + 1}: {name}"
 
     def _event_label(self, i, e, selected=False):
         """i = position (0-based) de l'événement dans self._events.
@@ -287,14 +283,14 @@ class DisplayMixin:
         """Format historique du mode Notes (Ctrl+1) — inchangé."""
         mark = "* " if selected else "  "   # comme les pistes et le navigateur (25b4)
         if e["type"] == "note":
-            name = self._event_note_name(e)
+            name = self._note_text(e)                       # « 36: C2 » (29f2, Z3)
             bbt  = self._bbt_str(e["bar"], e["step"])
             if e["etype"] == ETYPE_GRID:
                 return (f"{mark}{bbt}  Tr{e['track']+1:02d}  "
-                        f"{name:<6}  Vel:{e['vel']:3d}")
+                        f"{name}  Vel:{e['vel']:3d}")
             else:
                 return (f"{mark}{bbt}  Tr{e['track']+1:02d}  "
-                        f"{name:<6}  Vel:{e['vel']:3d}  "
+                        f"{name}  Vel:{e['vel']:3d}  "
                         f"Dur:{e['dur']}ms  [{e['etype']}]")
         elif e["type"] == "bend":
             bbt = self._bbt_str(e["bar"], e["step"])
@@ -316,11 +312,9 @@ class DisplayMixin:
         mark = "* " if selected else "  "   # comme les pistes et le navigateur (25b4)
         bbt  = self._bbt_str(e["bar"], e["step"])
         if e["type"] == "note":
-            name   = self._event_note_name(e)
-            number = self._event_pitch_number(e)
             canal  = e.get("channel", 0) + 1
             return (f"{mark}{i+1}: {bbt}, Canal {canal}, Note, "
-                    f"{number} ({name}), Durée {e['dur']}ms, Vel {e['vel']}")
+                    f"{self._note_text(e, sep=', ')}, Durée {e['dur']}ms, Vel {e['vel']}")
         elif e["type"] == "bend":
             return (f"{mark}{i+1}: {bbt}, Canal {e.get('channel', 0) + 1}, Pitch Bend, "
                     f"Valeur {e['value']:+d}")

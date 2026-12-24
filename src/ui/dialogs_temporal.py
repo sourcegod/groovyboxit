@@ -786,8 +786,8 @@ class EventFilterDialog(wx.Dialog):
         # --- StaticBox Notes ---
         notes_box   = wx.StaticBox(self, label="Notes")
         notes_sizer = wx.StaticBoxSizer(notes_box, wx.VERTICAL)
-        from ui.midi_virtual_keyboard import midi_display_label
-        note_choices = [midi_display_label(i) for i in range(128)]
+        from audio.synth_engine import note_label        # 60 = C4 (29f2, Z2)
+        note_choices = [note_label(i) for i in range(128)]
 
         note_lo_label = wx.StaticText(self, label="Note Bas :")
         self._note_lo_lb = wx.ListBox(self, choices=note_choices, style=wx.LB_SINGLE,

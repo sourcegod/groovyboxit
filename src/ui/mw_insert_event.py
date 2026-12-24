@@ -11,7 +11,7 @@
 """
 import wx
 
-from audio.synth_engine import midi_to_note_name
+from audio.synth_engine import midi_to_note_name, note_label
 from midi.midi_editor import MidiEditor
 from midi.midi_parser import describe_cc, describe_program
 from pattern import ETYPE_GRID, ETYPE_KIT, ETYPE_PATCH, Pattern
@@ -55,7 +55,7 @@ class InsertEventMixin:
         """(etype, libellés) des notes de la piste, comme « Insérer une note »
         de l'éditeur : 128 notes (synthé, banque, SFZ, kit pitché), ou pads."""
         _idx, slot = self._router._eff_slot(track)
-        notes = [f"{n:3d}  {midi_to_note_name(n)}" for n in range(128)]
+        notes = [note_label(n) for n in range(128)]
         if slot.plays_notes:
             return ETYPE_PATCH, notes
         synth = self._router.kit_synth

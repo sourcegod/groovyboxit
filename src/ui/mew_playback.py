@@ -122,6 +122,34 @@ class PlaybackMixin:
             )
             self._preview_timer.start()
 
+    def _play_current(self):
+        """Numpad 0 (Phase 9 étape 29f2, demande de l'utilisateur) : joue,
+        sans bouger, les notes sélectionnées ensemble, sinon l'accord du
+        curseur (arrivé par Gauche / Droite) ou sa note seule (Haut / Bas),
+        comme la dernière écoute."""
+        if not self._events:
+            wx.Bell()
+            return
+        sel = [i for i in sorted(self._selected_indices)
+               if i < len(self._events) and self._events[i].get("type") == "note"]
+        if sel:
+            self._stop_preview()
+            dur_ms = 500
+            for i in sel:
+                result = self._play_event(self._events[i])
+                if result is not None:
+                    dur_ms = max(dur_ms, result)
+            if self._preview_midis:
+                self._preview_timer = threading.Timer(
+                    dur_ms / 1000.0, lambda: wx.CallAfter(self._stop_preview))
+                self._preview_timer.start()
+            return
+        cur = min(self._midi_editor._cur_idx, len(self._events) - 1)
+        if self._group_entry:
+            self._play_group_at(cur)
+        else:
+            self._play_single_at(cur)
+
     def _play_single_at(self, idx):
         """Stop le preview précédent et joue uniquement la note à idx."""
         self._stop_preview()
