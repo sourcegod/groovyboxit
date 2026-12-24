@@ -25261,3 +25261,27 @@ modes, limiteurs posés après coup, Undo d'une coupe avec l'option cochée.
   non monotone, ligne sans note, piste de kit par pad), Bas dans l'accord.
 - Mutations : 12 (mew_display 8, mew_keymap 2, menu_bar 2), toutes tuées
   (H6 après un test du kit avec une note jouée qui descend).
+
+### Avancement 29e1 (avenant Y13 : plage des limiteurs seule, Ctrl+H)
+
+- Menu Affichage : case « Afficher seulement la &plage des limiteurs »
+  après « Liste des événements », Ctrl+H, éditeur seul
+  (`check="_range_only_shown"`) ; la fenêtre principale garde Ctrl+H pour
+  Pattern > Doubler (l'élément de l'éditeur y est grisé).
+- État de session : `MainWindow._midi_editor_range_only` (False au
+  démarrage, ni projet ni configuration).
+- `mew_display._refresh` : bornes des limiteurs passées à
+  `get_note_events` / `get_all_events` seulement si la case est cochée ;
+  la liste suit donc les limiteurs posés (I, O, Shift+I, Shift+O,
+  Ctrl+Shift+I, Ctrl+Début / Ctrl+Fin refont la liste).
+- `_toggle_range_only` (Ctrl+H, `mew_keymap`) : liste refaite, curseur sur
+  la même ligne si elle y est encore, sinon la plus proche ; annonces
+  « Plage des limiteurs seule : de 1:2:1 à 1:3:3 » (« , liste vide » si
+  rien), « … : tout le pattern (aucun limiteur) », « Tout le pattern ».
+- Insertion hors de la liste : « hors de la liste (plage des limiteurs ou
+  pistes sélectionnées) » si la case est cochée.
+- Aide F1, SPECS.
+- Tests ajustés : `test_track_effects.py` (cases à cocher de la barre),
+  `test_menu_bar.py` (éléments grisés : principale + 1, Songs 138).
+- Vérifié sur le vrai éditeur par un test temporaire (touche et menu,
+  limiteur posé après coup, curseur gardé, annonces).

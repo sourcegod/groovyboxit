@@ -257,6 +257,9 @@ MENUS = [
         SEP,
         Item("&Notes", "Ctrl+1", windows=(MIDI,)),
         Item("&Liste des événements", "Ctrl+2", windows=(MIDI,)),
+        # Phase 9 étape 29e1 (Y13) : liste bornée aux limiteurs, à la demande
+        Item("Afficher seulement la &plage des limiteurs", "Ctrl+H", windows=(MIDI,),
+             check="_range_only_shown"),
         Item("&Rafraîchir", "R", windows=(MIDI,)),                   # 3f1
         SEP,
         # Phase 9 étape 14f1 (§ 14a M3) : ligne Master après la dernière piste

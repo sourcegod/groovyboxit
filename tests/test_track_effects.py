@@ -1961,7 +1961,8 @@ class _CheckFrame(wx.Frame):
         self.state = {"_fx_menu_active": on, "_fx_menu_chain_bypass": False,
                       "_fx_menu_all_bypass": on,
                       "_fx_menu_post_fader": False,                  # menu Mixer (13d1)
-                      "_master_menu_shown": False}                   # Affichage (Phase 9 étape 14f1)
+                      "_master_menu_shown": False,                   # Affichage (Phase 9 étape 14f1)
+                      "_range_only_shown": False}                    # éditeur MIDI (29e1)
         for name in self.state:
             setattr(self, name, lambda n=name: self.state[n])
         menu_bar.install(self, kind)
@@ -1995,7 +1996,8 @@ def test_checks_set_when_the_bar_is_built():
         assert frame.checks() == {"Activer / retirer les effets": True,
                                   "Bypass de la chaîne": False, "Bypass des effets": True,
                                   "Effets Pré-Fader": False,
-                                  "Afficher la piste Master": False}
+                                  "Afficher la piste Master": False,
+                                  "Afficher seulement la plage des limiteurs": False}
     finally:
         frame.Destroy()
 
@@ -2009,7 +2011,8 @@ def test_refresh_checks_follows_the_window_state():
         assert frame.checks() == {"Activer / retirer les effets": True,
                                   "Bypass de la chaîne": False, "Bypass des effets": True,
                                   "Effets Pré-Fader": False,
-                                  "Afficher la piste Master": False}
+                                  "Afficher la piste Master": False,
+                                  "Afficher seulement la plage des limiteurs": False}
         frame.state["_fx_menu_active"] = False
         frame.ProcessEvent(wx.MenuEvent(wx.wxEVT_MENU_OPEN, 0, None))      # ouverture d'un menu
         assert frame.checks()["Activer / retirer les effets"] is False

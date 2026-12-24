@@ -183,6 +183,11 @@ class KeymapMixin:
             self._paste_events(merge=True)
             return
 
+        # Ctrl+H : plage des limiteurs seule (Phase 9 étape 29e1, Y13)
+        if ctrl and not shift and not alt and (ukey in (ord('h'), ord('H')) or key == ord('H')):
+            self._toggle_range_only()
+            return
+
         # Ctrl+D : couper sans silence ; Ctrl+Suppr : effacer sans
         # presse-papier (Phase 9 étape 29c1, § 29a1 Y3, Y4)
         if ctrl and not shift and not alt and (ukey in (ord('d'), ord('D')) or key == ord('D')):

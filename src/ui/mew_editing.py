@@ -52,6 +52,8 @@ class EditingMixin:
                 return ""
         if new_ev["type"] != "note" and self._view_mode == self.MODE_NOTES:
             return " — visible en Tous les événements (Ctrl+2)"
+        if self._range_only_shown():
+            return " — hors de la liste (plage des limiteurs ou pistes sélectionnées)"
         return " — hors de la liste (pistes sélectionnées)"
 
     def _edit_note_dialog(self):

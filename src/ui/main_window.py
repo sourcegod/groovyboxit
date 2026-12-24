@@ -197,6 +197,9 @@ class MainWindow(PatternMixin, SongMixin, ProjectMixin, TrackMixin, PadMixin,
         self._song_window         = None
         self._midi_editor_window  = None
         self._midi_editor_view_mode = 0   # dernier mode utilisé (0=notes piste, 1=tous)
+        # Affichage > Afficher seulement la plage des limiteurs (Ctrl+H de
+        # l'éditeur MIDI, Phase 9 étape 29e1, Y13) : gardé pour la session
+        self._midi_editor_range_only = False
         self._pre_song_pattern_idx = 0
         self._player._pattern_list_ref     = self._pattern_list
         self._player._on_song_advance_cb   = lambda idx: wx.CallAfter(self._on_song_advance, idx)

@@ -1053,7 +1053,8 @@ def test_greyed_items_of_each_window():
                         "Dupliquer l'événement", "Dupliquer sans avancer", "Rafraîchir",
                         "Raccourcir", "Rallonger", "Reculer", "Avancer", "Vélocité −",
                         "Vélocité +", "Demi-ton −", "Demi-ton +", "Octave −", "Octave +",
-                        "Aucun effet MIDI pour l'instant"},           # 11d1
+                        "Aucun effet MIDI pour l'instant",            # 11d1
+                        "Afficher seulement la plage des limiteurs"},  # 29e1
     }
     frames = []
     try:
@@ -1083,7 +1084,9 @@ def test_greyed_items_of_each_window():
         # Phase 9 étape 26f1 : + 1 pour Songs (Série de contrôleurs…, principale et éditeur)
         # Phase 9 étape 29c1 : - 3 pour l'éditeur (Couper sans silence, Coller par
         # fusion, Effacer sans presse-papier aussi dans l'éditeur)
-        assert len(greyed[menu_bar.MIDI]) == 93 and len(greyed[menu_bar.SONGS]) == 137
+        # Phase 9 étape 29e1 : + 1 pour Songs (Afficher seulement la plage des
+        # limiteurs, éditeur seul)
+        assert len(greyed[menu_bar.MIDI]) == 93 and len(greyed[menu_bar.SONGS]) == 138
         # Fichier, Fenêtres, Aide jamais grisés
         for kind in menu_bar.ALL:
             for text in ("Nouveau projet", "Ouvrir un projet…", "Enregistrer sous…",

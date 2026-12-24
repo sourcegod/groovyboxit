@@ -2467,6 +2467,9 @@ fusionne ; un seul des deux presse-papiers à la fois, Ctrl+V colle la dernière
 fenêtres. Refusées aussi sur une piste audio (l'éditeur ne montre pas les clips). La liste de
 l'éditeur montre tout le pattern, quels que soient les limiteurs, et la sélection ne les déplace pas ;
 Suppr sans sélection supprime la seule ligne du curseur (essai de 29c1).
+Affichage > Afficher seulement la plage des limiteurs (Ctrl+H, éditeur seul, Phase 9 étape 29e1) :
+case décochée par défaut et gardée pour la session ; cochée, la liste ne montre que ce qui commence
+entre les limiteurs (droit exclu ; sans limiteurs, tout le pattern) et suit les limiteurs posés.
 
 Le presse-papier est **cross-pattern** et dure toute la session : on peut copier d'un pattern
 et coller dans un autre, ou dans un autre projet ouvert ensuite. Il n'est pas enregistré dans

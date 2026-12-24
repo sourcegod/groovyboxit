@@ -149,6 +149,50 @@ class DisplayMixin:
                 f"Pat:{pat._num_bars}M×{pat._num_steps}P  {n} événement(s)"
             )
 
+    # Plage des limiteurs seule (Phase 9 étape 29e1, § 29a1 avenant Y13) --
+
+    def _range_only_shown(self):
+        """Case du menu Affichage : la liste ne montre que la plage des
+        limiteurs."""
+        return bool(getattr(self._parent, "_midi_editor_range_only", False))
+
+    _LINE_KEYS = ("type", "track", "offset", "event_idx", "pad", "cc_num", "tempo_idx")
+
+    def _toggle_range_only(self):
+        """Ctrl+H : coche ou décoche la plage des limiteurs seule ; la
+        liste est refaite, le curseur garde sa ligne si elle y est encore,
+        sinon la plus proche ; annonce de la plage montrée."""
+        cur = None
+        if self._events:
+            e = self._events[min(self._midi_editor._cur_idx, len(self._events) - 1)]
+            cur = {k: e.get(k) for k in self._LINE_KEYS}
+        on = not self._range_only_shown()
+        self._parent._midi_editor_range_only = on
+        self._refresh()
+        if self._events and cur is not None:
+            same = [i for i, e in enumerate(self._events)
+                    if all(e.get(k) == v for k, v in cur.items())]
+            if same:
+                idx = same[0]
+            else:
+                idx = min(range(len(self._events)),
+                          key=lambda i: abs(self._events[i]["offset"] - cur["offset"]))
+            self._navigate_to(idx)
+        if not on:
+            self._set_status("Tout le pattern")
+            return
+        te  = self._parent._track_editor
+        pat = self._parent._player._pattern
+        if te._lim_left is None and te._lim_right is None:
+            self._set_status("Plage des limiteurs seule : tout le pattern (aucun limiteur)")
+            return
+        left = te._lim_left or 0
+        end  = (te._lim_right + 1 if te._lim_right is not None
+                else pat._num_bars * pat._num_steps)
+        self._set_status(f"Plage des limiteurs seule : de {self._lim_bbt(left)} "
+                         f"à {self._lim_bbt(end)}"
+                         + ("" if self._events else ", liste vide"))
+
     def _pitch_of(self, e):
         """Hauteur d'une note de la liste : la note MIDI jouée pour une note
         de grille d'une piste à notes, sinon son numéro (note MIDI brute,
@@ -181,13 +225,15 @@ class DisplayMixin:
 
         # tout le pattern, quels que soient les limiteurs (Phase 9 étape
         # 29c1, essai de l'utilisateur : après une coupe sur la plage, la
-        # liste se vidait ; montrer une plage sera le rôle des filtres)
+        # liste se vidait), sauf Affichage > Afficher seulement la plage des
+        # limiteurs, Ctrl+H (29e1, Y13)
+        lims = (te._lim_left, te._lim_right) if self._range_only_shown() else (None, None)
         me = self._midi_editor
         if self._view_mode == self.MODE_NOTES:
-            self._events = me.get_note_events(pat, track)
+            self._events = me.get_note_events(pat, track, *lims)
         else:
             sel          = te.get_effective_tracks(track)
-            self._events = me.get_all_events(pat, sel)
+            self._events = me.get_all_events(pat, sel, *lims)
         self._sort_by_pitch()
 
         self._selected_indices.clear()
