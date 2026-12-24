@@ -25428,3 +25428,18 @@ libellés) ; tests qui figent les anciens libellés ajustés
   lieu de `_event_pitch_number`, faux dialogue).
 - Vérifié sur le vrai éditeur par un test temporaire (les deux chemins de
   chaque touche, libellés des deux modes, clavier virtuel).
+
+### Avancement 29f3 (tests de 29f2)
+
+- Nouveau `tests/test_midi_editor_note_names.py` (27 tests) : vrai
+  éditeur, vraies touches ; libellés des deux modes (grille d'une piste à
+  notes avec son pad, hors gamme, synthé, kit nommé ou non), annonces au
+  nom seul ; « 36: C2 » du clavier virtuel, du filtre, de la boîte
+  d'édition, d'Insérer un événement ; Entrée / Ctrl+Entrée / Shift+Entrée
+  du clavier virtuel par les deux chemins (clavier de l'éditeur sans Skip,
+  row-activated avec wx.GetKeyState), annulation, Entrée de la liste des
+  événements, Ctrl+Shift+N ; Numpad 0.
+- Mutations : 25 (mew_display 8, midi_virtual_keyboard 6, synth_engine 1,
+  mew_playback 4, mew_keymap 4, mew_editing 2), toutes tuées (Q4 après le
+  cas d'une ligne Tempo dans la sélection ; S2 rejouée avec un motif
+  unique).
