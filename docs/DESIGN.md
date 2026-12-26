@@ -25882,3 +25882,38 @@ bien la liste refaite). Suites :
   Hors Ripple, la ligne suivante peut commencer plus loin que la fin du
   collage (l'éditeur colle à la ligne du curseur, il n'a pas de ligne
   vide).
+
+### Avancement 30d2 (tests de 30d1)
+
+- Nouveau `tests/test_ripple_window.py` (73 tests, vraie fenêtre
+  principale et vrai éditeur MIDI) : dialogue à trois boutons radio
+  (Haut / Bas et ceux du pavé, bip système aux bouts par un faux bip,
+  touches avec modificateur laissées, Ok par défaut) ; Ctrl+Shift+P et son
+  Undo, annulé, inchangé, index borné, éditeur ; libellé du menu Options
+  (construction, refresh_checks, `item_label`) ; Dupliquer le pattern ;
+  Ctrl+X / Ctrl+Suppr en Ripple, Ctrl+D hors Ripple avec toutes les
+  pistes ; Ctrl+V en Ripple (une piste, toutes avec tempos et limiteurs,
+  au-delà de la fin, à la fin, MAX_BARS), Shift+V, presse-papier des
+  événements ; positions de l'Undo (`position` / `position_after`,
+  `_swap_positions`, `_restore_position`) ; éditeur (Ctrl+X, Suppr,
+  refus, curseur après un collage, copie de la fenêtre principale collée
+  depuis l'éditeur) ; Insérer un media en Ripple ; Ctrl+G ; liste des
+  patterns ligne à ligne.
+- `tests/test_ripple.py` : 25 tests ajoutés (115) : collage au pas près
+  (`track_paste_span(offset=)`, `paste_span`, `_paste_at`) et fin des
+  événements poussés (`_pushed_end`), dont un cas d'arrondi flottant
+  (fin calculée 64,00000000000001 à 100 BPM : pas de 5e mesure).
+- Les touches des boutons radio sont vérifiées par un `wx.KeyEvent`
+  construit (le simulateur n'envoie rien sous xvfb) ; `FindWindow` et non
+  `FindWindowById` pour les boutons d'un dialogue (ce dernier cherche dans
+  toutes les fenêtres).
+- Mutations : 77 (12 lots, script de /tmp/groovybox-mut/) ; 74 tuées
+  (R6, R7, E1, M5, B5, I3 après des cas ajoutés : pattern du store pour un
+  media, limiteurs après un collage Sur toutes les pistes, copie de pistes
+  collée depuis l'éditeur, piste courante non sélectionnée, menu à sa
+  construction, arrondi flottant), 3 équivalentes : R8 (`apply_push` pose
+  déjà les tempos ; `_set_changes` ne change que la position en lecture, où
+  le collage est refusé), I7 (la 2e partie d'un clip a au moins une
+  trame : sa fin dépasse toujours son début), I9 (une longueur nulle
+  redonne la fin d'un événement simple).
+- SPECS (arborescence, table : 175 fichiers).

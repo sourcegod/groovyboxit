@@ -18,6 +18,15 @@
     - TrackEditor.paste / paste_events(max_tracks=) ;
     - Pattern._ripple : défaut, .gvp (to_dict / from_dict, absent, inconnu),
       copy_from.
+    Phase 9 étape 30d2 (tests des données de 30d1) :
+    - collage au pas près : track_paste_span(offset=), TrackEditor.paste_span,
+      paste(offset=) / _paste_at (écart gardé, plage seule remplacée,
+      entêtes de banque gardés, fusion, fraction de pas, pattern allongé à
+      la mesure entière, mesures du presse-papier, max_tracks) ;
+    - fin des événements poussés (time_insert._pushed_end) : note, CC en
+      temps flottant, clip poussé (fenêtre, début, fin pile à la fin de la
+      mesure), 2e partie d'un clip coupé au point, clip_info absent, en
+      erreur ou vide.
     Date: Thu, 24/12/2026
     Author: Coolbrother
 """
@@ -29,7 +38,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 import pytest
 
 import ripple
-from pattern import ETYPE_CC, ETYPE_GRID, ETYPE_PATCH, Pattern, TapeEvent
+from pattern import ETYPE_AUDIO, ETYPE_CC, ETYPE_GRID, ETYPE_PATCH, ETYPE_PGM, Pattern, TapeEvent
 from time_insert import plan_insert_time
 from track_editor import TrackEditor, _ClipboardData, _EventClipboard
 
@@ -487,3 +496,171 @@ def test_grid_and_cc_follow_the_cut():
     plan = ripple.plan_cut(p, 16, 32, [0], whole=True)
     ripple.apply_cut(p, plan)
     assert _times(p) == [24, 24.5] and p._num_bars == 3
+
+
+# ---------------------------------------------------------------------------
+# Collage au pas près (Phase 9 étape 30d2, tests de 30d1)
+# ---------------------------------------------------------------------------
+
+def CC(t, num=7, value=90):
+    return TapeEvent(ETYPE_CC, payload={"cc_num": num, "value": value}, time=t)
+
+
+def _te(tape, range=(4, 8), bars=1, tracks=1):
+    te = TrackEditor()
+    te._clipboard = _ClipboardData(tracks, bars, 16, tape, range=range)
+    return te
+
+
+def test_track_paste_span_at_an_offset():
+    cb = _ClipboardData(1, 2, 16, {}, range=(4, 20))
+    assert ripple.track_paste_span(cb, 3, 16, offset=18) == (18, 16)
+    cb = _ClipboardData(1, 2, 16, {})
+    assert ripple.track_paste_span(cb, 3, 16, offset=18) == (18, 32)
+    assert ripple.track_paste_span(cb, 3, 16, offset=0) == (0, 32)
+
+
+def test_paste_span():
+    p = _pat()
+    assert _te({}, range=(4, 20)).paste_span(p, 18) == (18, 34)
+    assert _te({}, range=None, bars=2).paste_span(p, 18) == (18, 50)
+
+
+def test_paste_at_keeps_the_gap_to_the_start_of_the_range():
+    p = _pat()
+    te = _te({(0, 0, 5): [N(5)], (0, 0, 7): [N(7)]})
+    assert te.paste(p, 0, offset=18) is True
+    assert sorted(_times(p)) == [19, 21]
+
+
+def test_paste_at_replaces_only_its_range():
+    p = _pat()
+    p._tape[0] = [N(17), N(18), N(21), N(22)]
+    _te({(0, 0, 5): [N(5)]}).paste(p, 0, offset=18)
+    assert sorted(_times(p)) == [17, 19, 22]               # [18, 22[ remplacé
+
+
+def test_paste_at_keeps_the_bank_header():
+    p = _pat()
+    head = [TapeEvent(ETYPE_PGM, payload={"program": 3}, time=0), CC(0, num=0, value=1)]
+    p._tape[0] = head + [N(0), N(2)]
+    _te({(0, 0, 4): [N(4)]}).paste(p, 0, offset=0)
+    assert p._tape[0][:2] == head and sorted(_times(p)) == [0, 0, 0]
+
+
+def test_paste_at_merge_keeps_what_is_there():
+    p = _pat()
+    p._tape[0] = [N(18, note=40), N(21, note=41)]
+    _te({(0, 0, 4): [N(4)]}).paste(p, 0, merge=True, offset=18)
+    assert sorted((e.time, e.payload["note"]) for e in p._tape[0]) == \
+        [(18, 40), (18, 60), (21, 41)]
+
+
+def test_paste_at_keeps_the_fraction_of_a_step():
+    p = _pat()
+    _te({(0, 0, 5): [CC(5.5)]}).paste(p, 0, offset=18)
+    assert _times(p) == [19.5]
+
+
+def test_paste_at_bars_of_the_clipboard():
+    p = _pat()
+    _te({(0, 0, 6): [N(6)], (0, 1, 2): [N(18)]}, range=(4, 36), bars=3).paste(p, 0, offset=8)
+    assert sorted(_times(p)) == [10, 22]                    # 8 + 2, 8 + 16 + 2 - 4
+
+
+@pytest.mark.parametrize("offset, bars", [(28, 2), (29, 3), (30, 3)])
+def test_paste_at_grows_to_the_whole_bar(offset, bars):
+    p = _pat(bars=2)
+    _te({(0, 0, 4): [N(4)]}).paste(p, 0, offset=offset)
+    assert p._num_bars == bars and _times(p) == [offset]
+
+
+def test_paste_at_max_tracks():
+    p = _pat(tracks=3)
+    te = _te({(0, 0, 4): [N(4)], (1, 0, 5): [N(5)]}, tracks=2)
+    te.paste(p, 0, offset=8, max_tracks=1)
+    assert _times(p, 0) == [8] and _times(p, 1) == []
+    q = _pat(tracks=3)
+    te.paste(q, 1, offset=8)
+    assert _times(q, 1) == [8] and _times(q, 2) == [9]
+
+
+# ---------------------------------------------------------------------------
+# Fin des événements poussés : time_insert._pushed_end (30d2, tests de 30d1)
+# ---------------------------------------------------------------------------
+
+SR = 48000
+STEP = 7200                    # trames d'un pas à 100 BPM, 4 pas par temps
+
+
+def CLIP(t, **window):
+    return TapeEvent(ETYPE_AUDIO, payload=dict({"file": "a.wav"}, **window), time=t)
+
+
+def _info(frames, rate=SR):
+    return lambda payload: (frames, rate)
+
+
+def _bars_after_push(events, pos, steps, clip_info=None, bars=2):
+    p = _pat(bars=bars, tracks=1)
+    p._tape[0] = events
+    plan = plan_insert_time(p, pos, steps, [0], clip_info=clip_info, grow=False)
+    assert plan.refused is None
+    return plan.num_bars
+
+
+@pytest.mark.parametrize("t, bars", [(30, 2), (31, 3)])
+def test_pushed_note_end_is_the_next_step(t, bars):
+    assert _bars_after_push([N(t)], 16, 1) == bars          # fin 32 : 2 mesures
+
+
+def test_pushed_cc_with_a_fraction():
+    assert _bars_after_push([CC(30.5)], 16, 1) == 2          # 31,5 : fin 32
+
+
+@pytest.mark.parametrize("frames, bars", [(8 * STEP, 2), (8 * STEP + 1, 3), (10 * STEP, 3)])
+def test_pushed_clip_counts_its_length(frames, bars):
+    """Clip à 20 poussé à 24 : 8 pas finissent pile à 32 (2 mesures)."""
+    assert _bars_after_push([CLIP(20)], 16, 4, clip_info=_info(frames)) == bars
+
+
+def test_pushed_clip_end_float_error_does_not_add_a_bar():
+    """Fin calculée 64,00000000000001 (clip à 24 poussé à 28, 36 pas) : la
+    fin du pattern de 4 mesures, pas une 5e."""
+    assert _bars_after_push([CLIP(24)], 16, 4, clip_info=_info(36 * STEP), bars=4) == 4
+
+
+def test_pushed_clip_window():
+    big = _info(40 * STEP)
+    assert _bars_after_push([CLIP(20, length=8 * STEP)], 16, 4, clip_info=big) == 2
+    assert _bars_after_push([CLIP(20, length=9 * STEP)], 16, 4, clip_info=big) == 3
+    # début dans le fichier : le reste du fichier compte
+    assert _bars_after_push([CLIP(20, start=32 * STEP)], 16, 4, clip_info=big) == 2
+    assert _bars_after_push([CLIP(20, start=31 * STEP)], 16, 4, clip_info=big) == 3
+
+
+def test_pushed_clip_without_usable_info_counts_its_start():
+    def broken(payload):
+        raise OSError("illisible")
+    for info in (None, broken, _info(0), _info(10 * STEP, rate=0)):
+        assert _bars_after_push([CLIP(30)], 16, 1, clip_info=info) == 2   # 31 : fin 32
+        assert _bars_after_push([CLIP(31)], 16, 1, clip_info=info) == 3
+
+
+@pytest.mark.parametrize("frames, bars", [(40 * STEP, 3), (40 * STEP + 1, 4)])
+def test_second_part_of_a_clip_cut_at_the_point(frames, bars):
+    """Clip de 0 traversant 16 : 2e partie repartie à 24, 24 pas restants
+    pour 40 pas : fin 48 (3 mesures)."""
+    assert _bars_after_push([CLIP(0)], 16, 8, clip_info=_info(frames)) == bars
+
+
+def test_second_part_short_clip_ends_after_its_start():
+    """Reste d'une trame : la 2e partie compte au moins son pas."""
+    assert _bars_after_push([CLIP(0)], 16, 15, clip_info=_info(16 * STEP + 1)) == 2
+    assert _bars_after_push([CLIP(0)], 16, 16, clip_info=_info(16 * STEP + 1)) == 3
+
+
+def test_clip_ended_before_the_point_is_not_counted():
+    assert _bars_after_push([CLIP(0)], 16, 16, clip_info=_info(16 * STEP)) == 2
+    assert _bars_after_push([CLIP(0)], 16, 16, clip_info=None) == 2
+    assert _bars_after_push([N(15)], 16, 32) == 2           # note avant le point
