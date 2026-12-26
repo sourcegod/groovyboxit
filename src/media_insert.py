@@ -91,6 +91,7 @@ class InsertPlan:
         self.lost_events = 0
         self.mix_ignored = 0
         self.signatures = []
+        self.end = 0.0                # fin du dernier media posé, en pas (Ripple, 30d1)
 
     def lanes(self):
         return ([self.current] if self.current is not None else []) + self.new_lanes
@@ -241,6 +242,7 @@ def plan_insert(pattern, media, pos, *, on_current, current_kind, current_channe
 
     # Longueur (M9)
     end = max(ends, default=0.0)
+    plan.end = end
     need = max(pattern._num_bars, math.ceil(end / num_steps - 1e-9)) if num_steps else 1
     plan.cut = need > Pattern.MAX_BARS
     plan.num_bars = min(need, Pattern.MAX_BARS)

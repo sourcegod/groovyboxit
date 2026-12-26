@@ -57,15 +57,17 @@ class GotoDialog(wx.Dialog):
         self._cur_unit       = 0
         self._cur_step       = max(0, int(step_idx))
 
+        # Champ de saisie en premier (essai de Phase 9 étape 30d1) : taper la
+        # position et Entrée, sans Tab ; libellé créé avant son champ (Orca)
+        self._hint_label = wx.StaticText(self, label="bar:beat:tick :")
+        self._text       = wx.TextCtrl(self, size=(110, -1), style=wx.TE_PROCESS_ENTER)
+
         unit_label = wx.StaticText(self, label="Unité :")
         self._unit_list = wx.ListBox(self, choices=self.UNITS, style=wx.LB_SINGLE)
         self._unit_list.SetSelection(0)
 
         spin_label     = wx.StaticText(self, label="Valeur :")
         self._spin     = wx.SpinCtrl(self, min=1, max=max(1, num_bars), size=(90, -1))
-
-        self._hint_label = wx.StaticText(self, label="bar:beat:tick :")
-        self._text       = wx.TextCtrl(self, size=(110, -1), style=wx.TE_PROCESS_ENTER)
 
         ok_btn     = wx.Button(self, wx.ID_OK, "Ok")
         cancel_btn = wx.Button(self, wx.ID_CANCEL, "Annuler")
@@ -84,10 +86,10 @@ class GotoDialog(wx.Dialog):
         text_row.Add(self._text,       1, wx.EXPAND)
 
         vbox = wx.BoxSizer(wx.VERTICAL)
+        vbox.Add(text_row,         0, wx.EXPAND | wx.ALL, 6)
         vbox.Add(unit_label,       0, wx.ALL, 6)
         vbox.Add(self._unit_list,  1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 6)
         vbox.Add(spin_row,         0, wx.ALL, 6)
-        vbox.Add(text_row,         0, wx.EXPAND | wx.ALL, 6)
         vbox.Add(btn_sizer,        0, wx.EXPAND | wx.ALL, 6)
         self.SetSizer(vbox)
 
@@ -96,11 +98,13 @@ class GotoDialog(wx.Dialog):
         self._spin.Bind(wx.EVT_SPINCTRL,            self._on_spin_change)
         self._spin.Bind(wx.EVT_KEY_DOWN,            self._on_spin_key)
         self._text.Bind(wx.EVT_TEXT_ENTER,          self._on_text_enter)
+        self.Bind(wx.EVT_BUTTON, self._on_ok, id=wx.ID_OK)
 
         self.Fit()
         # GTK réinitialise SpinCtrl au layout : reposer range + valeurs après Fit()
         self._refresh_unit(0)
-        self._unit_list.SetFocus()
+        self._text.SetFocus()
+        self._text.SelectAll()
 
     # ------------------------------------------------------------------
     # Helpers internes
@@ -204,6 +208,11 @@ class GotoDialog(wx.Dialog):
             self._on_spin_change(None)
         else:
             event.Skip()
+
+    def _on_ok(self, event):
+        """Ok : la saisie du champ compte, comme avec Entrée (le champ a le
+        focus en premier depuis 30d1)."""
+        self._on_text_enter(event)
 
     def _on_text_enter(self, event):
         step = self._parse_text(self._cur_unit, self._text.GetValue())

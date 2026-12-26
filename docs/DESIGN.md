@@ -25728,3 +25728,157 @@ Ripple Edit de Sonar.
   pile au début d'une mesure), 3 équivalentes : A5 (une seule piste : la
   courante couvre déjà toutes les pistes), B1 et B2 (position égale à G
   ou à F : même résultat par les deux branches).
+
+### Avancement 30d1 (appli : dialogue, menu, commandes en Ripple)
+
+- `ui/dialogs_simple.RippleModeDialog` : liste des trois états, curseur
+  sur le mode du pattern, Entrée = Ok (EVT_LISTBOX_DCLICK).
+- `ui/mw_ripple.RippleMixin` : `_ripple_mode` (pattern du store),
+  `_ripple_mode_dialog` (point d'Undo, projet modifié, « Ripple : sur une
+  piste »), `_ripple_targets`, `_ripple_cut_plan` / `_ripple_apply_cut`
+  (tempo de départ, tempos du lecteur, limiteurs, position ramenée dans le
+  pattern raccourci), `_ripple_push` (pattern joué, et store pour un
+  media), `_ripple_where` (« toutes les pistes »).
+- Ctrl+Shift+P : fenêtre principale (`key_handler_ctrl`) et éditeur
+  (`mew_keymap`) ; Options > « Mode Ripple (auto-&décalage)… » après
+  Options de l'enregistrement (principale et éditeur).
+- `mw_edit_range` :
+  - Ctrl+D, et Ctrl+X / Ctrl+Suppr en Ripple : `_edit_ripple_remove`
+    (`ripple.plan_cut`) ; une plage vide qui raccourcit le pattern est
+    permise (couper des mesures vides de la fin) ;
+  - Ctrl+V en Ripple : `_edit_ripple_paste`, `_edit_ripple_paste_events`
+    (pistes poussées : Sur une piste la courante, collage limité à la 1re
+    piste du presse-papier ; Sur toutes les pistes les visées et celles
+    d'arrivée ; le pattern s'allonge pour que le collage d'événements y
+    tienne) ;
+  - éditeur : `_edit_editor_targets` (hors Ripple, Ctrl+D : pistes de
+    l'éditeur, whole si ce sont toutes), `_edit_editor_ripple_lines`,
+    `_edit_editor_ripple_plan`, `_edit_editor_delete` (Suppr en Ripple :
+    la sélection, sinon la ligne du curseur ; lignes Tempo inchangées) ;
+    l'ancienne branche Ctrl+D de la sélection y est reprise ;
+  - annonces « Ripple, coupé / effacé / supprimé / collé », « ; pattern
+    raccourci de N mesures », « ; suite poussée de N ticks ».
+- Insérer un media (`mw_media`) : en Ripple, un media sur la piste
+  courante pousse la suite (`media_insert.InsertPlan.end`, arrondi à la
+  mesure, store et pattern joué), puis le plan du media est refait.
+- Dupliquer le pattern copie `_ripple`.
+- Aide F1 (fenêtre principale : Ctrl+D, section « Mode Ripple » ;
+  éditeur : Ctrl+D, Ctrl+Shift+P), SPECS ; test ajusté : `test_menu_bar`
+  (éléments grisés de Songs : 139).
+- Mesuré sur la vraie fenêtre (test temporaire supprimé) : choix du mode
+  et son Undo, Ctrl+X Sur une piste, Ctrl+X Sur toutes les pistes
+  (pattern raccourci, limiteurs de la plage retirés), Ctrl+V qui pousse,
+  Ctrl+D hors Ripple avec toutes les pistes sélectionnées.
+
+**Essai de l'utilisateur (2026-12-25)** : essais 1 à 10 concluants. Le
+point 11 (Entrée sur un media = piste courante, bouton Insérer = nouvelles
+pistes) est la décision M5 / M6 de 21a1 : à comparer avec Reaper dans un
+autre chantier. Corrections demandées, faites dans 30d1 :
+- **Indicateur du mode** : le dialogue a trois boutons radio (wx.RadioBox,
+  comme la Portée du dialogue Tempo), le mode du pattern coché ; l'élément
+  Options > Mode Ripple dit le mode (« Mode Ripple (auto-décalage) : Sur
+  une piste… ») : `Item(text=…)` de menu_bar, libellé refait comme les
+  cases (`refresh_checks`, à l'ouverture d'un menu) ; GTK garde le
+  raccourci affiché par menukeys (vérifié sous xvfb) ;
+  `_ripple_menu_label` (fenêtre principale, éditeur MIDI).
+- **Coller au-delà de la fin en Ripple** : Ctrl+G (fenêtre principale et
+  éditeur) permet 999 mesures en Ripple (`_goto_bars`) ; Page suivante
+  dépassait déjà la fin ; à la fin du pattern ou au-delà, rien à pousser
+  (`_edit_ripple_push_or_grow`), le collage allonge le pattern (mesures
+  vides entre les deux, sur toutes les pistes : la longueur est commune) ;
+  Shift+V des événements de l'éditeur aussi. Hors Ripple : inchangé.
+- **Collage au pas près, par défaut** (Ripple ou non, Ctrl+V et Shift+V,
+  fenêtre principale et éditeur) : `TrackEditor.paste(offset=…)` /
+  `_paste_at`, `paste_span` : le début de la plage copiée (sinon de sa
+  première mesure) arrive à la position, chaque événement garde son
+  écart ; Ctrl+V remplace ce qui commence dans [position, position +
+  longueur[ (entêtes de banque gardés) ; pattern allongé à la mesure
+  entière si le collage en sort ; `ripple.track_paste_span(offset=…)` :
+  poussée de la longueur exacte ; annonces et titres d'Undo à la position
+  (« Collé à partir de la Piste 2, 2:1:3 »).
+- **Media en Ripple** : poussée de la longueur exacte du media (plus
+  d'arrondi à la mesure) ; rien à pousser à la fin ou au-delà.
+- Tests touchés adaptés au collage au pas près : test_edit_range_window
+  (7), test_midi_editor_cut_window (1).
+- Avenant décidé pour la suite (plan 30f1) : dialogue « Options de
+  collage » (Ctrl+Shift+V) ; étapes 30f1-30f3, clôture reculée en 30g1.
+
+**Second essai de l'utilisateur (2026-12-26)** : choix du mode, menu
+Options de l'éditeur MIDI, collage au pas près (y compris dans
+l'éditeur), Shift+V au-delà de la fin, media à la longueur exacte :
+concluants. Corrections, faites dans 30d1 :
+- **Boutons radio** : il fallait Espace pour cocher (GTK ne fait que
+  déplacer le focus) ; trois `wx.RadioButton` (wx.RadioBox abandonné),
+  Haut / Bas cochent le voisin et lui donnent le focus, bip système aux
+  deux bouts comme une liste bornée (`wx.Bell`, pas le bip d'alerte de
+  l'appli : demande de l'utilisateur ; `step_mode`). Non vérifiable sous
+  xvfb (le simulateur de touches n'y envoie rien) : logique vérifiée par
+  un événement construit, la remise des flèches par GTK reste à l'essai.
+- **Ctrl+G** : position annoncée après le dialogue (« Position: 10:1:1 /
+  4:4:4 », 250 ms après, au retour du focus) ; le champ bar:beat:tick
+  vient en premier et a le focus (texte sélectionné), Ok lit le champ
+  comme Entrée. Hors Ripple, Ctrl+G allait déjà au-delà de la fin (la
+  Valeur n'est pas bornée par le pattern) : gardé, l'utilisateur le
+  trouve bien ; `_goto_bars` (999 mesures en Ripple) retiré, inutile.
+- **Annonce de Ctrl+V absente de la barre d'état** : la liste des 99
+  patterns était refaite (`Set`) à chaque collage en Ripple, ce qui peut
+  faire taire Orca (§ 1.4 de docs/accessibility_orca_gtk.md) ;
+  `_refresh_pattern_listbox` ne réécrit plus que les lignes changées (le
+  libellé ne contient pas la longueur). Cause probable, à confirmer à
+  l'essai.
+- **Fin d'un clip poussé coupée** (piste audio, Ripple sur une piste) :
+  `plan_insert_time` (grow faux) n'allongeait le pattern que jusqu'au
+  début du dernier événement poussé ; `_pushed_end` compte la fin de la
+  fenêtre d'un clip (durée du fichier par clip_info, carte de tempo).
+- Avenant noté pour après les Options de collage : « Décaler les
+  mesures… » (déplacer une portion à gauche ou à droite sans couper ni
+  coller), menu à choisir ; plans 30f1 (collage) puis 30g1 (décaler),
+  clôture reculée en 30h1.
+
+**Troisième essai de l'utilisateur (2026-12-26)** : radios, Ctrl+G,
+annonce de Ctrl+V : concluants (la cause de l'annonce perdue était donc
+bien la liste refaite). Suites :
+- **Fin du clip encore coupée**, cas réel : une voix enregistrée de 1:1:1
+  à la mesure 12, un media de 5 s inséré au milieu de la mesure 4 en
+  Ripple Sur une piste : la voix est coupée à P, sa 2e partie repart à P
+  + n, et sa fin dépassait le pattern ; `_pushed_end` ne regardait que
+  les événements commencés à P ou après. Il compte aussi la 2e partie
+  d'un clip coupé à P (fin = P + n + durée restante) : rejoué sur les
+  données (voix de 28,8 s, 2e partie de 20,4 s au pas 90, pattern porté
+  à 15 mesures).
+- **Position à la fin du media après l'insertion** (demande de
+  l'utilisateur, comme Reaper : plusieurs medias à la suite sans se
+  replacer) : toute insertion de media, Ripple ou non ; au pas qui suit
+  la fin (le media suivant ne chevauche pas) ; bornée à la fin du pattern
+  quand la fin du media est coupée au maximum de mesures ; annoncée
+  (« ; position 3:3:1 »). Tests touchés : test_media_insert_window (2).
+- **Ctrl+Z ramène au point d'insertion** (quatrième essai, demande de
+  l'utilisateur) : clé `"position"` dans l'état d'Undo de l'insertion
+  (la position d'avant) ; `_restore_position` après `_restore_state` ;
+  l'état mis de côté pour Shift+Z garde la position du moment (la fin du
+  media). Sans la clé (toutes les autres actions) : position inchangée,
+  comme avant.
+- **Ctrl+V / Shift+V comme un media** (cinquième essai, demande de
+  l'utilisateur) : dans la fenêtre principale, la position va à la fin
+  du collage (début + longueur copiée, `paste_span` / `event_paste_span`),
+  annoncée (« ; position 2:2:3 »), pour plusieurs Ctrl+V à la suite ;
+  Ctrl+Z la ramène où elle était (même clé `"position"` de l'état
+  d'Undo, `_edit_paste_end`). Collage depuis l'éditeur MIDI (à la ligne
+  du curseur) : position inchangée. Tests touchés : test_edit_range_window
+  (7 annonces, un test vérifie la position et son Undo).
+- **Sixième essai** : après lecture puis pause, Shift+Z remettait la
+  position là où l'on était au moment du Ctrl+Z (le point de la pause),
+  pas à la fin de l'action. L'état d'une action qui garde la position a
+  désormais `"position"` (avant) et `"position_after"` (après) ;
+  `_swap_positions` les inverse dans l'état mis de côté par Ctrl+Z et
+  Shift+Z : Ctrl+Z ramène toujours avant, Shift+Z après (mesuré sur la
+  vraie fenêtre : collage de 18 à 22, pause à 24, Ctrl+Z → 18, pause,
+  Shift+Z → 22, Ctrl+Z → 18).
+- **Curseur de l'éditeur MIDI après un collage** (réponse de
+  l'utilisateur : oui) : `_edit_editor_after_paste` met le curseur sur la
+  première ligne qui commence à la fin du collage ou après, sinon la
+  dernière ; la position de lecture la suit. En Ripple, c'est la suite
+  poussée : deux Ctrl+V s'enchaînent (mesuré : curseur à 22 puis 24).
+  Hors Ripple, la ligne suivante peut commencer plus loin que la fin du
+  collage (l'éditeur colle à la ligne du curseur, il n'a pas de ligne
+  vide).

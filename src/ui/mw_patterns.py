@@ -63,9 +63,20 @@ class PatternMixin:
         return f"Pat_{idx + 1:02d}"
 
     def _refresh_pattern_listbox(self):
-        sel = self._pattern_listbox.GetSelection()
-        self._pattern_listbox.Set([self._pattern_label(i) for i in range(99)])
-        self._pattern_listbox.SetSelection(sel if sel != wx.NOT_FOUND else 0)
+        """Libellés de la liste des patterns ; seules les lignes changées
+        sont réécrites (essai de Phase 9 étape 30d1 : refaire les 99 lignes
+        à chaque Ctrl+V en Ripple pouvait faire taire l'annonce d'Orca dans
+        la barre d'état, recette § 1.4 de docs/accessibility_orca_gtk.md)."""
+        lb = self._pattern_listbox
+        labels = [self._pattern_label(i) for i in range(99)]
+        if lb.GetCount() != len(labels):
+            sel = lb.GetSelection()
+            lb.Set(labels)
+            lb.SetSelection(sel if sel != wx.NOT_FOUND else 0)
+            return
+        for i, label in enumerate(labels):
+            if lb.GetString(i) != label:
+                lb.SetString(i, label)
 
     def _flush_pattern_to_store(self, pat):
         """Copie l'état courant du player + router dans l'objet Pattern du store."""
@@ -192,6 +203,8 @@ class PatternMixin:
             pat  = self._pattern_list[idx]
             pat._name = name
             self._flush_pattern_to_store(pat)
+            # mode Ripple du pattern dupliqué (Phase 9 étape 30d1, § 30a1 R3)
+            pat._ripple = getattr(self._pattern_list[self._cur_pattern_idx], "_ripple", "off")
             self._pattern_cache_dirty.add(idx)   # slot cible modifié hors du courant
             self._refresh_pattern_listbox()
             self._show_status(f"Pattern {idx + 1:02d} dupliqué")
@@ -289,6 +302,9 @@ class PatternMixin:
         )
         if dlg.ShowModal() == wx.ID_OK:
             p._go_to_offset(dlg.get_offset())
+            # annonce de la position (essai de Phase 9 étape 30d1 : rien dans
+            # la barre d'état après Ctrl+G), après le retour du focus
+            wx.CallLater(250, lambda: self and self._show_status(f"Position: {p.position_str()}"))
         dlg.Destroy()
 
     def _loop_select_dialog(self):

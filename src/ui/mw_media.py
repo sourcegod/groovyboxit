@@ -21,6 +21,7 @@
     Date: Sat, 12/12/2026
     Author: Coolbrother
 """
+import math
 import os
 
 import soundfile as sf
@@ -337,6 +338,18 @@ class MediaInsertMixin:
 
         title = self._media_title(items, plan, cur)
         self._add_undo(title)                          # store = état joué (flush)
+        # Ctrl+Z ramène la position au point d'insertion (essai de 30d1 ;
+        # après l'insertion, elle va à la fin du media)
+        self._undo.last_entry().state["position"] = float(p._current_offset())
+        # mode Ripple (Phase 9 étape 30d1, § 30a1 R10) : un media sur la
+        # piste courante pousse la suite de sa longueur exacte (essai de 30d1)
+        pushed = 0
+        if plan.current is not None and self._ripple_on():
+            pushed = self._media_ripple_push(plan, cur)
+            if pushed is None:
+                self._pop_last_undo()
+                return []
+            plan = plan_for(files)
         store = self._pattern_list[self._cur_pattern_idx]
         at = cur + 1
         added = media_insert.apply_plan(store, plan, cur, at)
@@ -373,7 +386,19 @@ class MediaInsertMixin:
         if getattr(self, "_midi_editor_window", None) is not None:
             self._midi_editor_window.refresh()
         touched = ([cur] if plan.current is not None else []) + added
-        self._show_status(self._media_report(title, plan))
+        report = self._media_report(title, plan)
+        if pushed:
+            report += f" ; Ripple, suite poussée de {pushed} tick{'s' if pushed > 1 else ''}"
+        # Position à la fin du media, comme Reaper (essai de Phase 9 étape
+        # 30d1) : plusieurs medias à la suite sans se replacer ; au pas
+        # suivant la fin, pour que le suivant ne chevauche pas ; fin coupée au
+        # maximum de mesures : la fin du pattern
+        end = min(math.ceil(plan.end - 1e-9), live._num_bars * live._num_steps)
+        if end > 0:
+            p._go_to_offset(float(end))
+            self._undo.last_entry().state["position_after"] = float(end)   # Shift+Z
+            report += f" ; position {p.position_str().split(' / ')[0]}"
+        self._show_status(report)
         reader_refocus = getattr(self, "_reader_refocus", None)
         if reader_refocus:
             reader_refocus(self, before)
@@ -382,6 +407,26 @@ class MediaInsertMixin:
     # ------------------------------------------------------------------
     # Titre et annonce
     # ------------------------------------------------------------------
+
+    def _media_ripple_push(self, plan, cur):
+        """Poussée de la suite avant un media en Ripple (R10) : pistes du
+        mode (Sur une piste : la courante), de la longueur exacte du media
+        (essai de 30d1 ; avant : arrondie à la mesure), sur le store et le
+        pattern joué ; None si refusée (annoncée), sinon les ticks poussés
+        (0 : rien à pousser, à la fin du pattern ou au-delà)."""
+        live = self._player._pattern
+        pos = int(self._player._current_offset())
+        if pos >= live._num_bars * live._num_steps:
+            return 0
+        steps = max(1, math.ceil(plan.end - pos))
+        tracks, whole = self._ripple_targets()
+        if cur not in tracks:
+            tracks = sorted(set(tracks) | {cur})
+        if self._frozen_refused(tracks, ACTION):
+            return None
+        done = self._ripple_push(pos, steps, tracks, whole, ACTION, self._show_status,
+                                 store=True)
+        return None if done is None else steps
 
     def _media_title(self, items, plan, cur):
         what = _quoted(os.path.basename(items[0].path)) if len(items) == 1 else \

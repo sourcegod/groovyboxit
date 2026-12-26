@@ -100,6 +100,12 @@ class MidiEditorWindow(VirtualKeyboardMixin, DisplayMixin, PlaybackMixin,
         self._parent._midi_editor_window = None
         evt.Skip()
 
+    def _ripple_menu_label(self):
+        """Options > Mode Ripple : mode du pattern, comme la fenêtre
+        principale (essai de 30d1)."""
+        fn = getattr(self._parent, "_ripple_menu_label", None)
+        return fn() if fn is not None else None
+
     # ------------------------------------------------------------------
 
     def refresh(self):

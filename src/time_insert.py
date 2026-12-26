@@ -29,7 +29,7 @@
     - I7 : pattern allongé en mesures entières, au plus MAX_BARS (sinon
       refusé, rien de changé) ; grow faux (mode Ripple sur une partie des
       pistes, Phase 9 étape 30c1, R6) : allongé seulement pour garder la
-      suite poussée.
+      suite poussée, jusqu'à la fin des clips audio poussés (30d1).
     Date: Sat, 19/12/2026
     Author: Coolbrother
 """
@@ -119,9 +119,13 @@ def plan_insert_time(pattern, pos, steps, tracks, *, events=True, shift_tempos=F
     if grow:
         plan.num_bars = math.ceil((total + plan.steps) / pattern._num_steps)
     else:                                   # Ripple (30c1, R6) : si besoin
-        last = max((int(ev.time) for t in plan.tracks for ev in pattern._tape[t]
-                    if ev.time >= plan.pos), default=None)
-        need = 0 if last is None else math.ceil((last + plan.steps + 1) / pattern._num_steps)
+        # fin de chaque événement poussé, clip audio compris (essai de
+        # 30d1 : la fin d'un clip poussé au-delà du pattern était coupée)
+        # aussi la 2e partie d'un clip coupé à P (2e essai : voix enregistrée
+        # avant le point, la fin de sa 2e partie était coupée)
+        last = max((e for t in plan.tracks for ev in pattern._tape[t]
+                    for e in (_pushed_end(ev, plan),) if e is not None), default=None)
+        need = 0 if last is None else math.ceil(last / pattern._num_steps)
         plan.num_bars = max(pattern._num_bars, need)
     if plan.num_bars > Pattern.MAX_BARS:
         return _refuse(plan, "Plus de %d mesures" % Pattern.MAX_BARS)
@@ -154,6 +158,41 @@ def plan_insert_time(pattern, pos, steps, tracks, *, events=True, shift_tempos=F
         for t in plan.tracks:
             _shift_track(pattern._tape[t], plan, count_only=True)
     return plan
+
+
+def _pushed_end(ev, plan):
+    """Fin (pas, exclue) de l'événement ev une fois poussé de plan.steps,
+    ou None s'il ne bouge pas : le pas suivant son début ; un clip audio,
+    la fin de sa fenêtre (durée du fichier par plan.clip_info, convertie à
+    la carte de tempo ; sans information : son début). Un clip commencé
+    avant plan.pos qui le traverse : la fin de sa 2e partie, repartie à
+    plan.pos + plan.steps (2e essai de 30d1)."""
+    if ev.time < plan.pos:
+        if ev.etype != ETYPE_AUDIO:
+            return None
+        cut = _clip_split(ev, plan)
+        if cut is None:
+            return None
+        frames, rate = plan.clip_info(ev.payload)
+        _first, length = clip_window(ev.payload)
+        length = max(0, int(frames) - _first) if length is None else length
+        tm = plan.tempo_map
+        start = plan.pos + plan.steps
+        return max(start + 1, math.ceil(tm.steps(tm.secs(start) + (length - cut) / rate) - 1e-9))
+    start = ev.time + plan.steps
+    end = int(start) + 1
+    if ev.etype != ETYPE_AUDIO or plan.clip_info is None:
+        return end
+    try:
+        frames, rate = plan.clip_info(ev.payload)
+    except Exception:
+        return end
+    first, length = clip_window(ev.payload)
+    length = max(0, int(frames) - first) if length is None else length
+    if length <= 0 or rate <= 0:
+        return end
+    tm = plan.tempo_map
+    return max(end, math.ceil(tm.steps(tm.secs(start) + length / rate) - 1e-9))
 
 
 def _clip_split(ev, plan):

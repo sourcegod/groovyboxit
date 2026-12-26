@@ -407,8 +407,9 @@ def test_empty_list_pastes_at_the_left_limiter(ed, win):
 
 
 def test_track_clipboard_pasted_at_the_cursor_line(ed, win, monkeypatch):
-    """Copie de la fenêtre principale : collée à ses règles, à la mesure de
-    la ligne du curseur ; annonce sur la ligne d'état de l'éditeur."""
+    """Copie de la fenêtre principale : collée à ses règles, au pas de la
+    ligne du curseur (essai de Phase 9 étape 30d1 ; avant : à sa mesure) ;
+    annonce sur la ligne d'état de l'éditeur."""
     te = win._track_editor
     te._lim_left, te._lim_right = 0, 15
     _main_key(win, monkeypatch, ord('C'), ctrl=True, focus=win._cells[0][0])
@@ -418,8 +419,8 @@ def test_track_clipboard_pasted_at_the_cursor_line(ed, win, monkeypatch):
     ed._navigate_to(_row(ed, 20, track=1))
     n = len(win.statuses)
     _k(ed, "Ctrl+V")
-    # mesure 1 de la piste 1 collée à la mesure 2 ; 20 et 22 remplacées
-    assert _times(win, 1) == [16, 20, 21.5, 24, 28]
+    # mesure 1 de la piste 1 collée au pas 20 ; ce qui commençait à 20 et après remplacé
+    assert _times(win, 1) == [20, 24, 25.5, 28, 32]
     assert ed.statuses and len(win.statuses) == n
 
 

@@ -35,12 +35,16 @@ class Item:
     toutes les fenêtres : essai de 1d1, Fichier accessible de partout), args
     (arguments de la méthode : Phase 9 étape 3b1, pas des volumes), check
     (nom d'une méthode de la fenêtre qui rend l'état : élément à case à
-    cocher, Phase 9 étape 12i3 ; Orca lit « cochée » / « non cochée »)."""
+    cocher, Phase 9 étape 12i3 ; Orca lit « cochée » / « non cochée »), text
+    (nom d'une méthode de la fenêtre qui rend le libellé, avec « & » :
+    libellé qui suit un état, remis à jour comme les cases ; Phase 9 étape
+    30d1, essai : le mode Ripple dans son élément)."""
 
     def __init__(self, label, accel=None, call=None, windows=ALL, main=False, args=(),
-                 check=None):
+                 check=None, text=None):
         self.label, self.accel, self.call, self.windows = label, accel, call, tuple(windows)
         self.main, self.args, self.check = main, tuple(args), check
+        self.text_of = text
 
     def text(self):
         """Libellé sans « & »."""
@@ -368,6 +372,8 @@ MENUS = [
     ("Options", "N", [
         Item("&Préférences…", "Alt+Shift+P"),
         Item("Options de l'&enregistrement…", "Ctrl+Shift+R"),
+        Item("Mode Ripple (auto-&décalage)…", "Ctrl+Shift+P", windows=PM,    # 30d1, R4
+             text="_ripple_menu_label"),
         Item("&Monitoring de l'entrée On / Off", "F8", windows=P),
         SEP,
         Item("Mode d'entrée P&ads", "Ctrl+1", windows=P),
@@ -455,6 +461,8 @@ def refresh_checks(win):
     kind = getattr(win, "_menu_kind", None)
     pending = getattr(win, "_menu_pending", {})
     for mid, item in items.items():
+        if getattr(item, "text_of", None):                      # libellé d'état (30d1)
+            _refresh_text(win, bar, kind, mid, item)
         if not getattr(item, "check", None) or mid in pending:   # Espace en attente (13d2)
             continue
         mi = bar.FindItemById(mid)
@@ -471,6 +479,26 @@ def refresh_checks(win):
 UNAVAILABLE = " (Indisponible)"
 
 
+def item_label(win, kind, item):
+    """Libellé de l'élément dans la fenêtre kind (avec « & ») : celui que
+    rend sa méthode text, sinon le libellé fixe ; « (Indisponible) » hors
+    de ses fenêtres."""
+    label = item.label
+    fn = getattr(win, item.text_of, None) if getattr(item, "text_of", None) else None
+    if fn is not None and kind in item.windows:
+        label = fn() or label
+    return label + ("" if kind in item.windows else UNAVAILABLE)
+
+
+def _refresh_text(win, bar, kind, mid, item):
+    mi = bar.FindItemById(mid)
+    if mi is None:
+        return
+    label = item_label(win, kind, item)
+    if mi.GetItemLabel() != label:
+        mi.SetItemLabel(label)          # GTK garde le raccourci affiché (vérifié)
+
+
 def _build_menu(win, kind, items):
     """Menu de la fenêtre kind. Un élément sans objet dans la fenêtre reste
     ACTIF, marqué « (Indisponible) » et affiché en gris (Phase 9 étape 3f3,
@@ -482,7 +510,8 @@ def _build_menu(win, kind, items):
         if item is SEP:
             menu.AppendSeparator()
             continue
-        label = item.label + ("" if kind in item.windows else UNAVAILABLE)
+        label = (item_label(win, kind, item) if isinstance(item, Item)
+                 else item.label + ("" if kind in item.windows else UNAVAILABLE))
         if isinstance(item, Submenu):
             mi = menu.AppendSubMenu(_build_menu(win, kind, item.items), label)
         else:

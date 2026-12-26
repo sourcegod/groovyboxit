@@ -609,6 +609,72 @@ class ImportModeDialog(wx.Dialog):
         return sel if sel != wx.NOT_FOUND else self.MODE_BANK
 
 
+class RippleModeDialog(wx.Dialog):
+    """Options > Mode Ripple (auto-décalage)… (Ctrl+Shift+P, Phase 9 étape
+    30d1, docs/DESIGN.md § 30a1 R4) : trois boutons radio (essai de 30d1 :
+    le mode actif coché), focus sur le mode du pattern ; Haut / Bas cochent
+    le bouton voisin (GTK ne fait que déplacer le focus : il fallait
+    Espace), bip système aux deux bouts, comme une liste bornée (wx.Bell ;
+    bell : remplacé en test) ; Entrée = Ok (bouton par défaut)."""
+
+    def __init__(self, parent, labels, mode_idx=0, bell=None):
+        super().__init__(parent, title="Mode Ripple (auto-décalage)")
+        labels = list(labels)
+        self._bell = bell or wx.Bell
+        box = wx.StaticBoxSizer(wx.VERTICAL, self, "Mode Ripple")
+        self._radios = []
+        for i, label in enumerate(labels):
+            rb = wx.RadioButton(box.GetStaticBox(), label=label,
+                                style=wx.RB_GROUP if i == 0 else 0)
+            rb.Bind(wx.EVT_KEY_DOWN, self._on_radio_key)
+            box.Add(rb, 0, wx.ALL, 4)
+            self._radios.append(rb)
+        idx = max(0, min(mode_idx, len(labels) - 1))
+        self._radios[idx].SetValue(True)
+
+        ok_btn     = wx.Button(self, wx.ID_OK,     "Ok")
+        cancel_btn = wx.Button(self, wx.ID_CANCEL, "Annuler")
+        ok_btn.SetDefault()
+        btn_sizer = wx.StdDialogButtonSizer()
+        btn_sizer.AddButton(ok_btn)
+        btn_sizer.AddButton(cancel_btn)
+        btn_sizer.Realize()
+
+        vbox = wx.BoxSizer(wx.VERTICAL)
+        vbox.Add(box,       0, wx.EXPAND | wx.ALL, 6)
+        vbox.Add(btn_sizer, 0, wx.EXPAND | wx.ALL, 6)
+        self.SetSizer(vbox)
+        self.Fit()
+        self._radios[idx].SetFocus()
+
+    def _on_radio_key(self, event):
+        key = event.GetKeyCode()
+        step = {wx.WXK_UP: -1, wx.WXK_NUMPAD_UP: -1,
+                wx.WXK_DOWN: 1, wx.WXK_NUMPAD_DOWN: 1}.get(key)
+        if step is None or event.HasAnyModifiers():
+            event.Skip()
+            return
+        self.step_mode(step)
+
+    def step_mode(self, step):
+        """Coche le bouton voisin (step ±1) et lui donne le focus ; bip et
+        rien de changé aux deux bouts. Retourne le mode coché."""
+        idx = self.get_mode_idx()
+        new = idx + step
+        if not 0 <= new < len(self._radios):
+            self._bell()
+            return idx
+        self._radios[new].SetValue(True)
+        self._radios[new].SetFocus()
+        return new
+
+    def get_mode_idx(self):
+        for i, rb in enumerate(self._radios):
+            if rb.GetValue():
+                return i
+        return 0
+
+
 class AudioExportDialog(wx.Dialog):
     """Export audio WAV — un seul dialogue (Phase 8 étape 15b1, docs/DESIGN.md
     § Phase 8 étape 15a, X1-X5 ; avant : 1h1, 1h15, 2l1, 4b1), suivi du nom

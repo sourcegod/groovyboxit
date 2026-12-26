@@ -1914,11 +1914,34 @@ class ProjectMixin:
             self._show_status("Undo: rien à annuler")
             return
         current = self._capture_state()
+        self._swap_positions(entry.state, current)
         self._undo.push_future(entry.title, current)
         self._restore_state(entry.state)
+        self._restore_position(entry.state)
         self._undo.current_id = entry.state_id     # point propre (16d1, D1)
         self._update_title()
         self._show_status(f"Undo: {entry.title}  ({entry.rel_time()})")
+
+    def _swap_positions(self, state, current):
+        """Positions d'une action qui en garde (insertion d'un media,
+        collage : Phase 9 étape 30d1, essai) : state["position"] = avant
+        l'action, state["position_after"] = après ; l'état mis de côté
+        (current) les reçoit inversées — Ctrl+Z ramène avant, Shift+Z après,
+        même si l'on a bougé entre-temps (lecture puis pause)."""
+        if "position" not in state:
+            return
+        after = state.get("position_after")
+        if after is None:
+            after = float(self._player._current_offset())
+        current["position"] = after
+        current["position_after"] = state["position"]
+
+    def _restore_position(self, state):
+        """Position gardée dans un état d'Undo (clé "position", voir
+        _swap_positions) ; sans la clé, inchangée."""
+        pos = state.get("position") if isinstance(state, dict) else None
+        if isinstance(pos, (int, float)) and not isinstance(pos, bool):
+            self._player._go_to_offset(float(max(0.0, pos)))
 
     def _redo_action(self):
         """Shift+Z : refait la dernière action annulée."""
@@ -1928,8 +1951,10 @@ class ProjectMixin:
             self._show_status("Redo: rien à refaire")
             return
         current = self._capture_state()
+        self._swap_positions(entry.state, current)
         self._undo.push_history(entry.title, current)
         self._restore_state(entry.state)
+        self._restore_position(entry.state)
         self._undo.current_id = entry.state_id     # point propre (16d1, D1)
         self._update_title()
         self._show_status(f"Redo: {entry.title}  ({entry.rel_time()})")

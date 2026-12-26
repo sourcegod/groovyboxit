@@ -339,19 +339,25 @@ def test_master_line_refused(ed, monkeypatch, name):
 # Coller (X5)
 # ---------------------------------------------------------------------------
 
-def test_paste_at_the_bar_of_the_position(ed, monkeypatch):
+def test_paste_at_the_position(ed, monkeypatch):
+    """Collage au pas près (essai de Phase 9 étape 30d1 ; avant : à la
+    mesure de la position) : le début de la plage copiée arrive à la
+    position."""
     p = ed._player
     p._pattern.resize(2, 16)
     p._pattern._tape[0] = [N(5)]
     _lims(ed, 4, 7)
     _press(ed, monkeypatch, "C")
-    p._cur_track, p._resume_offset = 1, 18.0                 # mesure 2
+    p._cur_track, p._resume_offset = 1, 18.0                 # 2:1:3
     _press(ed, monkeypatch, "V")
-    assert ed.statuses[-1] == "Collé à partir de la Piste 2, Mesure 2"
-    assert _title(ed) == "Coller piste 2, mesure 2"
-    assert _times(ed, 1) == [21]                             # 5 dans la mesure 2
+    # position à la fin du collage, Ctrl+Z la ramène (essai de 30d1)
+    assert ed.statuses[-1] == "Collé à partir de la Piste 2, 2:1:3 ; position 2:2:3"
+    assert _title(ed) == "Coller piste 2, 2:1:3"
+    assert _times(ed, 1) == [19]                             # 1 pas après le début de la plage
+    assert p._current_offset() == 22
     ed._undo_action()
     assert _times(ed, 1) == []
+    assert p._current_offset() == 18
 
 
 def test_paste_replaces_only_the_copied_range(ed, monkeypatch):
@@ -360,23 +366,22 @@ def test_paste_replaces_only_the_copied_range(ed, monkeypatch):
     p._pattern._tape[1] = [N(1), N(6, note=70), N(10)]
     _lims(ed, 4, 7)
     _press(ed, monkeypatch, "C")
-    p._cur_track = 1
+    p._cur_track, p._resume_offset = 1, 4.0
     _press(ed, monkeypatch, "V")
     got = sorted((e.time, e.payload["note"]) for e in p._pattern._tape[1])
     assert got == [(1, 60), (5, 60), (10, 60)]
 
 
 def test_paste_range_end_excluded_and_at_the_arrival_bar(ed, monkeypatch):
-    """La plage vidée à l'arrivée est celle de la mesure de collage, fin
-    exclue : un événement pile au bout de la plage reste, la même plage de
-    la mesure 1 aussi."""
+    """La plage vidée à l'arrivée commence à la position, fin exclue : un
+    événement pile au bout de la plage reste, la plage copiée aussi."""
     p = ed._player
     p._pattern.resize(2, 16)
     p._pattern._tape[0] = [N(5)]
     p._pattern._tape[1] = [N(6, note=71), N(22, note=72), N(24, note=73)]
     _lims(ed, 4, 7)
     _press(ed, monkeypatch, "C")
-    p._cur_track, p._resume_offset = 1, 16.0                 # mesure 2
+    p._cur_track, p._resume_offset = 1, 20.0                 # plage d'arrivée [20, 24[
     _press(ed, monkeypatch, "V")
     got = sorted((e.time, e.payload["note"]) for e in p._pattern._tape[1])
     assert got == [(6, 71), (21, 60), (24, 73)]               # 22 retiré, 24 (= F) gardé
@@ -406,7 +411,7 @@ def test_paste_removes_a_clip_starting_in_the_range(ed, monkeypatch):
     p._pattern._tape[1] = [_clip(t=6, file="Audios/autre.wav"), _clip(t=12, file="Audios/fin.wav")]
     _lims(ed, 4, 7)
     _press(ed, monkeypatch, "C")
-    p._cur_track = 1
+    p._cur_track, p._resume_offset = 1, 4.0
     _press(ed, monkeypatch, "V")
     assert sorted((e.time, e.payload["file"]) for e in p._pattern._tape[1]) == [
         (5, "Audios/voix.wav"), (12, "Audios/fin.wav")]
@@ -418,10 +423,10 @@ def test_merge_keeps_the_events(ed, monkeypatch):
     p._pattern._tape[1] = [N(6, note=70)]
     _lims(ed, 4, 7)
     _press(ed, monkeypatch, "C")
-    p._cur_track = 1
+    p._cur_track, p._resume_offset = 1, 4.0
     _press(ed, monkeypatch, "ShiftV")
-    assert ed.statuses[-1] == "Mélangé à partir de la Piste 2, Mesure 1"
-    assert _title(ed) == "Mélanger coller piste 2, mesure 1"
+    assert ed.statuses[-1] == "Mélangé à partir de la Piste 2, 1:2:1 ; position 1:3:1"
+    assert _title(ed) == "Mélanger coller piste 2, 1:2:1"
     assert sorted(_times(ed, 1)) == [5, 6]
 
 
@@ -461,7 +466,7 @@ def test_event_clipboard_pasted_first(ed, monkeypatch):
                                                 vel=90, dur=100, channel=0)])
     ed._player._cur_track = 1
     _press(ed, monkeypatch, "V")
-    assert ed.statuses[-1] == "Collé : 1 événement, piste 2 à 1:1:1"     # 29c1
+    assert ed.statuses[-1] == "Collé : 1 événement, piste 2 à 1:1:1 ; position 1:1:2"   # 29c1, 30d1
     assert _title(ed) == "Coller 1 événement, piste 2 à 1:1:1"
 
 
@@ -602,7 +607,7 @@ def test_paste_in_the_same_project_copies_nothing(ed, monkeypatch, projects):
     _press(ed, monkeypatch, "C")
     p._cur_track = 1
     _press(ed, monkeypatch, "V")
-    assert ed.statuses[-1] == "Collé à partir de la Piste 2, Mesure 1"
+    assert ed.statuses[-1] == "Collé à partir de la Piste 2, 1:1:1 ; position 2:1:1"
     pasted = [e.payload for e in p._pattern._tape[1]]
     assert [(pl["file"], pl["start"]) for pl in pasted] == [("Audios/voix.wav", 0)]
     assert "src_path" not in pasted[0]
@@ -617,8 +622,8 @@ def test_paste_in_another_project_copies_the_file(ed, monkeypatch, projects):
     monkeypatch.setattr(ed, "_project_path", str(b / "projB.gvp"))
     p._cur_track = 1
     _press(ed, monkeypatch, "V")
-    assert ed.statuses[-1] == ("Collé à partir de la Piste 2, Mesure 1 ; "
-                               "1 fichier audio copié dans le projet")
+    assert ed.statuses[-1] == ("Collé à partir de la Piste 2, 1:1:1 ; "
+                               "1 fichier audio copié dans le projet ; position 2:1:1")
     pasted = [e.payload for e in p._pattern._tape[1]]
     assert len(pasted) == 2 and all("src_path" not in pl for pl in pasted)
     assert os.path.isfile(audio_takes.resolve(str(b / "projB.gvp"), pasted[0]["file"]))
@@ -634,7 +639,7 @@ def test_two_files_copied_plural(ed, monkeypatch, projects):
     monkeypatch.setattr(ed, "_project_path", str(b / "projB.gvp"))
     p._cur_track = 1
     _press(ed, monkeypatch, "V")
-    assert ed.statuses[-1].endswith("; 2 fichiers audio copiés dans le projet")
+    assert ed.statuses[-1].endswith("; 2 fichiers audio copiés dans le projet ; position 2:1:1")
     assert sorted(os.listdir(b / "Audios")) == ["piano.wav", "voix.wav"]
 
 
@@ -666,7 +671,7 @@ def test_unnamed_project_named_then_pasted(ed, monkeypatch, projects):
     monkeypatch.setattr(ed, "_save_project_as", name)
     p._cur_track = 1
     _press(ed, monkeypatch, "V")
-    assert ed.statuses[-1].endswith("; 1 fichier audio copié dans le projet")
+    assert ed.statuses[-1].endswith("; 1 fichier audio copié dans le projet ; position 2:1:1")
     assert os.listdir(b / "Audios") == ["voix.wav"]
 
 

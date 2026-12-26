@@ -1086,7 +1086,8 @@ def test_greyed_items_of_each_window():
         # fusion, Effacer sans presse-papier aussi dans l'éditeur)
         # Phase 9 étape 29e1 : + 1 pour Songs (Afficher seulement la plage des
         # limiteurs, éditeur seul)
-        assert len(greyed[menu_bar.MIDI]) == 93 and len(greyed[menu_bar.SONGS]) == 138
+        # Phase 9 étape 30d1 : + 1 pour Songs (Mode Ripple, principale et éditeur)
+        assert len(greyed[menu_bar.MIDI]) == 93 and len(greyed[menu_bar.SONGS]) == 139
         # Fichier, Fenêtres, Aide jamais grisés
         for kind in menu_bar.ALL:
             for text in ("Nouveau projet", "Ouvrir un projet…", "Enregistrer sous…",

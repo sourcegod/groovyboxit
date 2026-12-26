@@ -226,10 +226,15 @@ def apply_push(pattern, plan):
     return apply_insert_time(pattern, plan)
 
 
-def track_paste_span(clipboard, dest_bar, num_steps):
+def track_paste_span(clipboard, dest_bar, num_steps, offset=None):
     """(position, longueur) poussées par Ctrl+V du presse-papier des pistes
     à la mesure dest_bar (R7) : la plage copiée, sinon ses mesures
-    entières."""
+    entières ; offset : collage au pas près (essai de 30d1), la position
+    est offset, la longueur la même."""
+    if offset is not None:
+        steps = (clipboard.range[1] - clipboard.range[0] if clipboard.range is not None
+                 else clipboard.num_bars * num_steps)
+        return int(offset), steps
     first = dest_bar * num_steps
     if clipboard.range is not None:
         lo, hi = clipboard.range

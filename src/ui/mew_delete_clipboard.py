@@ -25,6 +25,22 @@ class DeleteClipboardMixin:
         pat = self._parent._player._pattern
         cur = self._midi_editor._cur_idx
 
+        # Mode Ripple (Phase 9 étape 30d1, § 30a1 R9) : la sélection, sinon
+        # la ligne du curseur ; la plage qu'elles couvrent est retirée et la
+        # suite recule (les lignes Tempo gardent leur Suppr)
+        ripple_on = getattr(self._parent, "_ripple_on", None)
+        if ripple_on is not None and ripple_on():
+            if self._selected_indices:
+                lines = [self._events[i] for i in sorted(self._selected_indices)
+                         if i < len(self._events)
+                         and self._events[i].get("type") in ("note", "cc", "pgm", "bend")]
+            else:
+                line = self._events[min(cur, len(self._events) - 1)]
+                lines = [line] if line.get("type") in ("note", "cc", "pgm", "bend") else []
+            if lines:
+                self._parent._edit_editor_delete(self, lines)
+                return
+
         if self._selected_indices:
             # Supprimer tous les événements sélectionnés, quel que soit leur
             # type (notes, CC, Program Change, Pitch Bend)

@@ -378,7 +378,9 @@ def test_audio_lengthens_pattern(win, media):
     _audio_track(win, 0)
     win._insert_media([_wav(media / "long.wav", 6.0)])        # 6 s à 100 BPM = 10 temps
     assert win._player._pattern._num_bars == 3 == _store(win)._num_bars
-    assert win.statuses[-1].endswith("pattern allongé à 3 mesures")
+    # position à la fin du media, comme Reaper (essai de Phase 9 étape 30d1)
+    assert win.statuses[-1].endswith("pattern allongé à 3 mesures ; position 3:3:1")
+    assert win._player._current_offset() == 40                 # 10 temps
 
 
 def test_separate_media_each_on_its_track(win, media):
@@ -561,11 +563,13 @@ def test_cut_at_max_bars_announced(win, media, monkeypatch):
     path = _mid(media / "long.mid", notes=((0, 40, 480), (480 * 16, 41, 480)))
     win._insert_media([path])
     assert win._player._pattern._num_bars == 3
-    assert win.statuses[-1].endswith("fin coupée à 3 mesures, 1 événement perdu")
+    # fin coupée : position bornée à la fin du pattern (essai de 30d1)
+    assert win.statuses[-1].endswith("fin coupée à 3 mesures, 1 événement perdu ; position 4:1:1")
     win._undo_action()
+    assert win._player._current_offset() == 0      # Ctrl+Z : au point d'insertion (30d1)
     path = _mid(media / "long2.mid", notes=((0, 40, 480), (480 * 16, 41, 480), (480 * 17, 42, 480)))
     win._insert_media([path])
-    assert win.statuses[-1].endswith("fin coupée à 3 mesures, 2 événements perdus")
+    assert win.statuses[-1].endswith("fin coupée à 3 mesures, 2 événements perdus ; position 4:1:1")
 
 
 def test_nothing_to_insert(win, media):

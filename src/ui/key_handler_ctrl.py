@@ -121,6 +121,9 @@ class CtrlHandler:
         if shift and not alt and key == ord('R'):
             win._open_record_options()      # Ctrl+Shift+R : Options de l'enregistrement (16b1)
             return True
+        if shift and not alt and key == ord('P'):
+            win._ripple_mode_dialog()       # Ctrl+Shift+P : mode Ripple (Phase 9 étape 30d1, R4)
+            return True
         if not shift and not alt and key == ord('R'):
             mode = win._record_mode()       # le mode des Options (16b1, O1)
             if win._cur_track_frozen_refused(mode.short):   # piste gelée (16f1, G11)

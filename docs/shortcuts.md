@@ -130,7 +130,10 @@ Shift+PageUp     Transport : −1 tick (pas)
 w                Transport : +1 seconde
 b                Transport : −1 seconde
 U                Afficher l'état du player et la position (Lecture|Pause|Arrêt, Pos: bar:beat:tick / total)
-Ctrl+G           Aller à une position (boîte de dialogue Unité + Valeur + bar:beat:tick)
+Ctrl+G           Aller à une position : boîte de dialogue, le champ bar:beat:tick
+                 en premier (taper la position, puis Entrée), puis Unité et
+                 Valeur ; la position est annoncée ; au-delà de la fin du
+                 pattern permis (pour y coller)
 Ctrl+Shift+G     Ouvrir la boîte de grille (résolution de navigation et quantisation)
 Ctrl+F12         Panic : arrêt immédiat de tous les sons + Reset All Controllers
                  (Shift+F12, Ctrl+Shift+F12 : périphériques MIDI, voir --- MIDI ---)
@@ -310,7 +313,10 @@ Alt+X            Ouvrir l'explorateur (Projects, Preset, Kit, Patch, Sound, Banq
   -- Insérer un media (Insertion > Insérer un media…, ou Alt+X puis Media) --
                  Fichiers audio (WAV, FLAC, OGG, MP3, AIFF…) ou MIDI insérés à
                  la position courante (lecture arrêtée d'abord) ; un seul
-                 Ctrl+Z annule tout. Le navigateur s'ouvre dans le dernier
+                 Ctrl+Z annule tout ; ensuite, la position est à la fin du
+                 media (comme Reaper : plusieurs medias à la suite sans se
+                 replacer), annoncée ; Ctrl+Z la ramène au point
+                 d'insertion, Shift+Z à la fin du media. Le navigateur s'ouvre dans le dernier
                  dossier de la session :
   Entrée         Sur un dossier : l'ouvre ; sur un media : insertion sur la
                  piste courante (media d'un autre type que la piste : sur de
@@ -719,10 +725,17 @@ Mixer > Effets Pré-Fader
   Ctrl+D           Couper sans silence : comme Ctrl+X, puis la suite des pistes
                    visées recule de la longueur de la plage (les autres pistes,
                    les tempos, la boucle et la longueur du pattern ne bougent
-                   pas) ; sans rien après la plage : comme Ctrl+X
-  Ctrl+V           Coller à la mesure de la position courante, chaque événement
-                   à sa place dans la mesure ; seule la plage copiée est
-                   remplacée. Le presse-papier dure la session : il passe d'un
+                   pas) ; sans rien après la plage : comme Ctrl+X. Toutes les
+                   pistes sélectionnées, ou une seule piste dans le pattern :
+                   le pattern raccourcit de la longueur coupée (à la mesure
+                   entière), et les tempos, la boucle et les limiteurs d'après
+                   reculent aussi
+  Ctrl+V           Coller à la position courante, au pas près : le début de la
+                   plage copiée y arrive, chaque événement garde son écart ;
+                   seule la longueur copiée est remplacée. Ensuite la position
+                   est à la fin du collage, annoncée (plusieurs Ctrl+V à la
+                   suite sans se déplacer) ; Ctrl+Z la ramène où elle était,
+                   Shift+Z à la fin du collage (aussi pour Shift+V). Le presse-papier dure la session : il passe d'un
                    pattern à l'autre et d'un projet à l'autre (pas enregistré
                    dans le projet) ; un clip collé dans un autre projet y est
                    copié, dans son dossier des prises
@@ -732,6 +745,36 @@ Mixer > Effets Pré-Fader
   Suppr            Supprimer la sélection : dans la liste des pistes, supprime
                    les pistes ; ailleurs, rien (pour effacer leur contenu :
                    Ctrl+Suppr)
+
+--- Mode Ripple, auto-décalage (menu Options) ---
+Ctrl+Shift+P     Mode Ripple (auto-décalage)… (aussi depuis l'éditeur MIDI) :
+                 boutons radio Désactivé, Sur une piste, Sur toutes les pistes,
+                 le mode du pattern coché, Haut / Bas cochent le voisin (bip aux
+                 deux bouts) ; l'élément du menu Options dit le
+                 mode (« Mode Ripple (auto-décalage) : Sur une piste… ») ; un mode par
+                 pattern, gardé dans le projet, Désactivé par défaut ; Ctrl+Z
+                 annule un changement ; Dupliquer le pattern le copie.
+                 Sur une piste : la piste courante ; Sur toutes les pistes : les
+                 pistes sélectionnées, sinon toutes. En Ripple :
+                 - Ctrl+X et Ctrl+Suppr rebouchent le trou, comme Ctrl+D : la
+                   suite recule de la longueur de la plage ;
+                 - Ctrl+V pousse la suite de la longueur copiée exacte, puis
+                   colle dans le trou (rien n'est remplacé) ; Sur une piste, la
+                   première piste du presse-papier seule ; Shift+V reste une
+                   fusion, sans décalage ;
+                 - Ctrl+G et Page suivante vont au-delà de la fin du pattern :
+                   Ctrl+V et Shift+V y collent, le pattern s'allonge jusqu'au
+                   bout du collage (mesures vides entre les deux) ;
+                 - Insérer un media sur la piste courante pousse la suite de la
+                   longueur exacte du media ; un clip poussé, ou la 2e partie
+                   d'un clip coupé à la position, n'est jamais coupé par la fin
+                   du pattern, qui s'allonge jusqu'à la fin du clip ;
+                 - quand toutes les pistes sont visées (aussi un pattern d'une
+                   seule piste) : couper raccourcit le pattern de la longueur
+                   coupée, arrondie à la mesure entière ; pousser l'allonge ;
+                   les tempos, la boucle et les limiteurs d'après suivent ;
+                   sinon, pousser n'allonge le pattern que si la suite en sort.
+                 Chaque annonce commence par « Ripple, »
 
 --- Effets en temps réel (menu Effets, fenêtre principale) ---
                  Chaque piste du pattern a sa chaîne d'effets en série
@@ -905,11 +948,20 @@ Alt+Shift+T      Dialogue Tempo, comme la fenêtre principale
   Ctrl+D         Couper sans silence : comme Ctrl+X, puis la suite des pistes
                  recule de la longueur de la plage ; avec une sélection, la
                  plage va du premier au dernier pas sélectionné, refusé si un
-                 événement non sélectionné y commence
+                 événement non sélectionné y commence ; toutes les pistes du
+                 pattern visées (ou une seule piste) : le pattern raccourcit
+  Ctrl+Shift+P   Mode Ripple du pattern (voir la fenêtre principale) : en
+                 Ripple, Ctrl+X, Ctrl+Suppr et Suppr (lignes sélectionnées,
+                 sinon la ligne du curseur) rebouchent la plage, comme Ctrl+D,
+                 sur les pistes du mode ; Ctrl+V pousse la suite de la
+                 longueur copiée
   Ctrl+Suppr     Effacer sans presse-papier : comme Ctrl+X, sans copier
   Ctrl+V         Coller au pas de la ligne du curseur : remplace ce qui
                  commence dans la plage d'arrivée (la longueur copiée) ; une
-                 copie de la fenêtre principale, à la mesure de la ligne
+                 copie de la fenêtre principale, au pas de la ligne aussi ;
+                 ensuite le curseur va sur la première ligne qui commence à
+                 la fin du collage ou après (en Ripple : la suite poussée,
+                 pour enchaîner les Ctrl+V), sinon sur la dernière
   Shift+V        Coller par fusion : rien n'est retiré
   Ctrl+Z         Annuler (Undo)
   Shift+Z        Refaire (Redo)

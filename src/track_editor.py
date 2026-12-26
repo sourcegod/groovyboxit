@@ -244,7 +244,7 @@ class TrackEditor:
         time_remove.apply_remove(pattern, plan)
 
     def paste(self, pattern, cur_track, dest_bar=0, merge=False, clip_payload=None,
-              max_tracks=None):
+              max_tracks=None, offset=None):
         """Colle le presse-papier à partir de cur_track et dest_bar.
 
         merge=False (défaut) : remplace les données existantes — la grille (GRID)
@@ -257,10 +257,16 @@ class TrackEditor:
         autre projet (Phase 9 étape 28d1, § 28a1 X14) ; None : inchangé.
         max_tracks : pistes du presse-papier collées au plus (mode Ripple
         sur une piste : la première, Phase 9 étape 30c1, R7).
+        offset : collage au pas près (Phase 9 étape 30d1, essai) — le début
+        de la plage copiée (sinon de sa première mesure) arrive au pas
+        offset, au lieu de dest_bar ; voir _paste_at.
         Retourne False si le presse-papier est vide.
         """
         if self._clipboard is None:
             return False
+        if offset is not None:
+            return self._paste_at(pattern, cur_track, int(offset), merge, clip_payload,
+                                  max_tracks)
         cb = self._clipboard
         n_paste   = min(cb.num_tracks, pattern._num_tracks - cur_track)
         if max_tracks is not None:
@@ -322,6 +328,61 @@ class TrackEditor:
                     track_list[:] = [ev for ev in track_list if int(ev.time) != time]
                     track_list.extend(incoming)
 
+        return True
+
+    def paste_span(self, pattern, offset):
+        """(début, fin) au pas près de ce que Ctrl+V colle à offset : la
+        longueur de la plage copiée, sinon de ses mesures entières."""
+        cb = self._clipboard
+        if cb.range is not None:
+            return int(offset), int(offset) + cb.range[1] - cb.range[0]
+        return int(offset), int(offset) + cb.num_bars * pattern._num_steps
+
+    def _paste_at(self, pattern, cur_track, offset, merge, clip_payload, max_tracks):
+        """Collage au pas près (30d1, essai) : chaque événement garde son
+        écart au début de la plage copiée ; Ctrl+V remplace ce qui commence
+        dans [offset, offset + longueur[ (entêtes de banque gardés), Shift+V
+        fusionne pas par pas ; pattern allongé à la mesure entière si le
+        collage en sort."""
+        cb = self._clipboard
+        ns = pattern._num_steps
+        n_paste = min(cb.num_tracks, pattern._num_tracks - cur_track)
+        if max_tracks is not None:
+            n_paste = min(n_paste, max_tracks)
+        lo = cb.range[0] if cb.range is not None else 0
+        start, end = self.paste_span(pattern, offset)
+        needed_bars = -(-end // ns)
+        if needed_bars > pattern._num_bars:
+            pattern.resize(needed_bars, ns)
+        with pattern._lock:
+            if not merge:
+                for t in range(cur_track, cur_track + n_paste):
+                    if t < len(pattern._tape):
+                        pattern._tape[t] = [ev for ev in pattern._tape[t]
+                                            if _is_header_event(ev) or not start <= ev.time < end]
+            for (rel_t, rel_bar, step), events in cb.tape.items():
+                if rel_t >= n_paste or step >= ns:
+                    continue
+                time = start + rel_bar * ns + step - lo
+                if time < 0:
+                    continue
+                abs_t = cur_track + rel_t
+                pattern._ensure_track_count(abs_t + 1)
+                track_list = pattern._tape[abs_t]
+                incoming = [
+                    TapeEvent(ev.etype, dur=ev.dur, channel=ev.channel,
+                              payload=(clip_payload(ev.payload)
+                                       if clip_payload is not None and ev.etype == ETYPE_AUDIO
+                                       else ev.payload),
+                              time=time + (ev.time - int(ev.time)))
+                    for ev in events
+                ]
+                if merge:
+                    existing = [ev for ev in track_list if int(ev.time) == time]
+                    track_list[:] = [ev for ev in track_list if int(ev.time) != time]
+                    track_list.extend(self._merge_events(existing, incoming))
+                else:
+                    track_list.extend(incoming)
         return True
 
     @staticmethod
