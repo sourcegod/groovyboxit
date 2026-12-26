@@ -3,6 +3,14 @@ from tempo_map import format_bpm
 from pattern import Pattern
 
 
+def _ripple_rec_begin(win):
+    """Départ d'une prise en mode Ripple (Phase 9 étape 30e1, R11) : fin de
+    l'annonce ; fenêtre sans mode Ripple (faux des tests) : rien."""
+    begin = getattr(win, "_ripple_rec_begin", None)
+    return begin() if begin is not None else ""
+
+
+
 class CharHandler:
     """Mixin KeyManager — touches caractères (sans modificateurs principaux, ou Shift seul)."""
 
@@ -330,13 +338,14 @@ class CharHandler:
                 if audio and not win._audio_rec_prepare(replace=True):   # Remplacer (14g2)
                     return True
                 win._take_begin(f"Remplacement piste {win._player._cur_track + 1}")
+                rip = _ripple_rec_begin(win)                # mode Ripple (Phase 9 étape 30e1)
                 win._player.start_replace_recording()
                 win._refresh_track_list()
                 track_idx = win._player._cur_track
-                win._show_status(
+                win._show_status((
                     f"Replace Rec: {win._audio_rec_note}" if audio else
                     f"Replace Rec: Piste {track_idx + 1} — {win._router.slot_name(track_idx)}"
-                )
+                ) + rip)
             return True
 
         # R : enregistrement
@@ -356,16 +365,17 @@ class CharHandler:
                     return True
                 title = "Remplacement" if mode.replace else "Enregistrement"
                 win._take_begin(f"{title} piste {win._player._cur_track + 1}")
+                rip = _ripple_rec_begin(win)                # mode Ripple (Phase 9 étape 30e1)
                 if mode.replace:
                     win._player.start_replace_recording(then_overdub=mode.then_overdub)
                 else:
                     win._player.record_pattern()
                 win._refresh_track_list()
                 track_idx = win._player._cur_track
-                win._show_status(
+                win._show_status((
                     f"{mode.short}: {win._audio_rec_note}" if audio else
                     f"{mode.short}: Piste {track_idx + 1} — {win._router.slot_name(track_idx)}"
-                )
+                ) + rip)
             return True
 
         # Touches 1-9 en mode Note Repeat

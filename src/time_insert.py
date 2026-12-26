@@ -195,6 +195,31 @@ def _pushed_end(ev, plan):
     return max(end, math.ceil(tm.steps(tm.secs(start) + length / rate) - 1e-9))
 
 
+def event_end(ev, pattern, clip_info=None, start_bpm=None):
+    """Fin (pas, exclue) de l'événement ev à sa place : le pas suivant son
+    début ; un clip audio, la fin de sa fenêtre (clip_info, carte de tempo
+    de pattern). Prise en Ripple (Phase 9 étape 30e1, R11) : longueur de la
+    prise."""
+    probe = InsertPlan()
+    probe.clip_info = clip_info
+    probe.tempo_map = pattern.tempo_map(start_bpm)
+    return _pushed_end(ev, probe)
+
+
+def clip_head(ev, plan):
+    """1re partie (jusqu'à plan.pos) du clip audio ev qui traverse plan.pos,
+    sinon None (prise en Ripple, 30e1 : la 2e partie se tait pendant la
+    prise)."""
+    if ev.etype != ETYPE_AUDIO:
+        return None
+    first = _clip_split(ev, plan)
+    if first is None:
+        return None
+    start, _length = clip_window(ev.payload)
+    return TapeEvent(ev.etype, dur=ev.dur, channel=ev.channel,
+                     payload=dict(ev.payload, start=start, length=first), time=ev.time)
+
+
 def _clip_split(ev, plan):
     """Trames de la 1re partie si le clip ev traverse plan.pos, sinon None."""
     if plan.clip_info is None:

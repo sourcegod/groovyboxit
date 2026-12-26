@@ -1,5 +1,7 @@
 import wx
 
+from .key_handler_chars import _ripple_rec_begin
+
 
 class CtrlHandler:
     """Mixin KeyManager — groupe Ctrl+…"""
@@ -133,12 +135,14 @@ class CtrlHandler:
                 return True                 # prise audio (14f1)
             title = "Remplacement" if mode.replace else "Enregistrement"
             win._take_begin(f"{title} piste {win._player._cur_track + 1}")
+            rip = _ripple_rec_begin(win)   # mode Ripple (Phase 9 étape 30e1)
             win._player.record_pattern_with_count_in(replace=mode.replace,
                                                      then_overdub=mode.then_overdub)
             n = win._player.count_in_bars
             win._refresh_track_list()
             win._show_status(
-                f"Count-In: {n} mesure{'s' if n > 1 else ''}..." if n else f"{mode.short}: On"
+                (f"Count-In: {n} mesure{'s' if n > 1 else ''}..." if n else f"{mode.short}: On")
+                + rip
             )
             return True
         # Ctrl+Bas augmente, Ctrl+Haut diminue, comme les champs (19b1)

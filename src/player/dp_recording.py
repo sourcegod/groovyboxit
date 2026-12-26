@@ -8,12 +8,16 @@ class RecordingMixin:
     """DrumPlayer — armement de l'enregistrement, positions de capture, record_*."""
 
     def record_pattern(self):
+        """R : Rec, la lecture part de la position (pause comprise) ; le clic
+        de « Clic pendant l'enregistrement » vient après (essai de Phase 9
+        étape 30e1 : lancé avant, son fil prenait la position de reprise, et
+        la lecture repartait du début du pattern)."""
         self._metro.save_rec_state()
         self.recording = True
-        if self.click_in_recording and not self.clicking:
-            self.play_click()
         if not self.playing:
             self.play_pattern()
+        if self.click_in_recording and not self.clicking:
+            self.play_click()
 
     #--------------------------------------------------------------------------
 
@@ -153,10 +157,12 @@ class RecordingMixin:
             self._on_audio_take_end_cb(take)
 
     def _extend_for_audio_take(self):
-        """Fin du pattern atteinte pendant une prise audio sans boucle (R3) :
-        une mesure de plus, la lecture continue. False si la prise n'est pas
-        concernée ou si le pattern est au maximum."""
-        if self._audio_take is None or not self.recording or self._pattern._looping:
+        """Fin du pattern atteinte pendant une prise audio sans boucle (R3),
+        ou une prise en mode Ripple (Phase 9 étape 30e1, R11) : une mesure de
+        plus, la lecture continue. False si la prise n'est pas concernée ou
+        si le pattern est au maximum."""
+        if (self._audio_take is None and not self._ripple_take) or not self.recording \
+                or self._pattern._looping:
             return False
         pat = self._pattern
         if pat._num_bars >= pat.MAX_BARS:
@@ -177,10 +183,10 @@ class RecordingMixin:
         self._replace_then_overdub = bool(then_overdub)
         self.replace_recording = True
         self.recording         = True
+        if not self.playing:                # la lecture d'abord (voir record_pattern, 30e1)
+            self.play_pattern()
         if self.click_in_recording and not self.clicking:
             self.play_click()
-        if not self.playing:
-            self.play_pattern()
 
     #--------------------------------------------------------------------------
 

@@ -126,6 +126,8 @@ class ProjectMixin:
         if hasattr(self, "_apply_record_options"):  # options de l'enregistrement (16b1)
             self._apply_record_options(None)
         self._take             = None
+        self._ripple_rec       = None              # prise en Ripple abandonnée (30e1)
+        self._player._ripple_take = False
         self._project_modified = False
         self._update_title()
         self._show_status(f"Nouveau projet : {os.path.basename(self._project_path)}")
@@ -1428,6 +1430,8 @@ class ProjectMixin:
             self._update_title()
             return
         self._take = None
+        self._ripple_rec = None                    # prise en Ripple abandonnée (30e1)
+        self._player._ripple_take = False
         try:
             data = ProjectManager.load(self._project_path)
         except Exception as e:
@@ -1900,6 +1904,8 @@ class ProjectMixin:
         p = self._player
         if p.recording or p.erasing or p._count_in > 0:
             return
+        if hasattr(self, "_ripple_rec_end"):       # prise en Ripple (Phase 9 étape 30e1)
+            self._ripple_rec_end()
         sig, entry = self._take
         self._take = None
         if entry is not None and self._undo.last_entry() is entry \

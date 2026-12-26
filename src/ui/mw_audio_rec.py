@@ -367,5 +367,7 @@ class AudioRecMixin:
                                   audio_recorder.bars_for(end_step, pat._num_steps)))
 
     def _on_take_bars_changed(self):
-        """Pattern allongé pendant la prise (R3) : annoncé."""
-        self._show_status(f"Prise audio : pattern {self._player._pattern._num_bars} mesures")
+        """Pattern allongé pendant la prise (R3, et prise MIDI en Ripple :
+        Phase 9 étape 30e1) : annoncé."""
+        what = "Prise audio" if self._player._audio_take is not None else "Prise"
+        self._show_status(f"{what} : pattern {self._player._pattern._num_bars} mesures")

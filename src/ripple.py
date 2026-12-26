@@ -16,6 +16,13 @@
       poussée de n pas (time_insert) ; whole : comme Insérer des mesures
       vides (pattern allongé de n, tempos, boucle et limiteurs décalés) ;
       sinon le pattern ne s'allonge que pour garder la suite poussée (R6).
+    - prise en Ripple (Phase 9 étape 30e1, R11) : rec_set_aside met la suite
+      des pistes visées de côté au départ de la prise (muette pendant la
+      prise ; un clip qui traverse le point est coupé au point le temps de
+      la prise), rec_recorded rend ce que la prise a posé, rec_restore remet
+      tout comme avant, rec_length donne le décalage au pas près, du point
+      à l'arrêt ou à la fin de ce qui a été posé (clip audio compris) ;
+      l'appelant pousse ensuite la suite (plan_push) et remet la prise.
     La fenêtre, les refus de l'étape 28, l'Undo, le presse-papier et les
     limiteurs du TrackEditor appartiennent à l'appelant.
 
@@ -37,7 +44,8 @@
 """
 import math
 
-from time_insert import apply_insert_time, plan_insert_time
+from pattern import _is_header_event
+from time_insert import apply_insert_time, clip_head, event_end, plan_insert_time
 from time_remove import apply_remove, plan_remove
 
 OFF, TRACK, ALL = "off", "track", "all"
@@ -246,3 +254,101 @@ def event_paste_span(clipboard, offset):
     """(position, longueur) poussées par Ctrl+V du presse-papier des
     événements au pas offset (R9) : sa longueur."""
     return int(offset), int(clipboard.length)
+
+
+# ---------------------------------------------------------------------------
+# Enregistrer en Ripple (R11, Phase 9 étape 30e1)
+# ---------------------------------------------------------------------------
+
+class RecAside:
+    """Suite mise de côté au départ d'une prise en Ripple. pos : point de
+    départ ; tracks, whole : pistes visées (R2, R6) ; bars : mesures au
+    départ ; original : {piste : liste d'origine} ; kept : {piste : liste
+    laissée pendant la prise} ; moved : événements mis de côté ; clips_cut :
+    clips coupés au point le temps de la prise ; looping : boucle On au
+    départ (Off le temps de la prise, remise par l'appelant)."""
+
+    def __init__(self):
+        self.pos = 0
+        self.tracks = []
+        self.whole = False
+        self.bars = 1
+        self.original = {}
+        self.kept = {}
+        self.moved = self.clips_cut = 0
+        self.looping = False
+
+
+def rec_set_aside(pattern, pos, tracks, *, whole, clip_info=None, start_bpm=None):
+    """Met de côté, sur les pistes tracks, tout ce qui commence à pos ou
+    après (entête de banque gardée quand pos = 0, comme time_insert) ; un
+    clip qui traverse pos est remplacé par sa 1re partie. Change pattern ;
+    retourne le RecAside (pos hors du pattern : rien de mis de côté)."""
+    aside = RecAside()
+    aside.pos, aside.whole, aside.bars = int(pos), bool(whole), pattern._num_bars
+    aside.tracks = sorted({t for t in tracks if 0 <= t < len(pattern._tape)})
+    probe = plan_insert_time(pattern, aside.pos, 1, aside.tracks, clip_info=clip_info,
+                             start_bpm=start_bpm, grow=False)
+    with pattern._lock:
+        for t in aside.tracks:
+            original = list(pattern._tape[t])
+            kept = []
+            for ev in original:
+                if probe.refused is None and ev.time >= aside.pos \
+                        and not (aside.pos == 0 and _is_header_event(ev)):
+                    aside.moved += 1
+                    continue
+                head = clip_head(ev, probe) if probe.refused is None else None
+                if head is not None:
+                    aside.clips_cut += 1
+                    kept.append(head)
+                    continue
+                kept.append(ev)
+            aside.original[t] = original
+            aside.kept[t] = kept
+            pattern._tape[t] = list(kept)
+    return aside
+
+
+def rec_recorded(pattern, aside):
+    """{piste : événements posés par la prise} : ce que les pistes visées
+    ont de plus que la liste laissée au départ."""
+    out = {}
+    for t in aside.tracks:
+        kept = {id(ev) for ev in aside.kept.get(t, ())}
+        out[t] = [ev for ev in pattern._tape[t] if id(ev) not in kept] \
+            if t < len(pattern._tape) else []
+    return out
+
+
+def rec_restore(pattern, aside):
+    """Les pistes visées et la longueur d'avant la prise."""
+    with pattern._lock:
+        for t, events in aside.original.items():
+            if t < len(pattern._tape):
+                pattern._tape[t] = list(events)
+        pattern.set_bar_count(aside.bars)
+
+
+def rec_length(pattern, aside, recorded, stop, clip_info=None, start_bpm=None):
+    """Décalage de la suite au pas près (réponse de l'utilisateur à 30e1) :
+    du point de départ à la position d'arrêt stop, ou à la fin de ce que la
+    prise a posé si elle va plus loin (clip audio : sa fenêtre) ; au moins
+    un pas."""
+    ends = [math.ceil(float(stop) - 1e-9)] if stop is not None else []
+    ends += [event_end(ev, pattern, clip_info, start_bpm)
+             for events in recorded.values() for ev in events]
+    return max(1, max(ends, default=aside.pos + 1) - aside.pos)
+
+
+def rec_put_back(pattern, recorded, end):
+    """Remet la prise sur ses pistes (triées par temps) ; pattern allongé à
+    la mesure entière pour qu'elle tienne jusqu'au pas end."""
+    with pattern._lock:
+        for t, events in recorded.items():
+            if t < len(pattern._tape) and events:
+                pattern._tape[t] = sorted(pattern._tape[t] + list(events),
+                                          key=lambda ev: ev.time)
+        need = math.ceil(end / pattern._num_steps)
+        if need > pattern._num_bars:
+            pattern.set_bar_count(min(need, pattern.MAX_BARS))

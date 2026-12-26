@@ -773,7 +773,19 @@ Ctrl+Shift+P     Mode Ripple (auto-décalage)… (aussi depuis l'éditeur MIDI) 
                    seule piste) : couper raccourcit le pattern de la longueur
                    coupée, arrondie à la mesure entière ; pousser l'allonge ;
                    les tempos, la boucle et les limiteurs d'après suivent ;
-                   sinon, pousser n'allonge le pattern que si la suite en sort.
+                   sinon, pousser n'allonge le pattern que si la suite en sort ;
+                 - enregistrer (R, Shift+R, Ctrl+R) : au départ,
+                   la suite des pistes visées (la piste courante toujours
+                   comprise) est mise de côté, muette pendant la prise ; le
+                   pattern s'allonge d'une mesure à chaque fin atteinte ; à
+                   l'arrêt, la suite revient, poussée au pas près du départ à
+                   l'arrêt (ou à la fin de ce qui a été posé, un clip audio
+                   compris) ; rien d'enregistré : elle reste à sa place ; un
+                   seul Ctrl+Z annule la prise et la poussée ; changer de
+                   pattern pendant la prise l'arrête. Boucle On : elle passe
+                   à Off le temps de la prise (« Ripple, prise sans boucle »),
+                   puis revient à On à l'arrêt ; le Mode MPC y devient un
+                   simple Remplacer.
                  Chaque annonce commence par « Ripple, »
 
 --- Effets en temps réel (menu Effets, fenêtre principale) ---

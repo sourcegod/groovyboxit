@@ -25917,3 +25917,91 @@ bien la liste refaite). Suites :
   trame : sa fin dépasse toujours son début), I9 (une longueur nulle
   redonne la fin d'un événement simple).
 - SPECS (arborescence, table : 175 fichiers).
+
+### Avancement 30e1 (enregistrement en Ripple, R11)
+
+Réponses de l'utilisateur avant le code (2026-12-26) :
+- sans boucle, une prise en Ripple (MIDI comme audio) allonge le pattern
+  d'une mesure à chaque fin atteinte, comme une prise audio
+  (`DrumPlayer._ripple_take`, `_extend_for_audio_take`) ; avant, une prise
+  MIDI s'arrêtait à la fin du pattern ;
+- la suite est décalée **au pas près** (et non à la mesure, comme le
+  disait R11) : du point de départ à la position d'arrêt, ou à la fin de
+  ce que la prise a posé si elle va plus loin (fenêtre d'un clip audio,
+  `time_insert.event_end`).
+
+Mise en œuvre :
+- `ripple.py`, sans wx : `RecAside`, `rec_set_aside` (tout ce qui
+  commence au point ou après sur les pistes visées est retiré ; entête de
+  banque gardée au point 0 ; un clip qui traverse le point est remplacé
+  par sa 1re partie, `time_insert.clip_head`, pour qu'il se taise pendant
+  la prise), `rec_recorded` (ce que les pistes ont de plus que la liste
+  laissée), `rec_restore`, `rec_length`, `rec_put_back` ;
+- `mw_ripple._ripple_rec_begin`, appelé juste après `_take_begin` par R,
+  Shift+R et Ctrl+R (donc avant le décompte) : pistes visées du mode, la
+  courante toujours comprise ; boucle On (et donc les passages du Mode
+  MPC) : Ripple ignoré, annoncé ; annonce « ; Ripple, suite mise de côté :
+  N événements » ;
+- `_ripple_rec_end`, appelé par `_take_end_if_idle` (fin de la prise,
+  quelle que soit la touche : R, Shift+R, Espace, décompte annulé,
+  fermeture) avant le test « rien de changé » : rien d'enregistré → tout
+  revient (l'Undo de la prise est alors retiré, comme avant) ; sinon la
+  prise est retirée, la suite et la longueur d'avant reviennent, la suite
+  est poussée par `_ripple_push` (même code que Ctrl+V : clip coupé au
+  point, tempos, boucle et limiteurs quand toutes les pistes sont visées,
+  refus au-delà de MAX_BARS), puis la prise est remise (pattern allongé
+  pour la tenir) ; annonce ajoutée à la ligne d'état (« Rec: Off ;
+  Ripple, suite poussée de 8 ticks ») ;
+- changer de pattern pendant une prise en Ripple l'arrête d'abord (la
+  suite appartient au pattern quitté) ; Nouveau projet et Ouvrir
+  abandonnent la suite mise de côté ;
+- aide F1, SPECS.
+
+Mesuré sur la vraie fenêtre (test temporaire supprimé, prise simulée :
+notes posées pendant `recording`) : Sur une piste, suite de la piste 1 à
+20 poussée de 8 (départ 16, arrêt 24) à 28, piste 2 intacte, un Ctrl+Z
+rend tout ; rien d'enregistré : suite à sa place, pas d'Undo ; Sur toutes
+les pistes, note posée à 40 au-delà de la fin : suite poussée de 25,
+pattern de 4 mesures.
+
+**Essai de l'utilisateur (2026-12-26)** : les sept premiers points
+concluants (Sur une piste, Ctrl+Z, rien d'enregistré, au-delà de la fin,
+Sur toutes les pistes avec tempos et limiteurs, clip audio qui traverse le
+départ, décompte annulé). Point 8 (boucle On : Ripple ignoré) : « pas très
+pratique de penser à retirer le mode boucle ». Décision de l'utilisateur :
+en Ripple, la boucle On passe à Off pendant la prise, la suite est
+poussée, et la boucle revient à On à la fin de la prise si elle l'était
+(R11 changé : plus de « Ripple ignoré »). Mis en œuvre :
+`_ripple_loop_off` (compteur de boucle neutralisé ; lecture déjà en cours
+dans une zone de boucle : position recalée par `_keep_position`, sinon
+elle sautait au passage suivant ; prise audio déjà armée : ancre sans fin
+de fenêtre, un seul passage), `_ripple_loop_back` au début de
+`_ripple_rec_end` (la lecture qui continue finit son passage puis
+reboucle) ; `RecAside.looping` ; annonce « ; Ripple, prise sans boucle,
+suite mise de côté : N événements ». Le Mode MPC (qui ne change de passe
+qu'au retour de boucle) y devient un simple Remplacer. Mesuré (test
+temporaire supprimé) : boucle On, départ 16, arrêt 24 : boucle Off
+pendant la prise, suite poussée de 8, boucle On après, Ctrl+Z rend tout.
+
+**Second essai (2026-12-26)** : boucle On en Ripple, zone de boucle en
+lecture, arrêt pendant la lecture : concluants. Prise audio avec la
+boucle On : un seul passage, suite poussée, mais la suite s'entendait
+pendant la prise. Cause probable : la lecture tournait déjà au départ de
+la prise ; un clip qui sonne déjà n'est pas arrêté quand on le retire de
+la piste. `_ripple_rec_begin` coupe désormais, lecture en cours, les voix
+de clips des pistes visées (`stop_audio_clips`, comme Remplacer en 14g2)
+et refait le passage (la 1re partie d'un clip qui traverse le point
+reprend).
+
+**Troisième essai (2026-12-26)** : lecture lancée puis R : concluant ;
+pause puis R : la suite s'entendait encore. Reproduit sur la vraie
+fenêtre avec le vrai lecteur (prise audio factice, clip de voix de 0 qui
+traverse le point) : depuis la pause, la lecture de la prise repartait du
+**début du pattern** (position 4,8 au lieu de 20,8, 0,3 s après R) et
+rejouait le début de la voix. Défaut d'avant Ripple, présent dès que
+« Clic pendant l'enregistrement » est cochée (mesuré hors Ripple
+aussi) : `record_pattern` et `start_replace_recording` lançaient le
+clic avant la lecture ; le fil du clic prenait la position de reprise,
+puis `play_pattern` relançait le fil sans elle. Correctif : la lecture
+d'abord, le clic ensuite (le fil déjà lancé est seulement réveillé) ;
+mesuré : 20,8 dans les quatre cas (Ripple ou non, clic ou non).

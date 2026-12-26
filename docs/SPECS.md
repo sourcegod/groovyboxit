@@ -59,7 +59,7 @@ groovyboxit/
 │   ├── quantize_manager.py # QuantizeManager : quantisation grille/tape, double/halve
 │   ├── record_modes.py   # Options de l'enregistrement : table des modes (extensible), options du projet (Phase 8 étape 16b1)
 │   ├── rack.py           # Rack 16 slots + InstrumentType
-│   ├── ripple.py         # Mode Ripple, auto-décalage (données, sans wx) : modes, targets, plan_cut / apply_cut (longueur, tempos, boucle, limiteurs), plan_push / apply_push, plages poussées par un collage (Phase 9 étape 30c1)
+│   ├── ripple.py         # Mode Ripple, auto-décalage (données, sans wx) : modes, targets, plan_cut / apply_cut (longueur, tempos, boucle, limiteurs), plan_push / apply_push, plages poussées par un collage (Phase 9 étape 30c1) ; suite mise de côté pendant une prise : rec_set_aside, rec_recorded, rec_restore, rec_length, rec_put_back (30e1)
 │   ├── song.py           # Données Song : séquence ordonnée de patterns ; segments figés pour l'export (Phase 8 étape 2b1)
 │   ├── tempo_map.py      # TempoMap : carte de tempo, pas ↔ secondes (Phase 7 étape 19)
 │   ├── track_editor.py   # TrackEditor : sélection multi-pistes, limiteurs, clipboard
@@ -2488,7 +2488,10 @@ fusion ; Ctrl+G va au-delà de la fin, Ctrl+V et Shift+V y collent et allongent 
 media sur la piste courante pousse la suite de sa longueur exacte. Toutes les
 pistes du pattern visées (aussi une seule piste, et Ctrl+D hors Ripple avec toutes les pistes
 sélectionnées) : couper raccourcit le pattern à la mesure entière, pousser l'allonge, tempos, boucle et
-limiteurs suivent ; annonces « Ripple, … ».
+limiteurs suivent ; annonces « Ripple, … ». Enregistrer en Ripple (Phase 9 étape 30e1) :
+la suite des pistes visées (la courante comprise) est mise de côté au départ de la prise, le pattern
+s'allonge à chaque fin atteinte, et à l'arrêt la suite revient poussée au pas près de la longueur
+enregistrée ; un seul Undo ; boucle On : Off le temps de la prise, remise à l'arrêt.
 Noms des notes (Phase 9 étape 29f2) : une seule convention, 60 = C4, libellé « 36: C2 » (numéro MIDI
 compté à partir de 0) dans la liste de l'éditeur, le clavier virtuel, le filtre, la boîte d'édition
 d'une note et Insérer un événement ; une note de grille d'une piste à notes (synthé, banque, SFZ) prend

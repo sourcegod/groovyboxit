@@ -208,6 +208,7 @@ class MainWindow(PatternMixin, SongMixin, ProjectMixin, TrackMixin, PadMixin,
         self._project_path     = self._resolve_project_path()
         self._undo             = UndoManager()   # avant tout accès à _project_modified (16d1)
         self._take             = None   # prise live ouverte (mw_project._take_begin)
+        self._ripple_rec       = None   # suite mise de côté par une prise en Ripple (30e1)
         self._midi_handler = MidiHandler(self)
         self._midi = MidiManager(
             on_note_on        = lambda n, v, c:  wx.CallAfter(self._midi_handler.on_note_on, n, v, c),

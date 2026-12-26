@@ -159,6 +159,12 @@ class PatternMixin:
             self._player.play_pattern()
 
     def _switch_pattern(self, idx):
+        if getattr(self, "_ripple_rec", None) is not None and idx != self._cur_pattern_idx:
+            # prise en Ripple (Phase 9 étape 30e1) : la suite mise de côté
+            # appartient au pattern quitté ; la prise s'y arrête et la suite
+            # revient décalée avant le changement
+            self._player.stop_record()
+            self._take_end_if_idle()
         cur = self._pattern_list[self._cur_pattern_idx]
         cur._voices = self._player.voice_manager.to_list()
         self._flush_pattern_to_store(cur)

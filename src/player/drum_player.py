@@ -110,6 +110,10 @@ class DrumPlayer(TransportMixin, PositionMixin, PlaybackLoopMixin, LivePlayMixin
         self._audio_take          = None
         self._on_audio_take_end_cb = None
         self._on_bars_changed_cb  = None
+        # Prise en mode Ripple (Phase 9 étape 30e1, R11) : sans boucle, le
+        # pattern s'allonge d'une mesure à chaque fin atteinte, comme une
+        # prise audio (réponse de l'utilisateur : enregistrer au-delà)
+        self._ripple_take         = False
         # Boucle (Phase 8 étape 14g2) : _on_audio_anchor_cb() quand l'ancre est
         # posée ; _on_audio_wrap_cb(heure du retour) AUDIO_WRAP_LEAD s avant
         # chaque retour de boucle (le passage qui finit devient un clip, joué
